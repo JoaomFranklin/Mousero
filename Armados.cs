@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -11,7 +10,7 @@ class Arm
     public Action Off;
 }
 
-// Quem está armado agora e com que botão. As macros e a janela Mira perguntam só aqui antes de iniciar. Usar na thread da janela.
+// Quem está armado agora e com que botão. As macros e os movimentos perguntam só aqui antes de iniciar. Usar na thread da janela.
 static class Armed
 {
     public const string Macros = "macros", Cycle = "ciclo", Playing = "reprodução";
@@ -21,7 +20,7 @@ static class Armed
     public static readonly List<Func<IEnumerable<Arm>>> Sources = new List<Func<IEnumerable<Arm>>>();
 
     // trocáveis no teste
-    public static Func<string, bool> Ask = Dialog;
+    public static Func<string, bool> Ask = InWindow;
     public static Func<bool> OwnWindow = () => Form.ActiveForm != null;
 
     static string waiting;
@@ -42,8 +41,8 @@ static class Armed
         if (asking) return;
         var others = Against(wanted.Group, wanted.Trigger);
         if (others.Count == 0) { waiting = null; start(); return; }
-        string names = string.Join(" e ", others.Select(o => o.Name)), id = wanted.Name + "|" + names;
-        string text = wanted.Name + " não ligou: " + names + " já dispara com " + KeyName(wanted.Trigger) + ".\nDesligue " + names + " para não sair tiro duplo.";
+        string names = string.Join(T.And, others.Select(o => o.Name)), id = wanted.Name + "|" + names;
+        string text = T.Conflict(wanted.Name, names, KeyName(wanted.Trigger));
         bool yes;
         if (OwnWindow())
         {
@@ -53,7 +52,7 @@ static class Armed
         else
         {
             yes = waiting == id && Clock.Now < until;
-            if (!yes) { waiting = id; until = Clock.Now + Again; say(text + "\nA mesma tecla de novo: desligar o outro e iniciar."); }
+            if (!yes) { waiting = id; until = Clock.Now + Again; say(text + T.ConflictAgain); }
         }
         if (!yes) return;
         waiting = null;
@@ -61,21 +60,5 @@ static class Armed
         start();
     }
 
-    static bool Dialog(string text)
-    {
-        using (var f = new Form { Text = "Mousero: conflito", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
-            StartPosition = FormStartPosition.CenterParent, Font = new Font("Consolas", 9f), AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, TopMost = true })
-        {
-            var yes = new Button { Text = "Desligar o outro e iniciar", AutoSize = true, DialogResult = DialogResult.Yes, Padding = new Padding(6, 2, 6, 2) };
-            var no = new Button { Text = "Cancelar", AutoSize = true, DialogResult = DialogResult.Cancel, Padding = new Padding(6, 2, 6, 2) };
-            var all = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12), WrapContents = false };
-            var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 12, 0, 0) };
-            buttons.Controls.Add(yes); buttons.Controls.Add(no);
-            all.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(460, 0) }); all.Controls.Add(buttons);
-            f.Controls.Add(all); f.AcceptButton = yes; f.CancelButton = no;
-            Matrix.Apply(f);
-            f.HandleCreated += (s, e) => Matrix.DarkTitle(f.Handle);
-            return f.ShowDialog(Form.ActiveForm) == DialogResult.Yes;
-        }
-    }
+    static bool InWindow(string text) { return Dialog.Ask(Form.ActiveForm, T.ConflictTitle, text, T.TurnOffOther); }
 }
