@@ -71,6 +71,14 @@ As opções dinâmicas do CS2 (abrir ao atirar, seguir o recuo, aviso de aliado,
 
 **Medido** no Chrome em tela cheia, neste computador: mira parada, 0,031% de um núcleo (16 s); com o auto-ocultar, 0,44%. Os números são só da mira, sem o resto do Mousero. Da tecla até aparecer: até 5 ms.
 
+## Doação por Pix
+
+O botão de QR ao lado do minimizar abre o convite. Ao clicar no X, ele pode aparecer sozinho: nunca na primeira vez nem nos 10 primeiros minutos, no máximo uma vez por execução, com 72 h entre convites (7 dias depois de 3 recusas, 60 dias depois de "Já doei"). Tudo local, sem internet; a contagem fica em `apoio.json`.
+
+`apoio.png` e `apoio.txt` são criados por `apoio\gerar.py`. Para usar a sua chave, gere os dois de novo; sem eles, o programa compila sem a doação. Quem lê o QR vê a chave inteira.
+
+![Tela de doação](docs/doacao.png)
+
 ## Calibrar
 
 Preencha a **distância conhecida (px)**. No jogo, segure **Calibrar**, mova a mira exatamente essa distância e solte. O eixo é o que mais andou: faça uma vez na horizontal e outra na vertical.
@@ -99,6 +107,12 @@ Mudou a sensibilidade do jogo? Calibre de novo com a mesma distância: o traço 
 - [ ] Fechar e abrir o Mousero, trocar de perfil e mudar a resolução: a posição continua
 - [ ] Mira na tela com o Windows em 125% e 150%, e no segundo monitor
 - [ ] 20 cliques no jogo com a mira ligada: todos chegam
+
+## Apoie o projeto
+
+O Mousero é gratuito. Se ele te poupou tempo, um Pix de qualquer valor ajuda.
+
+<img src="apoio.png" width="240" alt="QR Code Pix para apoiar o projeto">
 
 ## Licença
 
