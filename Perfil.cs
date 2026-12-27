@@ -36,74 +36,69 @@ class ShortcutNames : KeyNames
 
 class Profile
 {
-    const string Weapon = "1. Arma", Play = "2. Reprodução", Human = "3. Humanização", Cal = "4. Calibração e compressão", Shot = "5. Ciclo de disparo";
-
-    [Category(Weapon), DisplayName("Nome")] public string Nome { get; set; }
-    [Category(Weapon), DisplayName("Cadência (tiros/min)")] public double CadenciaRpm { get; set; }
-    [Category(Weapon), DisplayName("Disparo"), Description("Nenhum: você atira, o Mousero só move. Gravado: repete os botões e teclas da gravação. Cadencia: clica no ritmo da arma. Pulsos: reclica no intervalo abaixo enquanto o gatilho estiver apertado.")]
+    public string Nome { get; set; }
+    public double CadenciaRpm { get; set; }
     public FireMode Disparo { get; set; }
-    [Category(Weapon), DisplayName("Botão de disparo"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(KeyNames))] public string BotaoDisparo { get; set; }
-    [Category(Weapon), DisplayName("Segurar o clique (ms)")] public int SegurarMs { get; set; }
-    [Category(Weapon), DisplayName("Soltar o clique (ms)"), Description("0 = o que sobrar da cadência.")] public int SoltarMs { get; set; }
+    public string BotaoDisparo { get; set; }
+    public int SegurarMs { get; set; }
+    public int SoltarMs { get; set; }
 
-    [Category(Weapon), DisplayName("Pulso: intervalo (ms)"), Description("De um clique ao próximo, 40 a 250. Só com Disparo em Pulsos.")] public int PulsoIntervalo { get; set; }
-    [Category(Weapon), DisplayName("Pulso: segurar (ms)"), Description("8 a 25.")] public int PulsoSegurar { get; set; }
-    [Category(Weapon), DisplayName("Pulso: ajuste vertical"), Description("Movimento em cada pulso, -6 a 6. Positivo desce a mira.")] public int PulsoTrimDy { get; set; }
-    [Category(Weapon), DisplayName("Pulso: variação (%)"), Description("0 a 15, para mais e para menos no intervalo.")] public int PulsoJitter { get; set; }
+    public int PulsoIntervalo { get; set; }
+    public int PulsoSegurar { get; set; }
+    public int PulsoTrimDy { get; set; }
+    public int PulsoJitter { get; set; }
 
-    [Category(Play), DisplayName("Modo"), Description("Toque: o traço uma vez. Rajada: N tiros. Automatico: até parar. Segurar: enquanto o gatilho estiver apertado.")]
     public PlayMode Modo { get; set; }
-    [Category(Play), DisplayName("Gatilho do modo Segurar"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(KeyNames))] public string Gatilho { get; set; }
-    [Category(Play), DisplayName("Tiros da rajada")] public int Tiros { get; set; }
-    [Category(Play), DisplayName("Ciclos"), Description("Quantas vezes repetir em Toque e Rajada.")] public int Ciclos { get; set; }
-    [Category(Play), DisplayName("Parar no fim do traço"), Description("No modo Segurar: toca uma vez e espera um novo aperto, em vez de recomeçar.")] public bool UmaVez { get; set; }
-    [Category(Play), DisplayName("Intervalo entre ciclos (ms)")] public int IntervaloMs { get; set; }
-    [Category(Play), DisplayName("Velocidade"), Description("0,25 a 2. Muda só o tempo, não o caminho.")] public double Velocidade { get; set; }
-    [Category(Play), DisplayName("Multiplicador X"), Description("Força horizontal do traço.")] public double MultX { get; set; }
-    [Category(Play), DisplayName("Multiplicador Y"), Description("Força vertical do traço.")] public double MultY { get; set; }
-    [Category(Play), DisplayName("Clique inicial"), Description("Se o ponteiro ainda não estiver travado, clica uma vez no jogo antes de começar.")] public bool CliqueInicial { get; set; }
+    public string Gatilho { get; set; }
+    public int Tiros { get; set; }
+    public int Ciclos { get; set; }
+    public bool UmaVez { get; set; }
+    public int IntervaloMs { get; set; }
+    public double Velocidade { get; set; }
+    public double MultX { get; set; }
+    public double MultY { get; set; }
+    public bool CliqueInicial { get; set; }
 
-    [Category(Human), DisplayName("Ligada"), Description("Varia ±3% no tempo e ±1 no movimento, sem acumular desvio.")] public bool Humanizar { get; set; }
-    [Category(Human), DisplayName("Semente"), Description("0 = diferente a cada vez.")] public int Semente { get; set; }
+    public bool Humanizar { get; set; }
+    public int Semente { get; set; }
 
-    [Category(Cal), DisplayName("px por contagem X"), Description("0 = não calibrado.")] public double CalX { get; set; }
-    [Category(Cal), DisplayName("px por contagem Y"), Description("0 = não calibrado.")] public double CalY { get; set; }
-    [Category(Cal), DisplayName("Calibração X da gravação"), ReadOnly(true)] public double GravX { get; set; }
-    [Category(Cal), DisplayName("Calibração Y da gravação"), ReadOnly(true)] public double GravY { get; set; }
-    [Category(Cal), DisplayName("Tolerância (px)"), Description("Desvio aceito ao comprimir. Menor = mais fiel.")] public double Tolerancia { get; set; }
-    [Category(Cal), DisplayName("Começar no tiro"), Description("Descarta o que veio antes do primeiro clique da gravação.")] public bool ComecarNoTiro { get; set; }
+    public double CalX { get; set; }
+    public double CalY { get; set; }
+    public double GravX { get; set; }
+    public double GravY { get; set; }
+    public double Tolerancia { get; set; }
+    public bool ComecarNoTiro { get; set; }
 
-    [Category(Shot), DisplayName("Classe da arma"), Description("Cada classe guarda os próprios tempos. F1, F2 e F3 trocam no jogo."), RefreshProperties(RefreshProperties.All)]
     public ShotClass CicloClasse { get; set; }
-    [Category(Shot), DisplayName("T1: tiro até a faca (ms)"), Description("Da classe escolhida. Útil 70 a 140; nunca abaixo de 70."), ScriptIgnore]
+    [ScriptIgnore] 
     public int CicloT1 { get { return CicloClasses[(int)CicloClasse].T1; } set { CicloClasses[(int)CicloClasse].T1 = value; } }
-    [Category(Shot), DisplayName("T3: faca até a primária (ms)"), Description("Útil 40 a 80.")] public int CicloT3 { get; set; }
-    [Category(Shot), DisplayName("T5: primária até a mira (ms)"), Description("Da classe escolhida. Útil 200 a 500. Só com a re-mira ligada."), ScriptIgnore]
+    public int CicloT3 { get; set; }
+    [ScriptIgnore] 
     public int CicloT5 { get { return CicloClasses[(int)CicloClasse].T5; } set { CicloClasses[(int)CicloClasse].T5 = value; } }
-    [Category(Shot), DisplayName("Ciclo completo (ms)"), Description("Da classe escolhida. De um tiro ao próximo, com o botão segurado."), ScriptIgnore]
+    [ScriptIgnore] 
     public int CicloMs { get { return CicloClasses[(int)CicloClasse].Ciclo; } set { CicloClasses[(int)CicloClasse].Ciclo = value; } }
-    [Category(Shot), DisplayName("Duração do clique (ms)"), Description("Útil 25 a 45.")] public int CicloClique { get; set; }
-    [Category(Shot), DisplayName("Re-mira automática"), Description("Abre a mira de novo depois da troca, se o botão direito ainda estiver apertado.")] public bool CicloRemira { get; set; }
-    [Category(Shot), DisplayName("Valer sem a mira aberta"), Description("O ciclo roda mesmo sem o botão direito apertado.")] public bool CicloSemMira { get; set; }
-    [Category(Shot), DisplayName("Tecla da troca (1 a 5)")] public int CicloSlotA { get; set; }
-    [Category(Shot), DisplayName("Tecla da arma (1 a 5)")] public int CicloSlotB { get; set; }
-    [Browsable(false)] public List<ShotTimes> CicloClasses { get; set; }
+    public int CicloClique { get; set; }
+    public bool CicloRemira { get; set; }
+    public bool CicloSemMira { get; set; }
+    public int CicloSlotA { get; set; }
+    public int CicloSlotB { get; set; }
+    public List<ShotTimes> CicloClasses { get; set; }
 
     // mira na tela: editada na janela dela, em ConfigMira.cs
-    [Browsable(false)] public bool MiraLigada { get; set; }
-    [Browsable(false)] public int MiraDx { get; set; } // px a partir do centro do jogo
-    [Browsable(false)] public int MiraDy { get; set; }
-    [Browsable(false)] public CrosshairStyle MiraEstilo { get; set; }
-    [Browsable(false)] public int MiraBraco { get; set; }
-    [Browsable(false)] public int MiraVao { get; set; } // de uma ponta à outra
-    [Browsable(false)] public int MiraEspessura { get; set; }
-    [Browsable(false)] public int MiraContorno { get; set; } // 0 = sem
-    [Browsable(false)] public bool MiraPonto { get; set; }
-    [Browsable(false)] public bool MiraT { get; set; }
-    [Browsable(false)] public int MiraOpacidade { get; set; }
-    [Browsable(false)] public bool MiraAutoOcultar { get; set; }
-    [Browsable(false), ScriptIgnore] public Color MiraCor { get; set; }
-    [Browsable(false)] public string MiraCorHex // a cor no arquivo
+    public bool MiraLigada { get; set; }
+    public int MiraDx { get; set; } // px a partir do centro do jogo
+    public int MiraDy { get; set; }
+    public CrosshairStyle MiraEstilo { get; set; }
+    public int MiraBraco { get; set; }
+    public int MiraVao { get; set; } // de uma ponta à outra
+    public int MiraEspessura { get; set; }
+    public int MiraContorno { get; set; } // 0 = sem
+    public bool MiraPonto { get; set; }
+    public bool MiraT { get; set; }
+    public int MiraOpacidade { get; set; }
+    public bool MiraAutoOcultar { get; set; }
+    [ScriptIgnore] public Color MiraCor { get; set; }
+    public string MiraCorHex // a cor no arquivo
     {
         get { return "#" + (MiraCor.ToArgb() & 0xFFFFFF).ToString("X6"); }
         set
@@ -115,12 +110,12 @@ class Profile
     }
 
     // vindo do catálogo: id@versão e o selo do conteúdo; null = perfil da pessoa, editável
-    [Browsable(false)] public string Fonte { get; set; }
-    [Browsable(false)] public string Selo { get; set; }
+    public string Fonte { get; set; }
+    public string Selo { get; set; }
 
-    [Browsable(false)] public List<KeyPoint> Traco { get; set; }
-    [Browsable(false)] public bool Degraus { get; set; } // cada ponto do traço é um evento no próprio instante, sem curva entre eles
-    [Browsable(false)] public List<ButtonEvent> Eventos { get; set; }
+    public List<KeyPoint> Traco { get; set; }
+    public bool Degraus { get; set; } // cada ponto do traço é um evento no próprio instante, sem curva entre eles
+    public List<ButtonEvent> Eventos { get; set; }
 
     public Profile()
     {
@@ -173,7 +168,7 @@ class Profile
     }
 
     // aparência inteira num texto, para mandar a alguém
-    [Browsable(false), ScriptIgnore] public string MiraCodigo
+    [ScriptIgnore] public string MiraCodigo
     {
         get
         {
@@ -202,8 +197,8 @@ class Profile
     }
 
     // recalibrar depois de mudar a sensibilidade do jogo reescala o traço antigo
-    [Browsable(false), ScriptIgnore] public double ScaleX { get { return MultX * (GravX > 0 && CalX > 0 ? GravX / CalX : 1); } }
-    [Browsable(false), ScriptIgnore] public double ScaleY { get { return MultY * (GravY > 0 && CalY > 0 ? GravY / CalY : 1); } }
+    [ScriptIgnore] public double ScaleX { get { return MultX * (GravX > 0 && CalX > 0 ? GravX / CalX : 1); } }
+    [ScriptIgnore] public double ScaleY { get { return MultY * (GravY > 0 && CalY > 0 ? GravY / CalY : 1); } }
 
     public void Calibrate(bool horizontal, double factor)
     {
@@ -217,7 +212,7 @@ class Profile
     {
         bool moves = Traco.Any(k => k.X != 0 || k.Y != 0);
         if (Disparo == FireMode.Cadencia || Disparo == FireMode.Pulsos) return null;
-        if (!moves && (Disparo == FireMode.Nenhum || Eventos.Count == 0)) return "o perfil não tem traço gravado";
+        if (!moves && (Disparo == FireMode.Nenhum || Eventos.Count == 0)) return T.NoMovement;
         return null;
     }
 }
@@ -280,4 +275,29 @@ class ProfileStore
     }
 
     public void Delete(string name) { File.Delete(FilePath(name)); File.Delete(RawPath(name)); }
+
+    // removidos ficam aqui até o programa fechar, para o desfazer
+    string Bin { get { return Path.Combine(folder, "removidos"); } }
+
+    public void Trash(string name)
+    {
+        Directory.CreateDirectory(Bin);
+        foreach (var from in new[] { FilePath(name), RawPath(name) })
+        {
+            var to = Path.Combine(Bin, Path.GetFileName(from));
+            File.Delete(to);
+            if (File.Exists(from)) File.Move(from, to);
+        }
+    }
+
+    // devolve o nome com que voltou
+    public string Restore(string name)
+    {
+        string free = FreeName(name);
+        File.Move(Path.Combine(Bin, name + ".json"), FilePath(free));
+        if (File.Exists(Path.Combine(Bin, name + ".bruto"))) { File.Delete(RawPath(free)); File.Move(Path.Combine(Bin, name + ".bruto"), RawPath(free)); }
+        return free;
+    }
+
+    public void EmptyTrash() { if (Directory.Exists(Bin)) foreach (var f in Directory.GetFiles(Bin)) File.Delete(f); }
 }

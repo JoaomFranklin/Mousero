@@ -115,9 +115,9 @@ class CadenceResult
         else if (!Save) t.Append("NÃO GRAVADO: nem todos os tiros foram registrados. Os valores são só sugestão.\r\n\r\n");
         if (Found != null)
         {
-            line("intervalo", Found.Interval + " ms"); line("hold", Found.Hold + " ms");
+            line("intervalo", Found.Interval + " ms"); line("manter o clique", Found.Hold + " ms");
             line("taxa de registro", Measured ? (Rate * 100).ToString("0") + "%" : "não medida (sem contador)");
-            line("trimDy", Found.TrimDy + (Trimmed ? " px por pulso" : " (não medido)"));
+            line("ajuste vertical", Found.TrimDy + (Trimmed ? " px por pulso" : " (não medido)"));
             line("confiança", Measured ? (Confidence * 100).ToString("0") + "%" : "não medida");
         }
         line("tempo", Seconds.ToString("0") + " s");
@@ -169,14 +169,14 @@ class CadenceCalibrator
                 if (interval == null) throw new Halt("nem a " + MaxInterval + " ms todos os tiros apareceram no contador. Confira o retângulo e o pente.");
                 c.Interval = Math.Min(MaxInterval, (int)Math.Ceiling(interval.Value * 1.1 - 1e-9)); c.Hold = MaxHold;
                 r.Found = c;
-                c.Hold = Smallest(MinHold, MaxHold, 1, 50, 80, "hold", h => Accepts(c.Interval, h, r)) ?? MaxHold;
+                c.Hold = Smallest(MinHold, MaxHold, 1, 50, 80, "manter o clique", h => Accepts(c.Interval, h, r)) ?? MaxHold;
                 Step = "conferindo"; Percent = 80;
                 r.Confidence = 1; r.Rate = 0;
                 for (int i = 0; i < Rounds; i++) { double rate = Round(c.Interval, c.Hold); r.Rate += rate / Rounds; r.Confidence = Math.Min(r.Confidence, rate); }
             }
             if (Wall != null)
             {
-                Step = "trimDy"; Percent = 90;
+                Step = "ajuste vertical"; Percent = 90;
                 r.Found = c;
                 int? trim = Trim(c);
                 if (trim != null) { c.TrimDy = trim.Value; r.Trimmed = true; }
@@ -316,7 +316,7 @@ class AreaPicker : Form
         picture = new Bitmap(all.Width, all.Height);
         using (var g = Graphics.FromImage(picture)) g.CopyFromScreen(all.Location, Point.Empty, all.Size);
         FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; Bounds = all; TopMost = true; ShowInTaskbar = false; KeyPreview = true;
-        DoubleBuffered = true; Cursor = Cursors.Cross; Font = new Font("Consolas", 14f, FontStyle.Bold);
+        DoubleBuffered = true; Cursor = Cursors.Cross; Font = Theme.Mono;
     }
 
     // coordenadas da tela, ou null
@@ -348,79 +348,65 @@ class AreaPicker : Form
         e.Graphics.DrawImageUnscaled(picture, 0, 0);
         using (var shade = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
         using (var rest = new Region(ClientRectangle)) { rest.Exclude(area); e.Graphics.FillRegion(shade, rest); }
-        using (var pen = new Pen(Matrix.Bright, 2)) e.Graphics.DrawRectangle(pen, area);
+        using (var pen = new Pen(Theme.Signal, 2)) e.Graphics.DrawRectangle(pen, area);
         var screen = Screen.FromPoint(Cursor.Position).Bounds;
-        TextRenderer.DrawText(e.Graphics, hint + "   Esc cancela", Font, new Point(screen.X - Left + 40, screen.Y - Top + 40), Matrix.Bright, Color.Black);
+        TextRenderer.DrawText(e.Graphics, hint + T.EscCancels, Font, new Point(screen.X - Left + 40, screen.Y - Top + 40), Theme.Signal, Color.Black);
     }
 
     protected override void Dispose(bool disposing) { if (disposing) picture.Dispose(); base.Dispose(disposing); }
 }
 
-// Janela "Medir cadência"
-class CalibratorForm : Form
+// Barra de progresso no tema
+class Meter : Control, IMeasure
 {
-    readonly AimForm aim;
+    int value;
+    public Meter() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); AccessibleRole = AccessibleRole.ProgressBar; AccessibleName = T.MeasureRhythm; TabStop = false; }
+    public int Value { set { if (value == this.value) return; this.value = value; AccessibleDescription = value + "%"; Invalidate(); } }
+    public int HeightFor(int width) { return Theme.S(8); }
+    protected override void OnPaint(PaintEventArgs e) { e.Graphics.Clear(Theme.Line); Draw.Fill(e.Graphics, Theme.Signal, new Rectangle(0, 0, Width * value / 100, Height)); }
+}
+
+// Janela "Medir cadência"
+class CalibratorForm : Dialog
+{
+    readonly AimHost aim;
     readonly AimSettings settings;
     readonly Action saveSettings;
     readonly Func<string> problem;
-    readonly ComboBox weapon = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 260 };
-    readonly Label ammo = Text_(), target = Text_(), state = Text_();
-    readonly NumericUpDown magazine = new NumericUpDown { Minimum = 0, Maximum = 200, Width = 70, BorderStyle = BorderStyle.FixedSingle };
-    readonly CheckBox trim = new CheckBox { Text = "Medir também o trimDy (3 rajadas de 10)", AutoSize = true, FlatStyle = FlatStyle.Flat };
-    readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Height = 18 };
-    readonly TextBox report = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle };
-    readonly Button go;
+    readonly Choice weapon;
+    readonly Line_ ammo, target;
+    readonly Toggle trim;
+    readonly Meter progress = new Meter();
+    readonly Txt state = new Txt(""), report = new Txt("", Theme.Mono);
+    readonly Btn go;
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 100 };
     CadenceCalibrator meter;
-    bool waiting, loading, quitting;
+    bool waiting, quitting;
 
-    static Label Text_() { return new Label { AutoSize = true, Margin = new Padding(3, 9, 3, 3) }; }
-
-    public CalibratorForm(AimForm aim, AimSettings settings, Action saveSettings, Func<string> problem)
+    public CalibratorForm(AimHost aim, AimSettings settings, Action saveSettings, Func<string> problem) : base(T.MeasureRhythm, 620, 560)
     {
         this.aim = aim; this.settings = settings; this.saveSettings = saveSettings; this.problem = problem;
-        SuspendLayout();
-        Text = "Mousero: medir cadência"; StartPosition = FormStartPosition.CenterScreen; Font = new Font("Consolas", 9f);
-        AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new Size(700, 540); MinimumSize = new Size(520, 400);
-        go = Btn("Começar", Toggle);
-        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, Padding = new Padding(10) };
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int i = 0; i < 7; i++) t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        t.Controls.Add(new Label { AutoSize = true, Text = "Na sala de treino, com o pente cheio, aponte para uma parede lisa. Marque o contador de munição, clique em Começar e volte ao jogo. Não mexa no mouse até terminar (até 90 s)." });
-        t.Controls.Add(Bar(Caption("Arma"), weapon, Caption("Tiros no pente (0 = sem fim)"), magazine));
-        t.Controls.Add(Bar(Btn("Marcar contador de munição", () => Mark(true)), Btn("Limpar", () => { settings.Municao = null; saveSettings(); ShowAreas(); }), ammo));
-        t.Controls.Add(Bar(Btn("Marcar região do alvo", () => Mark(false)), target));
-        t.Controls.Add(trim);
-        t.Controls.Add(Bar(go, state));
-        t.Controls.Add(progress);
-        t.Controls.Add(report);
-        var page = new Panel { Dock = DockStyle.Fill, AutoScroll = true, AutoScrollMinSize = new Size(480, 380) };
-        page.Controls.Add(t); Controls.Add(page);
-        Matrix.Apply(this);
-        ResumeLayout(true);
-        weapon.AccessibleName = "Arma"; magazine.AccessibleName = "Tiros no pente"; report.AccessibleName = "Relatório";
-        weapon.SelectedIndexChanged += (s, e) => { if (!loading && weapon.SelectedItem != null) aim.SelectProfile((string)weapon.SelectedItem); };
-        magazine.ValueChanged += (s, e) => { if (!loading) { settings.Pente = (int)magazine.Value; saveSettings(); } };
-        aim.ProfilesChanged += () => { if (Visible) ShowWeapons(); };
+        StartPosition = FormStartPosition.CenterScreen; MinimizeBox = true; ShowInTaskbar = true;
+        Body.Add(new Txt(T.MeterHelp, null, Theme.Dim));
+        weapon = new Choice(T.Weapon, 260, new string[0], i => aim.SelectProfile((string)weapon.Items[i]));
+        Body.Add(new Line_(T.Weapon, weapon, 130), 16);
+        Body.Add(new Line_(T.Magazine, new NumField(T.Magazine, 0, 200, 0, () => settings.Pente, v => { settings.Pente = (int)v; saveSettings(); }), 130, T.Shots, T.MagazineHelp));
+        ammo = Body.Add(new Line_(T.AmmoArea, new Bar(8, new Btn(T.Mark, Look.Secondary, () => Mark(true)), new Btn(T.Clear, Look.Secondary, () => { settings.Municao = null; saveSettings(); ShowAreas(); })) { Room = 0, Width = Theme.S(190) }, 130));
+        target = Body.Add(new Line_(T.WallArea, new Bar(8, new Btn(T.Mark, Look.Secondary, () => Mark(false))) { Room = 0, Width = Theme.S(100) }, 130));
+        trim = new Toggle(T.MeasureTrim, null);
+        Body.Add(new Line_(T.MeasureTrim, trim, 130, "", T.MeasureTrimHelp));
+        Body.Add(progress, 16); Body.Add(state); Body.Add(report, 12);
+        report.AccessibleName = T.ReportName;
+        go = Button(T.StartMeter, Look.Primary, Toggle_);
+        Button(T.Close, Look.Secondary, Close);
+        aim.Changed += () => { if (Visible) ShowWeapons(); };
         timer.Tick += (s, e) => Progress();
     }
-
-    static FlowLayoutPanel Bar(params Control[] items) { var p = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty }; p.Controls.AddRange(items); return p; }
-    static Label Caption(string text) { var l = Text_(); l.Text = text; return l; }
-    static Button Btn(string text, Action click)
-    {
-        var b = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6, 2, 6, 2) };
-        b.Click += (s, e) => click();
-        return b;
-    }
-
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Matrix.DarkTitle(Handle); }
 
     public void Open()
     {
         ShowWeapons(); ShowAreas();
-        Matrix.Fit(this, Screen.FromPoint(Cursor.Position).WorkingArea);
+        Theme.Fit(this, Screen.FromPoint(Cursor.Position).WorkingArea);
         Show(); WindowState = FormWindowState.Normal; Activate();
     }
 
@@ -434,13 +420,7 @@ class CalibratorForm : Form
         base.OnFormClosing(e);
     }
 
-    void ShowWeapons()
-    {
-        loading = true;
-        weapon.Items.Clear(); weapon.Items.AddRange(aim.Names()); weapon.SelectedItem = aim.Current.Nome;
-        magazine.Value = settings.Pente;
-        loading = false;
-    }
+    void ShowWeapons() { weapon.Show(aim.Names(), aim.Current.Nome); }
 
     static Rectangle? Area(int[] a) { return a == null ? (Rectangle?)null : new Rectangle(a[0], a[1], a[2], a[3]); }
 
@@ -457,24 +437,26 @@ class CalibratorForm : Form
     {
         var a = Area(settings.Municao);
         var b = Area(settings.Alvo);
-        ammo.Text = a == null ? "sem retângulo: só o trimDy é medido" : a.Value.Width + " x " + a.Value.Height + " px em " + a.Value.X + ", " + a.Value.Y;
-        target.Text = b == null ? "centro da tela, 240 x 240 px" : b.Value.Width + " x " + b.Value.Height + " px, com a mira no centro";
-        if (a == null) trim.Checked = true;
-        trim.AutoCheck = a != null; // desabilitado, o texto sumiria no fundo preto
+        ammo.Help = a == null ? T.NoAmmo : T.AreaSize(a.Value);
+        target.Help = b == null ? T.WallMiddle : T.AreaSize(b.Value);
+        if (a == null) trim.Show(true);
+        trim.Usable = a != null;
     }
 
     void Mark(bool counter)
     {
         if (Busy) return;
-        var r = AreaPicker.Pick(counter ? "Arraste em volta do número de munição, bem justo." : "Arraste em volta da parede, com a mira no centro.");
+        var r = AreaPicker.Pick(counter ? T.MarkAmmo : T.MarkWall);
         if (r == null) return;
-        if (r.Value.Width > 600 || r.Value.Height > 600) { state.Text = "Retângulo grande demais: até 600 x 600 px."; return; }
+        if (r.Value.Width > 600 || r.Value.Height > 600) { Say(T.TooBig); return; }
         var a = new[] { r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height };
         if (counter) settings.Municao = a; else settings.Alvo = a;
         saveSettings(); ShowAreas();
     }
 
-    void Toggle()
+    void Say(string text) { state.Text = text; Body.PerformLayout(); }
+
+    void Toggle_()
     {
         if (Busy) { Cancel(); return; }
         aim.StopPlaying();
@@ -482,7 +464,7 @@ class CalibratorForm : Form
         var start = CadenceApplier.Of(aim.Current);
         var counter = Area(settings.Municao);
         bool wall = trim.Checked || counter == null;
-        go.Text = "Cancelar"; report.Text = ""; waiting = true; weapon.Enabled = false;
+        go.Text = T.Cancel; report.Text = ""; waiting = true; weapon.Usable = false; PerformLayout();
         new Thread(() =>
         {
             CadenceResult r;
@@ -523,19 +505,20 @@ class CalibratorForm : Form
     {
         if (meter == null) return;
         progress.Value = meter.Percent;
-        string text = waiting ? "Volte ao jogo: começa 1 s depois de o ponteiro travar." : "Medindo " + meter.Step + " (" + meter.Percent + "%)";
+        string text = waiting ? T.BackToGame : T.MeterStep(meter.Step, meter.Percent);
         if (state.Text == text) return;
-        state.Text = text; aim.Toast(text);
+        Say(text); aim.Toast(text);
     }
 
     void Done(CadenceResult r)
     {
         timer.Stop(); meter = null;
-        go.Text = "Começar"; weapon.Enabled = true; progress.Value = r.Problem == null ? 100 : 0;
+        go.Text = T.StartMeter; weapon.Usable = true; progress.Value = r.Problem == null ? 100 : 0;
         string saved = r.Save ? aim.SaveCadence(r.Found) : null;
-        report.Text = r.Report() + (saved != null ? "\r\nGravado no perfil \"" + saved + "\"." : "");
-        state.Text = saved != null ? "Gravado." : "Não gravado.";
-        aim.Toast(saved != null ? "Cadência gravada em " + saved : "Cadência não gravada: veja o relatório");
+        report.Text = r.Report() + (saved != null ? "\r\n" + T.InProfile(saved) : "");
+        Say(saved != null ? T.MeterSaved : T.MeterNotSaved);
+        PerformLayout();
+        aim.Toast(saved != null ? T.MeterSavedIn(saved) : T.MeterNotSavedHud);
         Log.Write("medir cadência \"" + aim.Current.Nome + "\": " + report.Text.Replace("\r\n", " | "));
     }
 }
