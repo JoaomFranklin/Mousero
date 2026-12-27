@@ -459,7 +459,7 @@ static class AimTest
         var store = new ProfileStore(Path.Combine(dir, "cat-perfis"));
         var all = Catalog.Parse(TestSeed(), false, new List<string>(), out when);
         Func<string, Profile> load = id => { var b = Catalog.Build(all.First(s => s.Id == id), new Profile { MiraDx = 5 }); store.Save(b); var p = store.Load(b.Nome); Assert(!Catalog.Broken(p), id + ": selo confere depois de salvar"); return p; };
-        foreach (var s in all) { load(s.Id); Assert(Catalog.DryRun(s).Length > 80, s.Id + ": linha do tempo"); }
+        foreach (var s in all) { load(s.Id); Assert(s.Kind == "crosshair" ? Catalog.Timeline(s).Count == 0 : Catalog.Timeline(s).Count > 2, s.Id + ": linha do tempo"); }
         var bad = load("recoil-ar-ak"); bad.Traco[3].Y += 1; Assert(Catalog.Broken(bad), "perfil mexido fora do programa é corrompido");
         bad = load("recoil-ar-ak"); bad.MiraDx = 9; Assert(!Catalog.Broken(bad), "ajustar a mira na tela não corrompe");
 

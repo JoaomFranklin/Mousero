@@ -412,19 +412,19 @@ class Catalog
     public string Sync()
     {
         string url = State.Url;
-        if (url == "") return "Sem endereço: só os itens nativos.";
+        if (url == "") return T.OnlineOff;
         if (UrlProblem(url) != null) return UrlProblem(url);
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
         for (int i = 0; ; i++)
         {
             try { return Fetch(url); }
-            catch (InvalidDataException e) { Log.Write("catálogo remoto recusado: " + e.Message); return "Catálogo remoto recusado: " + e.Message; }
+            catch (InvalidDataException e) { Log.Write("catálogo remoto recusado: " + e.Message); return "O catálogo da internet foi recusado: " + e.Message; }
             catch (Exception e)
             {
                 if (!(e is WebException || e is IOException || e is UnauthorizedAccessException)) throw;
                 if (i < Waits.Length) { Thread.Sleep(Waits[i]); continue; }
                 Log.Write("catálogo remoto: " + e.Message);
-                return "Não consegui sincronizar. Continuo com o que já está aqui.";
+                return "Não consegui buscar os scripts. Continuo com os que já estão aqui.";
             }
         }
     }
@@ -579,36 +579,40 @@ class Catalog
 
     public static bool Broken(Profile p) { return p.Fonte != null && p.Selo != SealOf(p); }
 
-    // a linha do tempo de um acionamento, sem injetar nada
-    public static string DryRun(Script s)
+    // Um acionamento, sem enviar nada: tempo, ação e posição da mira. Vazio = só muda o desenho da mira.
+    public static List<string[]> Timeline(Script s)
     {
         var p = Build(s, null);
-        var t = new StringBuilder("TESTE SEM INJETAR: " + s.Name + "\r\n\r\n");
-        Action<double, string> line = (ms, what) => t.Append(ms.ToString("0").PadLeft(6)).Append(" ms  ").Append(what).Append("\r\n");
+        var all = new List<string[]>();
+        Action<double, string, string> line = (ms, what, where) => all.Add(new[] { ms.ToString("0") + " ms", what, where });
         if (UsesCycle(p))
         {
             int gun = p.CicloT1 + p.CicloT3;
-            line(0, "seu clique é o tiro" + (p.CicloSemMira ? "" : ", com o botão direito apertado"));
-            line(p.CicloClique, "solta Mouse esquerdo");
-            foreach (var k in new[] { new[] { p.CicloT1, p.CicloSlotA }, new[] { gun, p.CicloSlotB } }) { line(k[0], "aperta " + k[1]); line(k[0] + ShotCycle.KEY_HOLD, "solta " + k[1]); }
-            if (p.CicloRemira) { line(gun + p.CicloT5, "solta Mouse direito"); line(gun + p.CicloT5 + ShotCycle.RESCOPE_UP, "aperta Mouse direito, se ele ainda estiver apertado"); }
-            line(p.CicloMs, "repete se o esquerdo continuar apertado");
+            line(0, "Seu clique é o tiro" + (p.CicloSemMira ? "" : ", com o botão direito seguro"), "");
+            line(p.CicloClique, "Solta Mouse esquerdo", "");
+            foreach (var k in new[] { new[] { p.CicloT1, p.CicloSlotA }, new[] { gun, p.CicloSlotB } }) { line(k[0], "Aperta " + k[1], ""); line(k[0] + ShotCycle.KEY_HOLD, "Solta " + k[1], ""); }
+            if (p.CicloRemira) { line(gun + p.CicloT5, "Solta Mouse direito", ""); line(gun + p.CicloT5 + ShotCycle.RESCOPE_UP, "Aperta Mouse direito, se ainda estiver seguro", ""); }
+            line(p.CicloMs, "Repete se o esquerdo continuar seguro", "");
         }
-        else if (s.Kind == "crosshair") t.Append("Só muda o desenho da mira na tela. Não injeta nada.\r\n");
-        else
+        else if (s.Kind != "crosshair")
         {
             long x = 0, y = 0;
             bool pulse = p.Disparo == FireMode.Pulsos;
+            Func<string> place = () => x == 0 && y == 0 ? "" : x + ", " + y;
             foreach (var i in Plan.Build(p, pulse ? 5 : 1))
             {
                 x += i.Dx; y += i.Dy;
-                if (p.Degraus && (i.Dx != 0 || i.Dy != 0)) line(i.Ms, "move (" + i.Dx + ", " + i.Dy + ") px");
-                if (i.Key != Keys.None) line(i.Ms, (i.Down ? "aperta " : "solta  ") + Config.KeyMap.First(k => k.Value == i.Key).Key + (x != 0 || y != 0 ? "   mira (" + x + ", " + y + ") px" : ""));
+                if (p.Degraus && (i.Dx != 0 || i.Dy != 0)) line(i.Ms, "Move " + i.Dx + ", " + i.Dy + " px", place());
+                if (i.Key != Keys.None) line(i.Ms, (i.Down ? "Aperta " : "Solta ") + Config.KeyMap.First(k => k.Value == i.Key).Key, place());
             }
-            if (pulse) t.Append("\r\nRepete a cada " + p.PulsoIntervalo + " ms" + (p.PulsoJitter > 0 ? ", com variação de " + p.PulsoJitter + "%" : "") + ", enquanto o botão estiver apertado. O primeiro aperto é o do seu dedo.\r\n");
-            else line(p.Traco.Last().T, "fim" + (x != 0 || y != 0 ? "   mira (" + x + ", " + y + ") px" : ""));
+            if (pulse) line(5 * p.PulsoIntervalo, "Continua enquanto o botão estiver seguro", place()); else line(p.Traco.Last().T, "Fim", place());
         }
-        return t.ToString();
+        return all;
+    }
+
+    public static string DryRun(Script s)
+    {
+        return "SEQUÊNCIA: " + s.Name + "\r\n\r\n" + (s.Kind == "crosshair" ? "Só muda o desenho da mira na tela.\r\n" : string.Concat(Timeline(s).Select(r => r[0].PadLeft(9) + "  " + r[1] + (r[2] == "" ? "" : "   mira (" + r[2] + ") px") + "\r\n")));
     }
 
     public static bool UsesCycle(Profile p) { return p.CicloSemMira || p.CicloRemira; }
