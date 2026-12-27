@@ -191,7 +191,7 @@ static class Plan
         if (p.SoltarMs > 0) shot = p.SegurarMs + p.SoltarMs;
         double holdMs = Math.Max(1, Math.Min(p.SegurarMs, shot - 1));
         bool cadence = p.Disparo == FireMode.Cadencia, recorded = p.Disparo == FireMode.Gravado;
-        bool endless = cycles == 0 && (p.Modo == PlayMode.Automatico || p.Modo == PlayMode.Segurar);
+        bool endless = cycles == 0 && (p.Modo == PlayMode.Automatico || p.Modo == PlayMode.Segurar && !p.UmaVez);
         if (cycles == 0) cycles = p.Ciclos;
         double trace = n * step;
         double length = p.Modo == PlayMode.Rajada ? p.Tiros * shot : trace > 0 ? trace : shot;

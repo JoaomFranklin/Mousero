@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Web.Script.Serialization;
+using System.Windows.Forms;
 
 static class Files
 {
@@ -14,7 +16,20 @@ static class Files
         else File.Move(path + ".tmp", path);
     }
 
-    static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; }
+    // Sem isto, a tecla 1 (botão esquerdo) voltaria como a tecla "1" do teclado: o conversor do Windows lê o número como nome.
+    class Events : JavaScriptConverter
+    {
+        public override IEnumerable<Type> SupportedTypes { get { return new[] { typeof(ButtonEvent) }; } }
+        public override IDictionary<string, object> Serialize(object o, JavaScriptSerializer json) { var e = (ButtonEvent)o; return new Dictionary<string, object> { { "T", e.T }, { "Key", (int)e.Key }, { "Down", e.Down } }; }
+        public override object Deserialize(IDictionary<string, object> d, Type type, JavaScriptSerializer json)
+        {
+            object t, k, down;
+            d.TryGetValue("T", out t); d.TryGetValue("Key", out k); d.TryGetValue("Down", out down);
+            return new ButtonEvent { T = Convert.ToDouble(t), Key = (Keys)Convert.ToInt32(k), Down = Convert.ToBoolean(down) };
+        }
+    }
+
+    static JavaScriptSerializer Json() { var j = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; j.RegisterConverters(new[] { new Events() }); return j; }
     public static string ToJson(object o) { return Json().Serialize(o); }
     public static T FromJson<T>(string text) { return Json().Deserialize<T>(text); }
 }

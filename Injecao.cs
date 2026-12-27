@@ -39,6 +39,8 @@ static class Native
     [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint count, ref INPUT input, int size);
     [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
     [DllImport("user32.dll")] public static extern IntPtr GetMessageExtraInfo();
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    public static bool KeyState(Keys k) { return (GetAsyncKeyState((int)k) & 0x8000) != 0; }
     [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
     [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint ms);
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();

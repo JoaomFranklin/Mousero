@@ -10,10 +10,13 @@ using System.Windows.Forms;
 
 static class Program
 {
+    [DllImport("kernel32.dll")] static extern bool AttachConsole(int pid);
+
     [STAThread]
     static int Main(string[] args)
     {
         if (args.Contains("--test")) return SelfTest.Run();
+        if (args.Length == 2 && (args[0] == "--catalogo-selar" || args[0] == "--catalogo-validar")) { AttachConsole(-1); return Catalog.Command(args[0], args[1]); }
         bool first;
         using (new Mutex(true, "MacroMouse.SingleInstance", out first))
         {
@@ -89,12 +92,28 @@ static class Input
         if (listener != null && !(isDown && k <= Keys.XButton2 && Control.FromHandle(WindowFromPoint(Cursor.Position)) != null)) listener(k, isDown);
     }
 
+    // ciclo de disparo: só o que veio do mouse de verdade
+    public static volatile Action LeftDown;
+    public static volatile bool TrustInjected = false; // o teste não tem dedo
+    static volatile bool leftFinger, rightFinger;
+    public static bool Physical(Keys k) { return k == Keys.LButton ? leftFinger : rightFinger; }
+
     static IntPtr OnMouse(int code, IntPtr msg, IntPtr data)
     {
         int m = (int)msg;
         if (code >= 0 && m >= 0x201 && m <= 0x20C) // só botões; mover o mouse sai rápido
         {
             var d = (MouseData)Marshal.PtrToStructure(data, typeof(MouseData));
+            if (d.Extra != Native.Mine && m <= 0x205 && ((d.Flags & 1) == 0 || TrustInjected)) // 1 = LLMHF_INJECTED: outro programa clicando não é o dedo
+            {
+                if (m == 0x204 || m == 0x205) rightFinger = m == 0x204;
+                else if (m == 0x201 || m == 0x202)
+                {
+                    leftFinger = m == 0x201;
+                    var fire = LeftDown;
+                    if (leftFinger && fire != null) fire();
+                }
+            }
             if (d.Extra != Native.Mine)
                 switch (m)
                 {
@@ -502,10 +521,11 @@ class MainForm : Form
     readonly BindingSource mice, seqs, steps;
     readonly DataGridView mouseGrid, seqGrid, stepGrid;
     readonly GroupBox stepBox;
-    readonly Button recordButton, shortcutButton, mouseShortcutButton, layerShortcutButton;
+    readonly Button recordButton, layerShortcutButton;
     readonly ComboBox layerBox;
     readonly DataRow settings;
     readonly AimForm aim;
+    readonly CatalogPanel catalog;
     readonly Support support;
     readonly Bitmap supportQr = Support.Qr();
     readonly string supportCode = Support.Code();
@@ -519,11 +539,6 @@ class MainForm : Form
     readonly Dictionary<int, System.Diagnostics.Stopwatch> pressing = new Dictionary<int, System.Diagnostics.Stopwatch>();
     readonly List<InputEvent> recorded = new List<InputEvent>();
     DataRow recordingTo;
-    const string PressKey = "Apertar a tecla...";
-    DataRow capturingRow; // macro que espera a tecla do "Ligar com"
-    Button capturing; // botão "definir atalho" esperando uma tecla
-    Action<string> captured;
-    string heldModifier;
     bool programOk = true, startHidden;
     string lastState = "";
     bool quitting;
@@ -547,25 +562,24 @@ class MainForm : Form
         var keys = Config.KeyMap.Keys.ToArray();
         var output = keys.Where(k => k != "Esc").ToArray(); // o navegador usa Esc para soltar o ponteiro: nunca é enviado
         var binds = new[] { Config.None }.Concat(keys).ToArray();
-        var starts = new[] { PressKey }.Concat(Config.Shortcuts).ToArray();
         var layers = new[] { Config.AllLayers }.Concat(Config.Layers).ToArray();
-        mouseGrid = Grid(mice, StatusCol(), TextCol("Nome", "Macro"), Combo("Ligar", "Ligar com", starts),
-            Combo("Desligar", "Desligar com", Config.Shortcuts), Combo("Gatilho", "Enquanto segura", binds),
-            Combo("Botao", "Clicar com", output), TextCol("Segurar", "Segurar (ms)"), TextCol("Intervalo", "Intervalo (ms)"), Combo("Camada", "Camada", layers));
-        seqGrid = Grid(seqs, StatusCol(), TextCol("Nome", "Macro"), Combo("Ligar", "Ligar com", starts), Combo("Gatilho", "Disparar com", binds),
-            Combo("Modo", "Repetir", new[] { Config.Once, Config.WhileHeld, Config.Toggle }), Combo("Camada", "Camada", layers));
-        stepGrid = Grid(steps, Combo("Tecla", "Tecla / botão", output),
+        mouseGrid = Grid(mice, StatusCol(), TextCol("Nome", "Macro"), KeyCol("Ligar", "Ligar com", Config.Shortcuts),
+            KeyCol("Desligar", "Desligar com", Config.Shortcuts), KeyCol("Gatilho", "Enquanto segura", binds),
+            KeyCol("Botao", "Clicar com", output), TextCol("Segurar", "Segurar (ms)"), TextCol("Intervalo", "Intervalo (ms)"), Narrow(Combo("Camada", "Camada", layers)));
+        seqGrid = Grid(seqs, StatusCol(), TextCol("Nome", "Macro"), KeyCol("Ligar", "Ligar com", Config.Shortcuts), KeyCol("Gatilho", "Disparar com", binds),
+            Combo("Modo", "Repetir", new[] { Config.Once, Config.WhileHeld, Config.Toggle }), Narrow(Combo("Camada", "Camada", layers)));
+        stepGrid = Grid(steps, KeyCol("Tecla", "Tecla / botão", output),
             Combo("Acao", "Ação", new[] { Config.Click, Config.Down, Config.Up }),
             TextCol("Segurar", "Segurar (ms)"), TextCol("Esperar", "Esperar (ms)"));
         SetupStatus(mouseGrid, mice);
         SetupStatus(seqGrid, seqs);
 
-        PressToSet(mouseGrid, mice, () => mouseShortcutButton);
-        PressToSet(seqGrid, seqs, () => shortcutButton);
-
-        shortcutButton = Btn("Definir atalho", () => CaptureFor(shortcutButton, Row(seqs)));
-        mouseShortcutButton = Btn("Definir atalho", () => CaptureFor(mouseShortcutButton, Row(mice)));
-        layerShortcutButton = Btn("", () => { var layer = (string)settings["Camada"]; StartCapture(layerShortcutButton, k => settings["Atalho" + layer] = k); });
+        layerShortcutButton = Btn("", () =>
+        {
+            var layer = (string)settings["Camada"];
+            var key = KeyDialog.Ask(this, "Atalho da camada " + layer, Config.Shortcuts);
+            if (key != null) { settings["Atalho" + layer] = key; UpdateTexts(); }
+        });
         layerBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 50, Margin = new Padding(3, 6, 3, 3) };
         layerBox.Items.AddRange(Config.Layers);
         layerBox.SelectedItem = settings["Camada"];
@@ -589,11 +603,11 @@ class MainForm : Form
 
         var mouseBox = Box("Macro de mouse", mouseGrid,
             Btn("+ Nova", () => { Config.AddMacro(ds, Config.Mouse, "Nova macro"); mice.MoveLast(); }),
-            Btn("Remover", () => RemoveMacro(mice)), mouseShortcutButton);
+            Btn("Remover", () => RemoveMacro(mice)));
         var seqBox = Box("Macros de passos", seqGrid,
             Btn("+ Nova", () => { Config.AddMacro(ds, Config.Sequence, "Nova macro"); seqs.MoveLast(); }),
             Btn("Duplicar", () => { if (Row(seqs) != null) { Config.Duplicate(ds, Row(seqs)); seqs.MoveLast(); } }),
-            Btn("Remover", () => RemoveMacro(seqs)), shortcutButton);
+            Btn("Remover", () => RemoveMacro(seqs)));
         stepBox = Box("Passos", stepGrid, recordButton, Btn("+ Passo", AddStep),
             Btn("Remover", () => { if (steps.Current != null) steps.RemoveCurrent(); }),
             Btn("▲", () => MoveStep(-1)), Btn("▼", () => MoveStep(1)));
@@ -612,9 +626,23 @@ class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 62));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.Controls.Add(general); layout.Controls.Add(mouseBox); layout.Controls.Add(bottom); layout.Controls.Add(footer);
+        aim = new AimForm(Path.GetDirectoryName(path), MacroKeys, StopAll) { Icon = logo };
+        catalog = new CatalogPanel(Path.Combine(Path.GetDirectoryName(path), "catalog"), aim) { Dock = DockStyle.Fill, Visible = false };
+        var tabs = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 4, 0, 0) };
+        Button macrosTab = null, catalogTab = null;
+        Action<bool> show = on =>
+        {
+            layout.Visible = !on; catalog.Visible = on;
+            macrosTab.BackColor = on ? Matrix.Back : Matrix.Line; catalogTab.BackColor = on ? Matrix.Line : Matrix.Back;
+            if (on) catalog.Open();
+        };
+        tabs.Controls.Add(macrosTab = Btn("Macros", () => show(false))); tabs.Controls.Add(catalogTab = Btn("Catálogo", () => show(true)));
         Controls.Add(layout);
+        Controls.Add(catalog);
+        Controls.Add(tabs);
         Controls.Add(new MatrixRain { Dock = DockStyle.Top, Height = 96 });
         Matrix.Apply(this);
+        macrosTab.BackColor = Matrix.Line;
         ResumeLayout(true);
 
         var menu = new ContextMenuStrip();
@@ -639,7 +667,6 @@ class MainForm : Form
         Input.Start();
         support = new Support(Path.GetDirectoryName(path));
         if (supportQr != null && supportCode != null) new SupportButton(this, () => ShowSupport(false)); // sem o QR na compilação, não há doação
-        aim = new AimForm(Path.GetDirectoryName(path), MacroKeys, StopAll) { Icon = logo };
         timer.Tick += (s, e) => Poll();
         timer.Start();
     }
@@ -683,17 +710,28 @@ class MainForm : Form
         g.CellPainting += (s, e) =>
         {
             if (e.RowIndex < 0 || !(g.Columns[e.ColumnIndex] is DataGridViewComboBoxColumn)) return;
-            // a coluna é estreita: o aviso inteiro fica no botão
-            bool waiting = capturing != null && capturingRow != null && g.Columns[e.ColumnIndex].DataPropertyName == "Ligar" && ((DataRowView)source[e.RowIndex]).Row == capturingRow;
-            e.Paint(e.ClipBounds, waiting ? DataGridViewPaintParts.All & ~DataGridViewPaintParts.ContentForeground : DataGridViewPaintParts.All);
-            if (waiting) TextRenderer.DrawText(e.Graphics, "Aperte...", g.Font, e.CellBounds, Color.Gold, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
-            else TextRenderer.DrawText(e.Graphics, "▾", g.Font, new Rectangle(e.CellBounds.Right - 20, e.CellBounds.Top, 18, e.CellBounds.Height),
+            bool key = g.Columns[e.ColumnIndex].Tag != null;
+            e.Paint(e.ClipBounds, DataGridViewPaintParts.All & ~DataGridViewPaintParts.ContentForeground);
+            var box = e.CellBounds;
+            int dots = key ? KeyButton(g) : 0, arrow = TextRenderer.MeasureText("▾", g.Font).Width;
+            TextRenderer.DrawText(e.Graphics, Convert.ToString(e.FormattedValue), g.Font, new Rectangle(box.Left, box.Top, box.Width - dots - arrow, box.Height),
+                e.State.HasFlag(DataGridViewElementStates.Selected) ? e.CellStyle.SelectionForeColor : e.CellStyle.ForeColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(e.Graphics, "▾", g.Font, new Rectangle(box.Right - dots - arrow, box.Top, arrow, box.Height),
                 Matrix.Bright, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (key)
+            {
+                var button = new Rectangle(box.Right - dots, box.Top + 2, dots - 3, box.Height - 5);
+                using (var pen = new Pen(Matrix.Line)) e.Graphics.DrawRectangle(pen, button);
+                TextRenderer.DrawText(e.Graphics, "...", g.Font, button, Matrix.Bright, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
             e.Handled = true;
         };
-        g.CellClick += (s, e) =>
+        g.CellMouseClick += (s, e) =>
         {
-            if (e.RowIndex < 0 || !(g.Columns[e.ColumnIndex] is DataGridViewComboBoxColumn) || !g.BeginEdit(true)) return;
+            if (e.RowIndex < 0 || e.Button != MouseButtons.Left || !(g.Columns[e.ColumnIndex] is DataGridViewComboBoxColumn)) return;
+            var column = g.Columns[e.ColumnIndex];
+            if (column.Tag != null && e.X >= column.Width - KeyButton(g)) { AskKey(((DataRowView)source[e.RowIndex]).Row, column); return; }
+            if (!g.BeginEdit(true)) return;
             var list = g.EditingControl as ComboBox;
             if (list != null) list.DroppedDown = true;
         };
@@ -720,6 +758,28 @@ class MainForm : Form
     {
         return new DataGridViewComboBoxColumn { DataPropertyName = field, HeaderText = title, DataSource = items, FlatStyle = FlatStyle.Flat,
             DisplayStyle = DataGridViewComboBoxDisplayStyle.Nothing };
+    }
+
+    // campo de tecla: além da lista, um "..." que pede para apertar
+    static DataGridViewColumn KeyCol(string field, string title, string[] items)
+    {
+        var c = Combo(field, title, items);
+        c.Tag = items; c.FillWeight = 135;
+        return c;
+    }
+
+    static DataGridViewColumn Narrow(DataGridViewColumn c) { c.FillWeight = 65; return c; }
+    static int KeyButton(DataGridView g) { return TextRenderer.MeasureText("...", g.Font).Width + 4; }
+
+    void AskKey(DataRow m, DataGridViewColumn column)
+    {
+        Commit();
+        var key = KeyDialog.Ask(this, column.HeaderText, (string[])column.Tag);
+        if (key == null || m.RowState == DataRowState.Detached || m.RowState == DataRowState.Deleted) return;
+        // mesma tecla para ligar e desligar continua assim
+        if (column.DataPropertyName == "Ligar" && Equals(m["Desligar"], m["Ligar"])) m["Desligar"] = key;
+        m[column.DataPropertyName] = key;
+        UpdateTexts();
     }
 
     static TableLayoutPanel Table(int cols, int rows)
@@ -804,10 +864,7 @@ class MainForm : Form
         stepBox.Text = m == null ? "Passos (crie ou selecione uma macro ao lado)" : "Passos de: " + m["Nome"];
         recordButton.Text = recordingTo != null ? "■ Parar gravação (F12)" : "● Gravar";
         recordButton.ForeColor = recordingTo != null ? Matrix.Alert : Matrix.Bright;
-        shortcutButton.Text = mouseShortcutButton.Text = "Definir atalho";
         layerShortcutButton.Text = "Atalho da camada: " + settings["Atalho" + settings["Camada"]];
-        mouseGrid.Invalidate(); seqGrid.Invalidate();
-        if (capturing != null) capturing.Text = "Aperte a tecla... (Esc cancela)";
         mouseGrid.Invalidate(); seqGrid.Invalidate();
     }
 
@@ -833,7 +890,6 @@ class MainForm : Form
         var m = Row(source);
         if (m == null) return;
         if (recordingTo == m) StopRecording();
-        capturing = null;
         int id = (int)m["id"];
         armed.Remove(id);
         StopRunner(id);
@@ -878,10 +934,10 @@ class MainForm : Form
         UpdateTexts();
     }
 
-    // gravando ou definindo atalho, as teclas não podem mexer na janela
+    // gravando, as teclas não podem mexer na janela
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        return recordingTo != null || capturing != null || base.ProcessCmdKey(ref msg, keyData);
+        return recordingTo != null || base.ProcessCmdKey(ref msg, keyData);
     }
 
     void Save()
@@ -924,9 +980,13 @@ class MainForm : Form
         if (onX) clickedX = false;
     }
 
+    readonly EventWaitHandle quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "Mousero.Sair"); // o instalador pede para sair antes de atualizar
+
     void Poll()
     {
-        bool editing = recordingTo == null && capturing == null && ContainsFocus && (ActiveControl is TextBoxBase || ActiveControl is ComboBox || mouseGrid.IsCurrentCellInEditMode || seqGrid.IsCurrentCellInEditMode || stepGrid.IsCurrentCellInEditMode);
+        if (quitSignal.WaitOne(0)) { quitting = true; foreach (var d in OwnedForms.Where(d => d.Modal)) d.Close(); BeginInvoke((Action)Close); return; }
+        if (KeyDialog.Active) return; // a tecla apertada é a resposta da janela, não um comando
+        bool editing = recordingTo == null && ContainsFocus && (ActiveControl is TextBoxBase || ActiveControl is ComboBox || mouseGrid.IsCurrentCellInEditMode || seqGrid.IsCurrentCellInEditMode || stepGrid.IsCurrentCellInEditMode);
         var pressed = new HashSet<string>();
         foreach (var k in Config.KeyMap)
             // digitando na tabela, só F1..F12 valem como atalho
@@ -935,7 +995,6 @@ class MainForm : Form
 
         programOk = Foreground.Matches((string)settings["Programa"], (string)settings["Titulo"]);
         if (recordingTo != null) { if (pressed.Contains("F12")) StopRecording(); }
-        else if (capturing != null) CaptureShortcut(pressed);
         else
         {
             ApplyModifiers(pressed);
@@ -978,63 +1037,12 @@ class MainForm : Form
 
     void SetLayer(string layer)
     {
-        capturing = null;
         settings["Camada"] = layer;
         UpdateTexts();
     }
 
     // não dispara com esta janela em uso, nem fora do programa escolhido
     bool Blocked() { return !programOk || Input.OverOwnWindow(); }
-
-    void StartCapture(Button button, Action<string> done)
-    {
-        capturing = button; captured = done; heldModifier = null; capturingRow = null;
-        foreach (var k in Config.KeyMap.Values) Input.TakePress(k); // o Enter ou Espaço que abriu isto não é a resposta
-        UpdateTexts();
-    }
-
-    void CaptureFor(Button button, DataRow m)
-    {
-        if (m == null) return;
-        StartCapture(button, k =>
-        {
-            if (Equals(m["Desligar"], m["Ligar"])) m["Desligar"] = k; // mesma tecla para ligar e desligar continua assim
-            m["Ligar"] = k;
-        });
-        capturingRow = m;
-    }
-
-    // primeira opção da lista "Ligar com": em vez de procurar a tecla, aperta-se ela
-    void PressToSet(DataGridView g, BindingSource source, Func<Button> button)
-    {
-        EventHandler chosen = (s, e) =>
-        {
-            if ((string)((ComboBox)s).SelectedItem != PressKey) return;
-            BeginInvoke((Action)(() => { g.CancelEdit(); g.EndEdit(); CaptureFor(button(), Row(source)); }));
-        };
-        g.EditingControlShowing += (s, e) =>
-        {
-            var list = e.Control as ComboBox; // o mesmo controle serve a todas as colunas
-            if (list == null) return;
-            list.SelectionChangeCommitted -= chosen;
-            list.SelectionChangeCommitted += chosen;
-        };
-    }
-
-    void CaptureShortcut(HashSet<string> pressed)
-    {
-        pressed.Remove("Mouse esquerdo"); // é o clique normal na janela; dá para escolher pela lista
-        var modifier = Config.Modifiers.FirstOrDefault(m => pressed.Contains(m) || Input.IsDown(Config.KeyMap[m]));
-        var key = pressed.FirstOrDefault(k => !Config.Modifiers.Contains(k));
-        string result = null;
-        if (key != null) result = Config.Shortcuts.Contains(modifier + "+" + key) ? modifier + "+" + key : key;
-        else if (modifier != null) heldModifier = modifier;
-        else result = heldModifier; // apertou e soltou só o Ctrl/Shift/Alt
-        if (result == null) return;
-        capturing = null;
-        if (result != "Esc") captured(result);
-        UpdateTexts();
-    }
 
     void PollMouse(DataRow m, HashSet<string> pressed)
     {

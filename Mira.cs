@@ -10,17 +10,22 @@ using System.Windows.Forms;
 
 class AimSettings
 {
-    const string Keys_ = "1. Atalhos", Target = "2. Jogo", Test = "3. Calibração e teste";
-    [Category(Keys_), DisplayName("Iniciar / parar"), TypeConverter(typeof(ShortcutNames))] public string Iniciar { get; set; }
-    [Category(Keys_), DisplayName("Pausar"), TypeConverter(typeof(ShortcutNames))] public string Pausar { get; set; }
-    [Category(Keys_), DisplayName("Pânico (para tudo)"), TypeConverter(typeof(ShortcutNames))] public string Panico { get; set; }
-    [Category(Keys_), DisplayName("Gravar"), TypeConverter(typeof(ShortcutNames))] public string Gravar { get; set; }
-    [Category(Keys_), DisplayName("Calibrar (segurar)"), TypeConverter(typeof(ShortcutNames))] public string Calibrar { get; set; }
-    [Category(Keys_), DisplayName("Trocar perfil"), TypeConverter(typeof(ShortcutNames))] public string TrocarPerfil { get; set; }
-    [Category(Keys_), DisplayName("Mostrar aviso na tela"), TypeConverter(typeof(ShortcutNames))] public string AlternarHud { get; set; }
-    [Category(Keys_), DisplayName("Mira na tela"), TypeConverter(typeof(ShortcutNames))] public string MiraNaTela { get; set; }
-    [Category(Keys_), DisplayName("Ajustar mira na tela"), Description("Setas movem 1 px, Shift+seta 10 px. Com Ctrl+Shift junto, volta ao centro. Só vale com a mira na tela ligada."), TypeConverter(typeof(ShortcutNames))]
+    const string Keys_ = "1. Atalhos", Target = "2. Jogo", Test = "3. Calibração e teste", Shot_ = "4. Atalhos do ciclo de disparo";
+    [Category(Keys_), DisplayName("Iniciar / parar"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string Iniciar { get; set; }
+    [Category(Keys_), DisplayName("Pausar"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string Pausar { get; set; }
+    [Category(Keys_), DisplayName("Pânico (para tudo)"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string Panico { get; set; }
+    [Category(Keys_), DisplayName("Gravar"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string Gravar { get; set; }
+    [Category(Keys_), DisplayName("Calibrar (segurar)"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string Calibrar { get; set; }
+    [Category(Keys_), DisplayName("Trocar perfil"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string TrocarPerfil { get; set; }
+    [Category(Keys_), DisplayName("Mostrar aviso na tela"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string AlternarHud { get; set; }
+    [Category(Keys_), DisplayName("Mira na tela"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string MiraNaTela { get; set; }
+    [Category(Keys_), DisplayName("Ajustar mira na tela"), Description("Setas movem 1 px, Shift+seta 10 px. Com Ctrl+Shift junto, volta ao centro. Só vale com a mira na tela ligada."), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))]
     public string AjustarMira { get; set; }
+    [Category(Shot_), DisplayName("Ligar / desligar"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string CicloLigar { get; set; }
+    [Category(Shot_), DisplayName("Re-mira automática"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string CicloRemira { get; set; }
+    [Category(Shot_), DisplayName("Classe: ferrolho"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string Classe1 { get; set; }
+    [Category(Shot_), DisplayName("Classe: semiautomática"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string Classe2 { get; set; }
+    [Category(Shot_), DisplayName("Classe: qualquer"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(ShortcutNames))] public string Classe3 { get; set; }
     [Category(Target), DisplayName("Título da aba contém"), Description("Vazio = qualquer aba do navegador.")] public string Titulo { get; set; }
     [Category(Target), DisplayName("Retomar sozinho"), Description("Continua quando o jogo volta ao foco.")] public bool RetomarSozinho { get; set; }
     [Category(Target), DisplayName("Aviso na tela")] public bool HudVisivel { get; set; }
@@ -42,6 +47,7 @@ class AimSettings
         Iniciar = pick("F6"); Pausar = pick("F7"); Panico = pick("F8"); Gravar = pick("F9");
         CrosshairKeys(used);
         Calibrar = MiraNaTela != "F10" ? pick("F10") : used.Contains("Ctrl+F10") ? Config.None : "Ctrl+F10";
+        CycleKeys(used);
     }
 
     // arquivo de antes da mira na tela: ela fica com F10, e o Calibrar que estava lá vai para Ctrl+F10
@@ -52,6 +58,16 @@ class AimSettings
         MiraNaTela = pick("F10"); AjustarMira = pick("F11");
         if (Calibrar == MiraNaTela) Calibrar = MiraNaTela == "F10" && !taken.Contains("Ctrl+F10") ? "Ctrl+F10" : Config.None;
     }
+
+    public void CycleKeys(ICollection<string> used)
+    {
+        var taken = new HashSet<string>(used.Concat(Shortcuts().Select(p => (string)p.GetValue(this))));
+        Func<string, string> pick = k => !taken.Contains(k) ? k : !taken.Contains("Ctrl+" + k) ? "Ctrl+" + k : Config.None;
+        Classe1 = pick("F1"); Classe2 = pick("F2"); Classe3 = pick("F3"); CicloRemira = pick("F4"); CicloLigar = pick("F5");
+    }
+
+    // são teclas úteis do navegador (F5 recarrega): só valem com o ponteiro travado no jogo
+    public bool OnlyInGame(string key) { return key == CicloLigar || key == CicloRemira || key == Classe1 || key == Classe2 || key == Classe3; }
 
     public AimSettings Normalize()
     {
@@ -84,6 +100,7 @@ class AimForm : Form
     readonly Hud hud = new Hud();
     readonly Crosshair crosshair;
     readonly CrosshairForm look;
+    readonly ShotCycle cycle = new ShotCycle();
     readonly System.Windows.Forms.Timer saveLook = new System.Windows.Forms.Timer { Interval = 500 }; // arrastar a barra não grava a cada passo
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 100 };
     readonly ComboBox list = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 220, Margin = new Padding(3, 6, 3, 3) };
@@ -98,7 +115,8 @@ class AimForm : Form
     RawTrace raw;
     Keys calibrating;
     long countX, countY;
-    bool active, loading, quitting, nudging, nudgeKeys;
+    bool active, loading, quitting, nudging, nudgeKeys, gameKeys;
+    DateTime toastUntil; // aviso que aparece mesmo com o HUD escondido
     string message = "";
     DateTime messageUntil;
 
@@ -111,7 +129,9 @@ class AimForm : Form
         settings = LoadSettings();
         player.Window = () => Foreground.BrowserProblem(settings.Titulo);
         crosshair = new Crosshair(() => Foreground.Game(settings.Titulo)) { Lost = EndNudge };
-        look = new CrosshairForm(() => profile, () => { ShowCrosshair(); saveLook.Stop(); saveLook.Start(); }, () => MoveCrosshair(0, 0));
+        cycle.Problem = () => Foreground.Game(settings.Titulo) == IntPtr.Zero ? "o jogo não está em foco" : Foreground.PointerLocked() ? null : "o ponteiro não está travado";
+        Input.LeftDown = cycle.Fire;
+        look = new CrosshairForm(() => profile, () => { ShowCrosshair(); saveLook.Stop(); saveLook.Start(); }, () => MoveCrosshair(0, 0), settings, () => SettingsChanged());
         saveLook.Tick += (s, e) => FlushLook();
 
         SuspendLayout();
@@ -138,7 +158,7 @@ class AimForm : Form
         foreach (var g in new[] { profileGrid, settingsGrid }) Theme(g);
 
         settingsGrid.SelectedObject = settings;
-        settingsGrid.PropertyValueChanged += (s, e) => { settings.Normalize(); SaveSettings(); Unregister(); crosshair.Follow(); ShowConflicts(); };
+        settingsGrid.PropertyValueChanged += (s, e) => SettingsChanged();
         profileGrid.PropertyValueChanged += (s, e) => ProfileChanged(e.ChangedItem.PropertyDescriptor.Name, e.OldValue);
         list.SelectedIndexChanged += (s, e) => { if (!loading) Select((string)list.SelectedItem); };
 
@@ -151,6 +171,12 @@ class AimForm : Form
         CreateHandle(); // os atalhos precisam da janela criada, mesmo escondida
         timer.Tick += (s, e) => Tick();
         timer.Start();
+    }
+
+    void SettingsChanged()
+    {
+        settings.Normalize(); SaveSettings(); Unregister(); crosshair.Follow(); ShowConflicts();
+        settingsGrid.Refresh(); look.Reload(); ShowLed();
     }
 
     // ---- janela ----
@@ -186,6 +212,7 @@ class AimForm : Form
         timer.Stop();
         StopPlaying();
         Unregister();
+        Input.LeftDown = null;
         crosshair.Dispose();
         saveLook.Dispose();
         look.Shutdown();
@@ -211,6 +238,7 @@ class AimForm : Form
             {
                 var saved = Files.FromJson<AimSettings>(File.ReadAllText(settingsPath)) ?? new AimSettings();
                 if (saved.MiraNaTela == null) saved.CrosshairKeys(macroKeys());
+                if (saved.CicloLigar == null) saved.CycleKeys(macroKeys());
                 return saved.Normalize();
             }
         }
@@ -242,19 +270,21 @@ class AimForm : Form
     void Register()
     {
         var taken = new HashSet<string>(macroKeys());
+        gameKeys = Foreground.PointerLocked();
         nudgeKeys = profile.MiraLigada; // com a mira desligada, F11 continua sendo a tela cheia do navegador
         var adjust = BaseKey(settings.AjustarMira);
         if (nudgeKeys && adjust > Keys.XButton2 && RegisterHotKey(Handle, 1, 6 | 0x4000, (uint)adjust)) hotkeys.Add(1, Recenter);
         // combinações primeiro; depois a tecla sozinha, que também vale com Shift/Ctrl/Alt apertados no jogo
         foreach (var name in UsedKeys().Distinct().OrderBy(k => Modifier(k) == 0))
         {
-            if (name == settings.AjustarMira && !nudgeKeys) continue;
+            if (name == settings.AjustarMira && !nudgeKeys || settings.OnlyInGame(name) && !gameKeys) continue;
             var key = BaseKey(name);
             if (key <= Keys.XButton2 || taken.Contains(name)) continue; // botão do mouse chega por Pressed
             bool any = false;
             for (uint m = 0; m < 8; m++)
             {
                 if (Modifier(name) != 0 ? m != Modifier(name) : m != 0 && taken.Any(t => Modifier(t) == m && BaseKey(t) == key)) continue;
+                if (key == Keys.F4 && (m & 1) != 0 && Modifier(name) == 0) continue; // Alt+F4 continua fechando
                 int id = hotkeys.Count + 1;
                 if (!RegisterHotKey(Handle, id, m | 0x4000, (uint)key)) continue;
                 hotkeys.Add(id, name);
@@ -286,10 +316,65 @@ class AimForm : Form
         if (active) foreach (var n in names.Where(n => !hotkeys.ContainsValue(n)).ToList()) Act(n);
     }
 
+    // ---- perfis do catálogo ----
+
+    public event Action ProfilesChanged = () => { };
+    public Profile Current { get { return profile; } }
+    public bool InGame { get { return player.Busy || cycle.Running || Foreground.Game(settings.Titulo) != IntPtr.Zero && Foreground.PointerLocked(); } }
+    public string KeyFor(Profile p) { return p.CicloRemira || p.CicloSemMira ? settings.CicloLigar : p.Disparo == FireMode.Nenhum ? settings.MiraNaTela : settings.Iniciar; }
+
+    public List<Profile> FromCatalog()
+    {
+        var all = new List<Profile>();
+        foreach (var n in store.Names())
+            try { var p = store.Load(n); if (p.Fonte != null) all.Add(p); }
+            catch (Exception e) { Log.Write("perfil " + n + " ilegível: " + e.Message); }
+        return all;
+    }
+
+    // replace: nome do perfil que esta versão substitui, ou null
+    public void UseCatalog(Profile p, string replace, bool select)
+    {
+        if (replace == null) p.Nome = store.FreeName(p.Normalize().Nome); else p.Nome = replace;
+        select |= profile.Nome == p.Nome;
+        if (select) StopPlaying();
+        store.Save(p);
+        if (select) Select(p.Nome); else { ShowProfile(); }
+    }
+
+    public void SelectProfile(string name) { StopPlaying(); Select(name); }
+
+    // o perfil ativo fica, sem o vínculo; os outros são apagados
+    public void DropCatalog(string name)
+    {
+        if (profile.Nome == name) { profile.Fonte = profile.Selo = null; SaveProfile(); }
+        else store.Delete(name);
+        ShowProfile();
+    }
+
+    bool Locked()
+    {
+        if (profile.Fonte == null) return false;
+        Toast("Perfil do catálogo: use Duplicar para ter uma cópia editável.");
+        return true;
+    }
+
+    bool Broken()
+    {
+        if (!Catalog.Broken(profile)) return false;
+        Toast("Perfil corrompido: aplique de novo pelo Catálogo.");
+        return true;
+    }
+
     void Act(string name)
     {
-        if (name == Config.None) return;
+        if (name == Config.None || KeyDialog.Active || settings.OnlyInGame(name) && !gameKeys) return;
         if (name == settings.Panico) { panic(); Say("PARADO"); }
+        else if (name == settings.CicloLigar) { if (!cycle.On && Broken()) return; cycle.On = !cycle.On; Toast("Ciclo de disparo " + (cycle.On ? "LIGADO" : "DESLIGADO")); }
+        else if (name == settings.CicloRemira) { if (Locked()) return; profile.CicloRemira = !profile.CicloRemira; CycleChanged("Re-mira " + (profile.CicloRemira ? "LIGADA" : "DESLIGADA")); }
+        else if (name == settings.Classe1) SetClass(ShotClass.Ferrolho);
+        else if (name == settings.Classe2) SetClass(ShotClass.SemiAutomatica);
+        else if (name == settings.Classe3) SetClass(ShotClass.Qualquer);
         else if (name == settings.Iniciar) { if (player.Busy) StopPlaying(); else Play(); }
         else if (name == settings.Pausar) player.TogglePause();
         else if (name == settings.Gravar) ToggleRecording();
@@ -304,9 +389,10 @@ class AimForm : Form
     void Tick()
     {
         bool target = Foreground.BrowserProblem(settings.Titulo) == null;
-        bool wanted = target || player.Busy || capture != null || Form.ActiveForm == this || Form.ActiveForm == look;
+        bool wanted = !KeyDialog.Active && (target || player.Busy || capture != null || Form.ActiveForm == this || Form.ActiveForm == look);
         if (wanted && !active) { active = true; Register(); }
         else if (!wanted && active) Unregister();
+        else if (active && gameKeys != Foreground.PointerLocked()) { Unregister(); active = true; Register(); }
         if (calibrating != Keys.None && !Input.IsDown(calibrating)) FinishCalibration();
 
         ShowHud(target);
@@ -320,12 +406,28 @@ class AimForm : Form
             return;
         }
         bool fresh = DateTime.Now < messageUntil;
-        if (!settings.HudVisivel || !(target || player.Busy || capture != null || fresh && !Visible)) { hud.Hide(); return; }
+        if (DateTime.Now >= toastUntil && (!settings.HudVisivel || !(target || player.Busy || capture != null || fresh && !Visible))) { hud.Hide(); return; }
         string what = calibrating != Keys.None ? "Calibrando" : capture != null ? "● Gravando" : player.State.ToString();
         string text = profile.Nome + "\n" + what + "   ciclos " + player.Cycles + "   jitter " + player.LastJitter.ToString("0.00") + " ms";
+        if (cycle.On) text += "\nCiclo: " + (profile.Fonte == null ? ClassName(profile.CicloClasse) : "do catálogo") + ", re-mira " + (profile.CicloRemira ? "ligada" : "desligada") + (cycle.Reason != "" ? " (" + cycle.Reason + ")" : "");
         string note = player.Reason != "" ? player.Reason : fresh ? message : "";
         if (note != "") text += "\n" + note;
         hud.Display(text, capture != null ? Matrix.Alert : player.State == PlayState.Pausado || note != "" ? Color.Gold : Matrix.Bright, Foreground.MonitorBounds());
+    }
+
+    // ---- ciclo de disparo ----
+
+    static string ClassName(ShotClass c) { return c == ShotClass.Ferrolho ? "ferrolho" : c == ShotClass.SemiAutomatica ? "semiautomática" : "qualquer arma"; }
+
+    void Toast(string text) { Say(text); toastUntil = messageUntil; }
+    void SetClass(ShotClass c) { if (Locked()) return; profile.CicloClasse = c; CycleChanged("Classe: " + ClassName(c)); }
+
+    void CycleChanged(string text)
+    {
+        cycle.Current = profile.ShotSettings();
+        Toast(text);
+        profileGrid.Refresh();
+        SaveProfile();
     }
 
     // ---- mira na tela ----
@@ -337,9 +439,14 @@ class AimForm : Form
     void ShowCrosshair()
     {
         crosshair.Configure(profile);
-        led.Text = "● Mira na tela: " + (profile.MiraLigada ? "ligada" : "desligada");
-        led.ForeColor = profile.MiraLigada ? Matrix.Bright : Matrix.Alert;
+        ShowLed();
         if (active && nudgeKeys != profile.MiraLigada) { Unregister(); active = true; Register(); }
+    }
+
+    void ShowLed()
+    {
+        led.Text = "● Mira na tela: " + (profile.MiraLigada ? "ligada" : "desligada") + (settings.MiraNaTela == Config.None ? "" : " (" + settings.MiraNaTela + ")");
+        led.ForeColor = profile.MiraLigada ? Matrix.Bright : Matrix.Alert;
     }
 
     void ToggleCrosshair()
@@ -395,16 +502,18 @@ class AimForm : Form
     void Play()
     {
         if (capture != null) { Say("Pare a gravação primeiro."); return; }
+        if (Broken()) return;
         player.AutoResume = settings.RetomarSozinho;
         player.Start(Copy(profile));
     }
 
     static Profile Copy(Profile p) { return Files.FromJson<Profile>(Files.ToJson(p)).Normalize(); }
 
-    public bool Playing { get { return player.State == PlayState.Rodando; } }
+    public bool Playing { get { return player.State == PlayState.Rodando || cycle.Running; } }
 
     public void StopPlaying()
     {
+        cycle.On = false;
         EndNudge();
         FlushLook();
         player.Stop();
@@ -421,6 +530,7 @@ class AimForm : Form
         if (calibrating != Keys.None) return;
         if (capture == null)
         {
+            if (Locked()) return;
             player.Stop();
             var data = raw = new RawTrace();
             var ignored = new HashSet<Keys>(UsedKeys().Select(BaseKey));
@@ -448,6 +558,7 @@ class AimForm : Form
 
     void Recompress()
     {
+        if (Locked()) return;
         Guarded("Não consegui recomprimir", () =>
         {
             var data = store.LoadRaw(profile.Nome);
@@ -465,7 +576,7 @@ class AimForm : Form
 
     void StartCalibration(Keys key)
     {
-        if (capture != null) return;
+        if (capture != null || Locked()) return;
         player.Stop();
         countX = countY = 0;
         Guarded("Não consegui calibrar", () => capture = RawCapture.Start(
@@ -509,15 +620,19 @@ class AimForm : Form
         list.Items.AddRange(store.Names());
         list.SelectedItem = profile.Nome;
         loading = false;
+        if (profile.Fonte != null) TypeDescriptor.AddAttributes(profile, new ReadOnlyAttribute(true)); // cinza: só a mira na tela muda
+        else TypeDescriptor.AddAttributes(profile, new ReadOnlyAttribute(false));
         profileGrid.SelectedObject = profile;
         canvas.Display(profile);
+        cycle.Current = profile.ShotSettings();
         ShowCrosshair();
         look.Reload();
+        ProfilesChanged();
     }
 
     bool Select(string name)
     {
-        bool wasPlaying = player.Busy;
+        bool wasPlaying = player.Busy, wasOn = cycle.On;
         StopPlaying();
         bool ok = false;
         Guarded("Não consegui abrir o perfil " + name, () => { profile = store.Load(name); ok = true; });
@@ -526,6 +641,7 @@ class AimForm : Form
         if (!ok) return false;
         settings.PerfilAtivo = profile.Nome;
         SaveSettings();
+        cycle.On = wasOn && !Catalog.Broken(profile);
         if (wasPlaying) Play();
         return true;
     }
@@ -548,8 +664,10 @@ class AimForm : Form
 
     void DuplicateProfile()
     {
+        if (Broken()) return;
         string source = profile.Nome;
         var p = Copy(profile);
+        p.Fonte = p.Selo = null; // a cópia é da pessoa: editável e sem atualização do catálogo
         p.Nome += " (cópia)";
         AddProfile(p);
         if (profile.Nome != source) Guarded("Não consegui copiar a gravação crua", () => store.CopyRaw(source, profile.Nome));

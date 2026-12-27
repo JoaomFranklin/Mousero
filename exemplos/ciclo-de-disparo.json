@@ -1,0 +1,13 @@
+{
+  "Nome": "Luneta - ciclo de disparo",
+  "MiraLigada": true,
+  "CicloClasse": 0,
+  "CicloClique": 30,
+  "CicloT3": 50,
+  "CicloRemira": true,
+  "CicloClasses": [
+    { "T1": 90, "T5": 400, "Ciclo": 1100 },
+    { "T1": 70, "T5": 250, "Ciclo": 650 },
+    { "T1": 90, "T5": 400, "Ciclo": 1100 }
+  ]
+}

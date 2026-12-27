@@ -36,21 +36,22 @@ class ShortcutNames : KeyNames
 
 class Profile
 {
-    const string Weapon = "1. Arma", Play = "2. Reprodução", Human = "3. Humanização", Cal = "4. Calibração e compressão";
+    const string Weapon = "1. Arma", Play = "2. Reprodução", Human = "3. Humanização", Cal = "4. Calibração e compressão", Shot = "5. Ciclo de disparo";
 
     [Category(Weapon), DisplayName("Nome")] public string Nome { get; set; }
     [Category(Weapon), DisplayName("Cadência (tiros/min)")] public double CadenciaRpm { get; set; }
     [Category(Weapon), DisplayName("Disparo"), Description("Nenhum: você atira, o Mousero só move. Gravado: repete os botões e teclas da gravação. Cadencia: clica no ritmo da arma.")]
     public FireMode Disparo { get; set; }
-    [Category(Weapon), DisplayName("Botão de disparo"), TypeConverter(typeof(KeyNames))] public string BotaoDisparo { get; set; }
+    [Category(Weapon), DisplayName("Botão de disparo"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(KeyNames))] public string BotaoDisparo { get; set; }
     [Category(Weapon), DisplayName("Segurar o clique (ms)")] public int SegurarMs { get; set; }
     [Category(Weapon), DisplayName("Soltar o clique (ms)"), Description("0 = o que sobrar da cadência.")] public int SoltarMs { get; set; }
 
     [Category(Play), DisplayName("Modo"), Description("Toque: o traço uma vez. Rajada: N tiros. Automatico: até parar. Segurar: enquanto o gatilho estiver apertado.")]
     public PlayMode Modo { get; set; }
-    [Category(Play), DisplayName("Gatilho do modo Segurar"), TypeConverter(typeof(KeyNames))] public string Gatilho { get; set; }
+    [Category(Play), DisplayName("Gatilho do modo Segurar"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(KeyNames))] public string Gatilho { get; set; }
     [Category(Play), DisplayName("Tiros da rajada")] public int Tiros { get; set; }
     [Category(Play), DisplayName("Ciclos"), Description("Quantas vezes repetir em Toque e Rajada.")] public int Ciclos { get; set; }
+    [Category(Play), DisplayName("Parar no fim do traço"), Description("No modo Segurar: toca uma vez e espera um novo aperto, em vez de recomeçar.")] public bool UmaVez { get; set; }
     [Category(Play), DisplayName("Intervalo entre ciclos (ms)")] public int IntervaloMs { get; set; }
     [Category(Play), DisplayName("Velocidade"), Description("0,25 a 2. Muda só o tempo, não o caminho.")] public double Velocidade { get; set; }
     [Category(Play), DisplayName("Multiplicador X"), Description("Força horizontal do traço.")] public double MultX { get; set; }
@@ -66,6 +67,22 @@ class Profile
     [Category(Cal), DisplayName("Calibração Y da gravação"), ReadOnly(true)] public double GravY { get; set; }
     [Category(Cal), DisplayName("Tolerância (px)"), Description("Desvio aceito ao comprimir. Menor = mais fiel.")] public double Tolerancia { get; set; }
     [Category(Cal), DisplayName("Começar no tiro"), Description("Descarta o que veio antes do primeiro clique da gravação.")] public bool ComecarNoTiro { get; set; }
+
+    [Category(Shot), DisplayName("Classe da arma"), Description("Cada classe guarda os próprios tempos. F1, F2 e F3 trocam no jogo."), RefreshProperties(RefreshProperties.All)]
+    public ShotClass CicloClasse { get; set; }
+    [Category(Shot), DisplayName("T1: tiro até a faca (ms)"), Description("Da classe escolhida. Útil 70 a 140; nunca abaixo de 70."), ScriptIgnore]
+    public int CicloT1 { get { return CicloClasses[(int)CicloClasse].T1; } set { CicloClasses[(int)CicloClasse].T1 = value; } }
+    [Category(Shot), DisplayName("T3: faca até a primária (ms)"), Description("Útil 40 a 80.")] public int CicloT3 { get; set; }
+    [Category(Shot), DisplayName("T5: primária até a mira (ms)"), Description("Da classe escolhida. Útil 200 a 500. Só com a re-mira ligada."), ScriptIgnore]
+    public int CicloT5 { get { return CicloClasses[(int)CicloClasse].T5; } set { CicloClasses[(int)CicloClasse].T5 = value; } }
+    [Category(Shot), DisplayName("Ciclo completo (ms)"), Description("Da classe escolhida. De um tiro ao próximo, com o botão segurado."), ScriptIgnore]
+    public int CicloMs { get { return CicloClasses[(int)CicloClasse].Ciclo; } set { CicloClasses[(int)CicloClasse].Ciclo = value; } }
+    [Category(Shot), DisplayName("Duração do clique (ms)"), Description("Útil 25 a 45.")] public int CicloClique { get; set; }
+    [Category(Shot), DisplayName("Re-mira automática"), Description("Abre a mira de novo depois da troca, se o botão direito ainda estiver apertado.")] public bool CicloRemira { get; set; }
+    [Category(Shot), DisplayName("Valer sem a mira aberta"), Description("O ciclo roda mesmo sem o botão direito apertado.")] public bool CicloSemMira { get; set; }
+    [Category(Shot), DisplayName("Tecla da troca (1 a 5)")] public int CicloSlotA { get; set; }
+    [Category(Shot), DisplayName("Tecla da arma (1 a 5)")] public int CicloSlotB { get; set; }
+    [Browsable(false)] public List<ShotTimes> CicloClasses { get; set; }
 
     // mira na tela: editada na janela dela, em ConfigMira.cs
     [Browsable(false)] public bool MiraLigada { get; set; }
@@ -92,6 +109,10 @@ class Profile
         }
     }
 
+    // vindo do catálogo: id@versão e o selo do conteúdo; null = perfil da pessoa, editável
+    [Browsable(false)] public string Fonte { get; set; }
+    [Browsable(false)] public string Selo { get; set; }
+
     [Browsable(false)] public List<KeyPoint> Traco { get; set; }
     [Browsable(false)] public List<ButtonEvent> Eventos { get; set; }
 
@@ -102,6 +123,7 @@ class Profile
         Modo = PlayMode.Segurar; Tiros = 5; Ciclos = 1; IntervaloMs = 0; Velocidade = MultX = MultY = 1;
         Tolerancia = 1; ComecarNoTiro = true;
         MiraBraco = 7; MiraVao = 4; MiraEspessura = MiraContorno = 1; MiraOpacidade = 100; MiraCor = Color.Red;
+        CicloClasses = ShotCycle.Defaults(); CicloT3 = ShotCycle.T3_GAP; CicloClique = ShotCycle.LMB_HOLD; CicloSlotA = 3; CicloSlotB = 1;
         Traco = new List<KeyPoint>(); Eventos = new List<ButtonEvent>();
     }
 
@@ -126,6 +148,15 @@ class Profile
         if (Gatilho == null || Gatilho == "Esc" || !Config.KeyMap.ContainsKey(Gatilho)) Gatilho = "Mouse esquerdo";
         if (!Enum.IsDefined(typeof(PlayMode), Modo)) Modo = PlayMode.Segurar;
         if (!Enum.IsDefined(typeof(FireMode), Disparo)) Disparo = FireMode.Nenhum;
+        if (!Enum.IsDefined(typeof(ShotClass), CicloClasse)) CicloClasse = ShotClass.Ferrolho;
+        CicloT3 = (int)Clamp(CicloT3, ShotCycle.KEY_HOLD + 5, 500, ShotCycle.T3_GAP); CicloClique = (int)Clamp(CicloClique, 10, 80, ShotCycle.LMB_HOLD); CicloSlotA = (int)Clamp(CicloSlotA, 1, 5, 3); CicloSlotB = (int)Clamp(CicloSlotB, 1, 5, 1);
+        var usual = ShotCycle.Defaults();
+        CicloClasses = usual.Select((d, i) => CicloClasses != null && i < CicloClasses.Count && CicloClasses[i] != null ? CicloClasses[i] : d).ToList();
+        foreach (var c in CicloClasses)
+        {
+            c.T1 = (int)Clamp(c.T1, ShotCycle.T1_FLOOR, 1000, 90); c.T5 = (int)Clamp(c.T5, 50, 2000, 400);
+            c.Ciclo = (int)Clamp(c.Ciclo, c.T1 + CicloT3 + c.T5 + ShotCycle.RESCOPE_UP + 50, 10000, 1100); // a sequência precisa caber nele
+        }
         // pontos fora de ordem ou absurdos travariam a reprodução
         Traco = (Traco ?? new List<KeyPoint>()).Where(p => p != null && p.T >= 0 && p.T <= 3600000 && Math.Abs(p.X) < 1e7 && Math.Abs(p.Y) < 1e7)
             .GroupBy(p => p.T).Select(g => g.Last()).OrderBy(p => p.T).ToList();
@@ -154,6 +185,8 @@ class Profile
         Normalize();
         return true;
     }
+
+    public ShotCycle.Settings ShotSettings() { return new ShotCycle.Settings { Hold = CicloClique, T1 = CicloT1, T3 = CicloT3, T5 = CicloT5, Cycle = CicloMs, Rescope = CicloRemira, NoAim = CicloSemMira, SlotA = CicloSlotA, SlotB = CicloSlotB }; }
 
     static string CleanName(string name)
     {

@@ -96,6 +96,10 @@ static class AimTest
         Recalibration(p);
         Store(dir);
         OnScreen(dir);
+        Shots();
+        CatalogRules(dir);
+        CatalogSync(dir);
+        CatalogPlay(dir);
     }
 
     static void Playback(Profile p)
@@ -243,6 +247,227 @@ static class AimTest
         Assert(Foreground.Contains("Meu JOGO".ToCharArray(), 8, "jogo") && !Foreground.Contains("Meu JOGO".ToCharArray(), 7, "jogo") && Foreground.Contains(new char[0], 0, ""), "título contém");
     }
 
+    static void Shots()
+    {
+        // dedo e Windows separados, como na vida real: soltar o dedo solta no Windows; injetar só mexe no Windows
+        var gate = new object();
+        bool fingerL = false, fingerR = false, sysL = false, sysR = false;
+        string problem = null;
+        var log = new List<string>(); var times = new List<double>();
+        var c = new ShotCycle { Problem = () => problem, Physical = k => k == Keys.LButton ? fingerL : fingerR, Logical = k => k == Keys.LButton ? sysL : sysR };
+        c.Send = (k, d) => { lock (gate) { if (k == Keys.LButton) sysL = d; if (k == Keys.RButton) sysR = d; log.Add(k + (d ? "+" : "-")); times.Add(Clock.Now); } };
+        Action<bool> left = d => { lock (gate) { fingerL = sysL = d; } if (d) c.Fire(); };
+        Action<bool> right = d => { lock (gate) fingerR = sysR = d; };
+        Func<string> took = () => { lock (gate) { var text = string.Join(" ", log); log.Clear(); times.Clear(); return text; } };
+        Action rest = () => { Thread.Sleep(20); for (int i = 0; i < 400 && c.Running; i++) Thread.Sleep(5); };
+        const string swap = "D3+ D3- D1+ D1-", aim = " RButton- RButton+";
+        c.Current = new ShotCycle.Settings { Hold = 30, T1 = 10, T3 = 40, T5 = 60, Cycle = 300, Rescope = true };
+
+        right(true); left(true); Thread.Sleep(10); left(false); rest();
+        Assert(took() == "", "ciclo desligado não faz nada");
+        c.On = true; right(false); left(true); left(false); rest();
+        Assert(took() == "", "sem mira aberta, só o clique da pessoa");
+
+        right(true); Thread.Sleep(50);
+        double p95 = 0;
+        for (int i = 0; i < 20; i++)
+        {
+            double t = Clock.Now; left(true); Thread.Sleep(10); left(false); rest();
+            double knife = times.Count > 0 ? times[0] - t : 0;
+            var got = took();
+            Assert(got == swap + aim, "acionamento " + (i + 1) + ": um tiro, troca e mira: " + got);
+            Assert(knife >= 69.9 && knife < 85, "piso de 70 ms entre o tiro e a faca: " + knife);
+            Assert(sysR && !sysL, "termina com a mira aberta e o esquerdo solto");
+            p95 = Math.Max(p95, c.Stats.Percentile(0.95));
+            Thread.Sleep(20);
+        }
+        Console.WriteLine("ciclo de disparo: 20 acionamentos, pior jitter p95 " + p95.ToString("0.00") + " ms");
+        Assert(p95 < 2, "ciclo: jitter p95 abaixo de 2 ms");
+
+        for (int i = 0; i < 10; i++) // solta o direito em pontos diferentes, inclusive no meio da re-mira
+        {
+            right(true); left(true); Thread.Sleep(10); left(false); Thread.Sleep(15 + i * 22); right(false); rest();
+            var got = took(); Assert(!sysR && got.StartsWith(swap), "soltar o direito no meio não o deixa preso: " + got);
+            Thread.Sleep(20);
+        }
+
+        right(true); left(true); Thread.Sleep(750); left(false); rest();
+        var many = took(); int shots = many.Split(' ').Count(k => k == "LButton+");
+        Assert(shots == 2 && many.StartsWith("LButton- " + swap) && c.Cycles > 30 && !sysL, "segurar repete a cada ciclo: " + many);
+
+        Thread.Sleep(50); left(true); Thread.Sleep(10); left(false); Thread.Sleep(68); problem = "sem foco"; rest();
+        Assert(took() == "D3+ D3-" && c.Reason == "sem foco", "trocar de janela no meio solta a tecla e para");
+        left(true); left(false); rest(); Assert(took() == "", "fora do jogo não injeta"); problem = null;
+
+        Thread.Sleep(50); left(true); Thread.Sleep(10); left(false); Thread.Sleep(68); c.On = false;
+        Assert(took() == "D3+ D3-" && !c.Running, "pânico no meio solta a tecla");
+        c.On = true; c.Current.Rescope = false; Thread.Sleep(50); left(true); Thread.Sleep(10); left(false); rest();
+        Assert(took() == swap && sysR, "re-mira desligada não toca no botão direito");
+        Thread.Sleep(50); left(true); left(false); left(true); left(false); rest(); Assert(took() == swap, "dois gatilhos em menos de 40 ms contam um");
+        c.On = false;
+
+        var p = new Profile { CicloT3 = 0 }; p.CicloClasses[0] = new ShotTimes { T1 = 5, T5 = 0, Ciclo = 1 }; p.CicloClasses.RemoveAt(2); p.Normalize();
+        Assert(p.CicloT1 == 70 && p.CicloT5 == 50 && p.CicloMs >= 70 + p.CicloT3 + 50 + 40 && p.CicloClasses.Count == 3 && !p.CicloRemira, "tempos adulterados são limitados");
+        p.CicloClasse = ShotClass.SemiAutomatica; p.CicloT1 = 80;
+        var back = Files.FromJson<Profile>(Files.ToJson(p)).Normalize();
+        Assert(back.CicloT1 == 80 && back.CicloClasses[0].T1 == 70 && back.CicloClasses.Count == 3, "cada classe guarda os seus tempos");
+        var s = new AimSettings { Pausar = "F4" }; s.CycleKeys(new[] { "F1", "F5", "Ctrl+F5" });
+        Assert(s.Classe1 == "Ctrl+F1" && s.Classe2 == "F2" && s.CicloRemira == "Ctrl+F4" && s.CicloLigar == Config.None && s.OnlyInGame("F2"), "atalhos do ciclo desviam dos usados");
+    }
+
+    static string Item(string id, string version, Action<Dictionary<string, object>> change)
+    {
+        var file = (Dictionary<string, object>)Files.FromJson<object>(Catalog.EmbeddedSeed());
+        var e = ((System.Collections.IList)file["entries"]).Cast<Dictionary<string, object>>().First(x => (string)x["id"] == id);
+        e["version"] = version;
+        if (change != null) change(e);
+        return Files.ToJson(e);
+    }
+
+    static string Pack(string date, params string[] entries) { return "{\"schema\":1,\"generatedAt\":\"" + date + "\",\"channel\":\"x\",\"entries\":[" + string.Join(",", entries) + "]}"; }
+
+    static void CatalogRules(string dir)
+    {
+        var problems = new List<string>(); DateTime when;
+        var all = Catalog.Parse(Catalog.EmbeddedSeed(), false, problems, out when);
+        Assert(all.Count == 16 && problems.Count == 0, "16 itens nativos válidos: " + string.Join(" / ", problems));
+        Func<string, Action<Dictionary<string, object>>, string> why = (id, change) =>
+        {
+            var errors = new List<string>();
+            Catalog.Read(Files.FromJson<object>(Item(id, "1.0.0", change)), false, errors);
+            return string.Join(" / ", errors);
+        };
+        Func<Dictionary<string, object>, Dictionary<string, object>> par = e => (Dictionary<string, object>)e["params"];
+        Assert(why("bolt-cancel", e => par(e)["t1"] = 70) == "" && why("bolt-cancel", e => par(e)["t1"] = 69).Contains("t1"), "t1: 70 passa, 69 não");
+        Assert(why("bolt-cancel", e => par(e)["virus"] = 1).Contains("virus") && why("bolt-cancel", e => e["exe"] = "x").Contains("exe"), "campo desconhecido é recusado pelo nome");
+        Func<int, int, object, Action<Dictionary<string, object>>> step = (i, j, v) => e => ((System.Collections.IList)((System.Collections.IList)par(e)["steps"])[i])[j] = v;
+        string a = why("recoil-ar-ak", step(2, 0, 4)), b = why("recoil-ar-ak", step(0, 0, 1)), c = why("recoil-ar-ak", step(3, 2, -1));
+        Assert(a.Contains("crescer") && b.Contains("primeiro tempo") && c.Contains("dy") && a != b && b != c, "três erros distintos nos passos: " + a + b + c);
+        var star = new System.Collections.ArrayList { "*" };
+        Assert(why("recoil-ar-ak", e => e["weapons"] = star).Contains("*") && why("drop-shot", null) == "", "curinga só em class any");
+        Assert(why("recoil-ar-ak", e => par(e)["amplitude"] = "1").Contains("amplitude") && why("drop-shot", e => ((Dictionary<string, object>)((System.Collections.IList)par(e)["keys"])[0])["k"] = "Esc").Contains("Esc"), "tipo errado e Esc são recusados");
+        Assert(why("quick-scope-bolt", e => e["class"] = "ar").Contains("sniper") && why("quick-scope-bolt", e => e["id"] = "../x").Contains("id"), "rescore só em sniper; id não vira caminho");
+        foreach (var junk in new[] { "", "null", "[]", "{", "{\"schema\":2}", "{\"schema\":1,\"generatedAt\":\"2026-01-01\",\"entries\":{}}" })
+        {
+            bool refused = false;
+            try { Catalog.Parse(junk, true, problems, out when); } catch (InvalidDataException) { refused = true; }
+            Assert(refused, "catálogo ilegível é recusado: " + junk);
+        }
+        var odd = Catalog.Parse(Pack("2026-01-01", "null", "3", "{}", "{\"id\":5}", Item("drop-shot", "1.0.0", null)), false, problems, out when);
+        Assert(odd.Count == 1, "item inválido some, o resto continua");
+
+        // hash: um caractere trocado derruba só o item
+        string sealedText = Catalog.Seal(Pack("2026-01-01", Item("drop-shot", "2.0.0", null), Item("bunny-hop", "2.0.0", null)));
+        problems.Clear();
+        Assert(Catalog.Parse(sealedText, true, problems, out when).Count == 2, "selado passa");
+        Assert(Catalog.Parse(sealedText.Replace("620", "621"), true, problems, out when).Single().Id == "drop-shot" && problems.Single().Contains("sha256"), "alterado depois de selar é recusado");
+        Assert(Catalog.Parse(Pack("2026-01-01", Item("drop-shot", "2.0.0", null)), true, problems, out when).Count == 0, "de fora sem hash é recusado");
+        var path = Path.Combine(dir, "meu.json"); File.WriteAllText(path, Pack("2026-01-01", Item("drop-shot", "2.0.0", null)));
+        var console = Console.Out; Console.SetOut(TextWriter.Null);
+        try { Assert(Catalog.Command("--catalogo-validar", path) == 1 && Catalog.Command("--catalogo-selar", path) == 0 && Catalog.Command("--catalogo-validar", path) == 0, "comandos de quem publica"); }
+        finally { Console.SetOut(console); }
+    }
+
+    static void CatalogSync(string dir)
+    {
+        int port; { var t = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); t.Start(); port = ((System.Net.IPEndPoint)t.LocalEndpoint).Port; t.Stop(); }
+        string url = "http://localhost:" + port + "/", body = "", tag = "\"a\""; int hits = 0, code = 200; string asked = null;
+        using (var server = new System.Net.HttpListener())
+        {
+            server.Prefixes.Add(url); server.Start();
+            new Thread(() =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        var x = server.GetContext(); hits++; asked = x.Request.Headers["If-None-Match"];
+                        x.Response.StatusCode = code == 200 && asked == tag ? 304 : code;
+                        if (x.Response.StatusCode == 200) { x.Response.Headers["ETag"] = tag; var data = System.Text.Encoding.UTF8.GetBytes(body); x.Response.OutputStream.Write(data, 0, data.Length); }
+                        x.Response.Close();
+                    }
+                }
+                catch (Exception) { }
+            }) { IsBackground = true }.Start();
+
+            var folder = Path.Combine(dir, "catalogo");
+            var c = new Catalog(folder, Catalog.EmbeddedSeed()) { Waits = new[] { 1, 1, 1 } };
+            c.Sync(); Assert(hits == 0 && c.Items().Count == 16, "sem endereço: zero requisições e 16 itens");
+            c.State.Url = "http://exemplo.com/x.json"; Assert(c.Sync().Contains("https"), "http de fora é recusado");
+            c.State.Url = url;
+            body = Catalog.Seal(Pack("2026-02-02", Item("drop-shot", "1.1.0", null), Item("bunny-hop", "1.0.0", null), Item("drop-shot", "3.0.0", e => { e["id"] = "futuro"; e["minEngine"] = "9.0.0"; })));
+            string said = c.Sync();
+            Assert(c.Items().Count == 17 && c.Find("drop-shot").Version.Minor == 1 && c.Find("drop-shot").Remote && !c.Find("bunny-hop").Remote, "remoto mais novo vence, nativo fica: " + said);
+            Assert(c.Previous("drop-shot", new Version(1, 1, 0)).Version.Minor == 0 && !c.Find("futuro").Compatible, "a versão nativa continua para voltar; motor antigo não aplica");
+            hits = 0; said = c.Sync(); Assert(asked == tag && hits == 1 && c.Items().Count == 17 && said.Contains("já estava"), "304 mantém o que havia");
+            var good = File.ReadAllText(Path.Combine(folder, "remoto.json"));
+            tag = "\"b\""; body = Catalog.Seal(Pack("2026-01-01", Item("drop-shot", "9.0.0", null)));
+            Assert(c.Sync().Contains("mais antigo") && c.Find("drop-shot").Version.Major == 1, "manifesto mais antigo é recusado");
+            foreach (var bad in new[] { "{", "<html>", new string(' ', Catalog.MaxBytes + 1) }) { body = bad; c.Sync(); }
+            hits = 0; code = 500; Assert(c.Sync().Contains("Não consegui") && hits == 4, "quatro tentativas e desiste: " + hits);
+            Assert(File.ReadAllText(Path.Combine(folder, "remoto.json")) == good, "falha não toca no que havia");
+            c.SaveState();
+            var again = new Catalog(folder, Catalog.EmbeddedSeed()); Assert(again.Items().Count == 17 && again.Fresh, "abre sem rede com o que já baixou");
+            again.State.Url = ""; again.Load(); Assert(again.Items().Count == 16, "tirar o endereço volta só ao nativo");
+            File.WriteAllText(Path.Combine(folder, "remoto.json"), "lixo"); File.WriteAllText(Path.Combine(folder, "state.json"), "{lixo");
+            Assert(new Catalog(folder, Catalog.EmbeddedSeed()).Items().Count == 16, "arquivos estragados não impedem de abrir");
+            server.Stop();
+        }
+        var damaged = new Catalog(Path.Combine(dir, "semente"), Catalog.EmbeddedSeed().Replace("\"t1\":80,\"slotA\":3,\"t3\":45", "\"t1\":69,\"slotA\":3,\"t3\":45"));
+        Assert(damaged.Items().Count == 15 && damaged.Find("pump-cancel-12") == null, "item inválido na semente fica oculto");
+    }
+
+    // Cada item nativo vira perfil e roda no motor de verdade; só a saída é trocada por uma lista.
+    static void CatalogPlay(string dir)
+    {
+        DateTime when; var log = new List<string>(); var at = new List<double>(); int mx = 0, my = 0;
+        var store = new ProfileStore(Path.Combine(dir, "cat-perfis"));
+        var all = Catalog.Parse(Catalog.EmbeddedSeed(), false, new List<string>(), out when);
+        Func<string, Profile> load = id => { var b = Catalog.Build(all.First(s => s.Id == id), new Profile { MiraDx = 5 }); store.Save(b); var p = store.Load(b.Nome); Assert(!Catalog.Broken(p), id + ": selo confere depois de salvar"); return p; };
+        foreach (var s in all) { load(s.Id); Assert(Catalog.DryRun(s).Length > 80, s.Id + ": linha do tempo"); }
+        var bad = load("recoil-ar-ak"); bad.Traco[3].Y += 1; Assert(Catalog.Broken(bad), "perfil mexido fora do programa é corrompido");
+        bad = load("recoil-ar-ak"); bad.MiraDx = 9; Assert(!Catalog.Broken(bad), "ajustar a mira na tela não corrompe");
+
+        Func<string, int, string> play = (id, holdMs) =>
+        {
+            var p = load(id); bool finger = false; log.Clear(); at.Clear(); mx = my = 0; double begin = 0;
+            var pl = new Player { Window = () => null, Locked = () => true, IsDown = k => finger, Move = (x, y) => { mx += x; my += y; }, Key = (k, d) => { log.Add(k + (d ? "+" : "-")); at.Add(Clock.Now - begin); } };
+            begin = Clock.Now; pl.Start(p);
+            if (p.Modo == PlayMode.Segurar) { Thread.Sleep(30); begin = Clock.Now; finger = true; }
+            Thread.Sleep(holdMs); finger = false; Thread.Sleep(20);
+            if (p.Modo == PlayMode.Toque) Assert(!pl.Busy, id + " termina sozinho"); else pl.Stop();
+            var open = new HashSet<string>(); foreach (var x in log) if (x.EndsWith("+")) open.Add(x.TrimEnd('+')); else open.Remove(x.TrimEnd('-'));
+            Assert(open.Count == 0, id + " não deixa nada preso");
+            return string.Join(" ", log);
+        };
+        const string L = "LButton+ LButton-", swap = "D3+ D3- D1+ D1-";
+        Action<string, int, string> run = (id, ms, want) => { var got = play(id, ms); Assert(got == want, id + ": " + got); };
+        Func<int, string> shots = n => string.Join(" ", Enumerable.Repeat(L, n));
+        run("reload-cancel", 1300, shots(3) + " " + swap);
+        run("fast-melee", 800, "D3+ D3- " + L + " D1+ D1-");
+        run("pump-burst-12", 1000, swap + " " + L + " " + swap + " " + L);
+        run("drop-shot", 400, "LButton+ ControlKey+ LButton- ControlKey-");
+        run("bunny-hop", 1400, "Space+ Space- Space+ Space- Space+ Space-");
+        run("rapid-fire-pistol", 600, "LButton- " + shots(6));
+        run("recoil-mg-tap", 700, "LButton- " + shots(5));
+        run("recoil-smg-tight", 1800, "LButton- " + shots(18));
+        Assert(my == (int)Math.Round(0.7 * (2 + 2 + 3 * 3 + 4 * 4 + 5 * 9)) || Math.Abs(my - 0.7 * 74) <= 1, "SMG: desce o padrão inteiro uma vez, " + my);
+        run("recoil-pistol-deagle", 300, "LButton- " + shots(3)); // segurado, repete o mesmo tiro a cada 140 ms
+        Assert(Plan.Build(load("recoil-ar-ak"), 1).Count(i => i.Key == Keys.LButton && i.Down) == 30 && Plan.Build(load("recoil-mg-sustained"), 1).Count(i => i.Key == Keys.LButton && i.Down) == 60, "um tiro por passo");
+        var cross = load("crosshair-x-sniper"); Assert(cross.MiraLigada && cross.MiraVao == 4 && cross.MiraDx == 0, "mira do catálogo");
+        Assert(load("bolt-cancel").MiraDx == 5, "os outros mantêm a mira da pessoa");
+
+        // os três do ciclo de disparo
+        foreach (var id in new[] { "quick-scope-bolt", "bolt-cancel", "pump-cancel-12" })
+        {
+            bool aim = id == "quick-scope-bolt", l = false, sl = false, sr = aim; log.Clear();
+            var c = new ShotCycle { Problem = () => null, Physical = k => k == Keys.LButton ? l : aim, Logical = k => k == Keys.LButton ? sl : sr, Current = load(id).ShotSettings() };
+            c.Send = (k, d) => { if (k == Keys.LButton) sl = d; if (k == Keys.RButton) sr = d; log.Add(k + (d ? "+" : "-")); };
+            c.On = true; Thread.Sleep(20); l = sl = true; c.Fire(); Thread.Sleep(10); l = sl = false; Thread.Sleep(aim ? 700 : 350); c.On = false;
+            Assert(string.Join(" ", log) == swap + (aim ? " RButton- RButton+" : ""), id + ": " + string.Join(" ", log));
+        }
+    }
+
     static void Donation(string dir)
     {
         var now = new DateTime(2026, 12, 27);
@@ -285,6 +510,7 @@ static class AimTest
         Trace.Compress(Sample(), p);
         store.Save(p); store.SaveRecording(p, Sample());
         Assert(store.Names().Single() == "AK 47" && store.Load("AK 47").Traco.Count == p.Traco.Count, "salvar e abrir perfil");
+        Assert(store.Load("AK 47").Eventos.All(e => e.Key == Keys.LButton) && store.LoadRaw("AK 47").Eventos.Any(e => e.Key == Keys.LButton) && !store.LoadRaw("AK 47").Eventos.Any(e => e.Key == Keys.D1), "clique gravado continua clique ao reabrir");
         p.Nome = "M4"; store.Rename("AK 47", p);
         Assert(store.Names().Single() == "M4" && store.LoadRaw("M4").T.Count == Sample().T.Count, "renomear leva a gravação crua");
         var file = Path.Combine(dir, "fora.json");

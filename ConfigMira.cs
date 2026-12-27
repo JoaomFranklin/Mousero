@@ -112,7 +112,7 @@ class CrosshairForm : Form
     readonly List<Action<Profile>> show = new List<Action<Profile>>(); // leva o perfil para os controles
     bool loading, quitting;
 
-    public CrosshairForm(Func<Profile> current, Action edited, Action recenter)
+    public CrosshairForm(Func<Profile> current, Action edited, Action recenter, AimSettings settings, Action settingsChanged)
     {
         this.current = current; this.edited = edited;
         SuspendLayout();
@@ -122,6 +122,8 @@ class CrosshairForm : Form
 
         Wide(title);
         Check("Ligada", p => p.MiraLigada, (p, v) => p.MiraLigada = v);
+        Shortcut("Atalho: liga e desliga", () => settings.MiraNaTela, v => settings.MiraNaTela = v, settingsChanged);
+        Shortcut("Atalho: ajustar posição", () => settings.AjustarMira, v => settings.AjustarMira = v, settingsChanged);
         Section("Estilo");
         Choice("Formato", new[] { "X", "Cruz (+)" }, p => (int)p.MiraEstilo, (p, v) => p.MiraEstilo = (CrosshairStyle)v);
         var t = Check("Estilo T (sem o braço de cima)", p => p.MiraT, (p, v) => p.MiraT = v);
@@ -260,6 +262,18 @@ class CrosshairForm : Form
         c.SelectedIndexChanged += (s, e) => Change(p => set(p, c.SelectedIndex), true);
         show.Add(p => c.SelectedIndex = get(p));
         rows.Controls.Add(Caption(text)); rows.Controls.Add(c); rows.SetColumnSpan(c, 2);
+    }
+
+    // lista e "...", como os campos de tecla das tabelas
+    void Shortcut(string text, Func<string> get, Action<string> set, Action changed)
+    {
+        var c = Combo(Config.Shortcuts);
+        c.AccessibleName = text; c.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        c.SelectedIndexChanged += (s, e) => { if (!loading) { set((string)c.SelectedItem); changed(); } };
+        show.Add(p => c.SelectedItem = get());
+        var dots = Btn("...", () => { var key = KeyDialog.Ask(this, text, Config.Shortcuts); if (key != null) c.SelectedItem = key; });
+        dots.AccessibleName = text + ": apertar a tecla";
+        rows.Controls.Add(Caption(text)); rows.Controls.Add(c); rows.Controls.Add(dots);
     }
 
     static Label Caption(string text) { return new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left }; }
