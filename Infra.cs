@@ -1,0 +1,73 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Web.Script.Serialization;
+
+static class Files
+{
+    // grava ao lado e troca: uma queda no meio não perde o arquivo
+    public static void WriteAtomic(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllText(path + ".tmp", text, new UTF8Encoding(false));
+        if (File.Exists(path)) File.Replace(path + ".tmp", path, null);
+        else File.Move(path + ".tmp", path);
+    }
+
+    static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; }
+    public static string ToJson(object o) { return Json().Serialize(o); }
+    public static T FromJson<T>(string text) { return Json().Deserialize<T>(text); }
+}
+
+static class Log
+{
+    const long MaxBytes = 512 * 1024;
+    static readonly object gate = new object();
+    public static string Folder; // null = não grava
+
+    public static void Write(string text)
+    {
+        lock (gate)
+        {
+            if (Folder == null) return;
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                var path = Path.Combine(Folder, "mousero.log");
+                if (File.Exists(path) && new FileInfo(path).Length > MaxBytes)
+                    for (int i = 2; i >= 0; i--)
+                    {
+                        string from = i == 0 ? path : path + "." + i, to = path + "." + (i + 1);
+                        if (!File.Exists(from)) continue;
+                        File.Delete(to);
+                        File.Move(from, to);
+                    }
+                File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff ") + text + Environment.NewLine);
+            }
+            catch (IOException) { } // log não pode derrubar a macro
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+}
+
+// Percentis com memória fixa: caixas de 0,01 ms até 20 ms
+class Jitter
+{
+    readonly int[] bins = new int[2001];
+    public int Count;
+    public double Last, Max;
+
+    public void Add(double ms)
+    {
+        ms = Math.Abs(ms);
+        Last = ms; Max = Math.Max(Max, ms); Count++;
+        bins[(int)Math.Min(2000, ms * 100)]++;
+    }
+
+    public double Percentile(double p)
+    {
+        int left = (int)Math.Ceiling(Count * p);
+        for (int i = 0; i < bins.Length; i++) if ((left -= bins[i]) <= 0) return Count == 0 ? 0 : (i + 1) / 100.0;
+        return Max;
+    }
+}
