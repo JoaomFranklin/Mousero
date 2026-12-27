@@ -8,7 +8,7 @@ Abra o `Instalador.exe` que foi baixado. Ele baixa a versão mais nova, instala 
 
 Se o Windows mostrar um aviso azul (o programa não tem assinatura digital paga), clique em **Mais informações** e em **Executar assim mesmo**. Baixe só daqui: cópias de outros lugares podem ter sido alteradas.
 
-![Configuração da mira na tela](docs/mira-na-tela.png)
+![Macros](docs/macros.png)
 
 Precisa de Windows 10 ou 11 de 64 bits. Não pede administrador: instala só para o seu usuário, em `%LOCALAPPDATA%\Programs\Mousero`. Para remover, use **Aplicativos instalados** no Windows; suas macros ficam guardadas.
 
@@ -18,6 +18,7 @@ Prefere sem instalar? Baixe o [Mousero.zip](https://github.com/JoaomFranklin/Mou
 
 `compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Instalador.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
 Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 60 s). Para rodar por partes ao mesmo tempo: `--test macros`, `motor`, `tela`, `catalogo` ou `cadencia`.
+Interface: `Mousero.exe --test interface` abre as cinco áreas em três tamanhos e quatro escalas e lista só as falhas de layout; `--test percursos` usa a janela por teclado e botões.
 
 Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com `Instalador.exe` e `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro). O instalador já publicado passa a baixar essa.
 
@@ -31,71 +32,95 @@ Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.
 | `Traco.cs` | compressão, curva a cada 4 ms, sequência de passos, relatório de desvio |
 | `Reproducao.cs` | motor em thread própria, pausa e retomada |
 | `Perfil.cs` | perfis JSON por arma |
-| `Mira.cs`, `Hud.cs` | janela Mira, aviso na tela, desenho do traço |
+| `Janela.cs` | janela única: áreas, faixa, barra inferior, bandeja |
+| `AreaMacros.cs`, `AreaMovimentos.cs`, `AreaMira.cs`, `AreaCatalogo.cs`, `AreaOpcoes.cs` | as cinco áreas |
+| `Tema.cs`, `Controles.cs`, `Textos.cs` | cores, medidas e ícones; controles; todos os textos da interface |
+| `Macros.cs`, `Mira.cs` | serviços de macros e de movimentos, sem tela; desfazer e preferências |
+| `Conflitos.cs` | todas as teclas num lugar só, para avisar repetidas |
+| `Hud.cs` | aviso no jogo |
 | `MiraNaTela.cs` | mira na tela: desenho, posição, auto-ocultar |
-| `ConfigMira.cs` | janela de configuração da mira na tela, com prévia |
 | `Ciclo.cs` | ciclo de disparo: tempos, travas e sequência |
 | `Armados.cs` | quem está armado e com que botão; bloqueio de conflito |
 | `Calibrador.cs` | contador de munição, medição de cadência e a janela dela |
-| `Catalogo.cs`, `PainelCatalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil; aba da janela |
+| `Catalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil |
 | `assets\catalog\catalog.seed.json` | os 27 scripts nativos, embutidos no exe |
-| `JanelaTecla.cs` | janela do "...": aperte a tecla |
+| `JanelaTecla.cs` | escolher tecla: apertar ou buscar na lista |
 | `instalador\Instalador.cs`, `Versao.cs` | instalador e número da versão |
-| `Apoio.cs` | convite de doação por Pix: botão, janela e frequência |
+| `Apoio.cs` | convite de doação por Pix: janela e frequência |
 | `Infra.cs` | gravação segura de arquivos, log, estatística de jitter |
-| `MacroMouse.cs` | janela principal, macros de cliques e de passos |
-| `Testes.cs` | testes do motor |
+| `MacroMouse.cs` | início do programa, leitura do teclado, configuração e execução das macros |
+| `Testes.cs`, `TesteInterface.cs`, `TestePercursos.cs` | testes do motor, do layout e de uso |
 
-Dados em `%APPDATA%\MacroMouse`: `config.xml` (macros), `mira.json` (ajustes), `catalog\` (favoritos, votos e o catálogo baixado), `profiles\` (perfis; `.bruto` é a gravação crua e `.anterior` a versão antes da última regravação), `logs\mousero.log`.
+Dados em `%APPDATA%\MacroMouse`: `config.xml` (macros), `mira.json` (ajustes), `interface.json` (tamanho da janela, área aberta), `catalog\` (favoritos, votos e o catálogo baixado), `profiles\` (perfis; `.bruto` é a gravação crua e `.anterior` a versão antes da última regravação), `logs\mousero.log`. Na primeira vez que a 1.2.0 abre, uma cópia do que havia vai para `copia-da-versao-anterior\`.
 
-## Escolher teclas
+## A janela
 
-Todo campo de tecla tem a lista e um botão **...** no canto. O **...** abre uma janelinha: aperte a tecla (ou Ctrl, Shift ou Alt com ela) e pronto. Para um botão do mouse, clique dentro da área. Esc cancela.
+Cinco áreas no topo: **Macros**, **Movimentos**, **Mira fixa**, **Catálogo** e **Opções**. Trocar de área não interrompe nada. O que é usado menos fica em **Mais opções**.
 
-## Usar a Mira
+Fechar no X deixa o programa perto do relógio. Para sair, use **Sair** no ícone.
 
-1. Na janela principal, clique em **Mira**.
-2. No jogo, com o ponteiro travado, aperte **Gravar**, atire compensando o recuo e aperte **Gravar** de novo.
-3. Escolha o modo: Toque, Rajada, Automatico ou Segurar (padrão: move enquanto você segura o gatilho).
-4. No jogo, aperte **Iniciar**. O aviso na tela mostra o estado ou o motivo de não ter começado.
+| Tecla | Faz |
+|---|---|
+| Ctrl+Tab | troca de área |
+| Ctrl+N, Ctrl+D, F2, Delete | cria, duplica, renomeia, remove |
+| Ctrl+Z | desfaz a última remoção, até fechar o programa |
+| Ctrl+F | busca no catálogo |
+| Alt+↑, Alt+↓ | move o passo da sequência |
 
-Atalhos padrão: F6 iniciar/parar, F7 pausar, F8 pânico, F9 gravar, F10 mira na tela, F11 ajustar a mira na tela, Ctrl+F10 calibrar. Se uma macro já usa a tecla, ela vira Ctrl+tecla. F1 a F5 são do [ciclo de disparo](#ciclo-de-disparo). Todos podem ser trocados, inclusive pelos botões laterais do mouse. Eles só ficam ativos com o navegador em foco, ou enquanto o Mousero toca ou grava.
+Se um desses for atalho seu, o seu vence.
 
-**Disparo**: Nenhum (você atira), Gravado (repete os botões e teclas gravados), Cadencia (clica no ritmo da arma) ou Pulsos (reclica no intervalo medido enquanto o gatilho estiver apertado).
+**Escolher teclas**: clique no campo e aperte a tecla, sozinha ou com Ctrl, Shift ou Alt. Para um botão do mouse, clique dentro da área. **Escolher da lista** tem busca. Esc cancela. Uma tecla já usada em outro lugar aparece com o aviso embaixo do campo; **Opções** mostra todas, com as repetidas no topo.
 
-O rodapé mostra os atalhos principais; **Ver tudo** abre a lista completa e a última mensagem inteira.
+## Macros
+
+- **Clique repetido**: aperta a mesma tecla várias vezes enquanto você segura outra.
+- **Sequência**: aperta várias teclas em ordem. Dá para montar passo a passo ou gravar; F12 encerra a gravação.
+
+Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (e as de **Todos**) agem. **Funciona em** limita as macros a um programa ou título de janela.
+
+## Movimentos
+
+1. No jogo, com o ponteiro travado, aperte **Gravar**, atire compensando o recuo e aperte **Gravar** de novo.
+2. Escolha o modo: Uma vez, Rajada, Automático ou Segurar (padrão: move enquanto você segura o botão).
+3. No jogo, aperte **Iniciar e parar**. O aviso no jogo mostra o estado ou o motivo de não ter começado.
+
+Atalhos padrão: F6 iniciar e parar, F7 pausar, F8 parar tudo, F9 gravar, F10 mira fixa, F11 ajustar a posição da mira, Ctrl+F10 medir a sensibilidade. Se uma macro já usa a tecla, ela vira Ctrl+tecla. F1 a F5 são do [ciclo de disparo](#ciclo-de-disparo). Eles só agem com o navegador na frente, ou enquanto o Mousero reproduz ou grava.
+
+**Disparo**, em Mais opções: Só move a mira (você atira), Como gravado (repete os botões e teclas gravados), Na cadência (clica no ritmo da arma) ou Cliques repetidos (clica de novo no intervalo medido enquanto você segura o botão).
 
 ## Cadência
 
-O anti-recuo daqui é reclique: apertos curtos e repetidos, cada um recomeçando o recuo. No modo **Pulsos**, o seu aperto é o primeiro tiro e o Mousero repete os seguintes. Soltar o botão termina no fim do pulso em andamento; se o ponteiro destravar, para e solta o botão.
+O anti-recuo daqui é reclique: apertos curtos e repetidos, cada um recomeçando o recuo. No disparo **Cliques repetidos**, o seu aperto é o primeiro tiro e o Mousero repete os seguintes. Soltar o botão termina no fim do pulso em andamento; se o ponteiro destravar, para e solta o botão.
 
 | Ajuste | Faixa | Padrão |
 |---|---|---|
-| Intervalo entre cliques | 40 a 250 ms | da classe da arma |
-| Tempo segurado | 8 a 25 ms | 10 |
-| Ajuste vertical por clique (trimDy) | -6 a 6, positivo desce | 0 |
-| Variação do intervalo | 0 a 15% | 0 |
+| De um clique ao outro | 40 a 250 ms | da classe da arma |
+| Manter o clique | 8 a 25 ms | 10 |
+| Ajuste vertical | -6 a 6, positivo desce | 0 |
+| Variação | 0 a 15% | 0 |
 
 ### Medir cadência
 
-Botão **Medir cadência**, na janela **Mira**. Procura o menor intervalo em que todos os tiros são registrados, olhando o contador de munição na tela. Leva até 90 s por arma.
+Botão **Medir cadência**, em Movimentos, Uso, Mais opções. Procura o menor intervalo em que todos os tiros são registrados, olhando o contador de munição na tela. Leva até 90 s por arma.
 
 1. Na sala de treino, escolha a arma (perfil), encha o pente e aponte para uma parede lisa.
-2. **Marcar contador de munição**: arraste bem justo em volta do número. Sem esse retângulo, só o trimDy é medido.
+2. Em **Munição**, clique em **Marcar** e arraste bem justo em volta do número. Sem esse retângulo, só o ajuste vertical é medido.
 3. Informe quantos tiros cabem no pente. A recarga usa a tecla R.
-4. Clique em **Começar** e volte ao jogo. Começa 1 s depois de o ponteiro travar. O atalho de pânico cancela.
+4. Clique em **Começar** e volte ao jogo. Começa 1 s depois de o ponteiro travar. O atalho de Parar tudo cancela.
 
 Cada intervalo só passa com 12 de 12 tiros em duas rodadas seguidas. O valor gravado é o menor aprovado mais 10%, com o menor tempo segurado que também acerta tudo. Com menos de 100% na conferência final, nada é gravado: o relatório mostra os valores só como sugestão. Um perfil do catálogo não é alterado: a medida vai para uma cópia, "(calibrado)".
 
-O trimDy é opcional: três rajadas de 10 tiros, comparando as marcas novas na parede com o centro da região do alvo.
+O ajuste vertical é opcional: três rajadas de 10 tiros, comparando as marcas novas na parede com o centro da região do alvo.
 
-## Mira na tela
+## Mira fixa
 
-Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Só aparece com o navegador em foco e o título da aba escolhido. Fica salva em cada perfil de arma: **+ Luneta** cria um perfil com ela ligada; os outros começam com ela desligada. Importar e exportar o perfil leva a mira junto.
+Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Só aparece com o navegador em foco e o título da aba escolhido. Fica salva em cada perfil de arma: **Novo, Perfil para luneta** cria um perfil com ela ligada; os outros começam com ela desligada. Importar e exportar o perfil leva a mira junto.
 
 - **F10** liga e desliga. **F11** entra e sai do ajuste: setas movem 1 px, Shift+seta 10 px, e as setas não chegam ao jogo. **Ctrl+Shift+F11** volta ao centro.
 - Com a mira ligada, F11 deixa de ser a tela cheia do navegador. Entre em tela cheia antes, ou troque o atalho.
-- Botão **Mira na tela** na janela principal: prévia parada à esquerda, ajustes rolando à direita.
+- Os ajustes ficam na área **Mira fixa**, com a prévia ao lado. **Copiar código** e **Colar código** levam a mira de um lugar para outro.
+
+![Mira fixa](docs/mira-fixa.png)
 
 | Ajuste | Faixa | Padrão |
 |---|---|---|
@@ -118,34 +143,32 @@ As opções dinâmicas do CS2 (abrir ao atirar, seguir o recuo, aviso de aliado,
 
 **Medido** no Chrome em tela cheia, neste computador: mira parada, 0,031% de um núcleo (16 s); com o auto-ocultar, 0,44%. Os números são só da mira, sem o resto do Mousero. Da tecla até aparecer: até 5 ms.
 
-O atalho de ligar e desligar e o de ajustar a posição ficam no alto da janela de configuração.
-
 ## Ciclo de disparo
 
-Para arma de luneta: com o botão direito apertado, seu clique é o tiro e o Mousero faz o resto, faca (3) e primária (1). Com a re-mira ligada, a mira abre de novo se o direito ainda estiver apertado. Sem o botão direito, o clique é só um clique. Segurar o esquerdo repete a cada ciclo.
+Para arma de luneta: com o botão direito apertado, seu clique é o tiro e o Mousero faz o resto, faca (3) e primária (1). Com **Abrir a mira de novo** ligado, a mira abre de novo se o direito ainda estiver apertado. Sem o botão direito, o clique é só um clique. Segurar o esquerdo repete a cada ciclo.
 
 | Tecla | No jogo, com o ponteiro travado |
 |---|---|
 | F1, F2, F3 | classe: ferrolho, semiautomática, qualquer |
-| F4 | re-mira automática (começa desligada) |
+| F4 | abrir a mira de novo (começa desligado) |
 | F5 | liga e desliga o ciclo (começa desligado) |
-| F8 | pânico: para tudo e solta teclas e botões |
+| F8 | parar tudo e soltar teclas e botões |
 
-Fora do jogo essas teclas voltam ao normal. Todas podem ser trocadas na janela **Mira**, e os tempos ficam no perfil da arma:
+Fora do jogo essas teclas voltam ao normal. Todas podem ser trocadas em **Movimentos, Ciclo de disparo**, e os tempos ficam no perfil da arma:
 
 | Tempo (ms) | Ferrolho | Semiautomática | Qualquer | Faixa útil |
 |---|---|---|---|---|
-| T1: tiro até a faca | 90 | 70 | 90 | 70 a 140, nunca menos de 70 |
-| T3: faca até a primária | 50 | 50 | 50 | 40 a 80 |
-| T5: primária até a mira | 400 | 250 | 400 | 200 a 500 |
+| Até a primeira troca (T1) | 90 | 70 | 90 | 70 a 140, nunca menos de 70 |
+| Entre as trocas (T3) | 50 | 50 | 50 | 40 a 80 |
+| Da arma até a mira (T5) | 400 | 250 | 400 | 200 a 500 |
 | Ciclo completo | 1100 | 650 | 1100 | conforme a arma |
-| Duração do clique | 30 | 30 | 30 | 25 a 45 |
+| Manter o clique | 30 | 30 | 30 | 25 a 45 |
 
 Exemplo para importar: [`exemplos/ciclo-de-disparo.json`](exemplos/ciclo-de-disparo.json).
 
 ### Conflito com macros
 
-Ciclo, cadência e macros com o mesmo gatilho não ligam juntos, porque sairia tiro duplo. A macro que usa o botão do ciclo aparece com ▲ na coluna do gatilho. Ao ligar o segundo, o Mousero bloqueia e diz qual já está ligado: na janela, o botão **Desligar o outro e iniciar** resolve; no jogo, aperte a mesma tecla de novo em até 6 s.
+Ciclo, cadência e macros com o mesmo gatilho não ligam juntos, porque sairia tiro duplo. Ao ligar o segundo, o Mousero bloqueia e diz qual já está ligado: na janela, o botão **Desligar o outro e iniciar** resolve; no jogo, aperte a mesma tecla de novo em até 6 s.
 
 ### Calibrar os tempos
 
@@ -159,29 +182,28 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 
 ## Catálogo de scripts
 
-Aba **Catálogo**, na janela principal. São 27 scripts prontos, que funcionam sem internet.
+São 27 scripts prontos, que funcionam sem internet.
 
 ![Catálogo](docs/catalogo.png)
 
 1. Procure por nome, arma ou tipo e selecione.
-2. **Testar sem injetar** mostra a linha do tempo, sem mexer em nada.
-3. **Aplicar** cria um perfil com o script e o deixa ativo. O painel diz qual tecla usar no jogo. A mira na tela que você já usa é mantida.
-4. Esse perfil é só leitura. Para mudar os tempos, use **Criar cópia editável** e ajuste na janela **Mira**.
+2. **Aplicar** cria um perfil com o script e o seleciona. **Como usar** diz qual tecla apertar no jogo. A mira fixa que você já usa é mantida.
+3. Esse perfil não pode ser alterado. Para mudar os tempos, use **Criar cópia** e ajuste em **Movimentos**.
 
-**Fixar versão** impede a atualização automática, **Voltar versão** desfaz a última e **Remover** tira o script. Se ele for o perfil ativo, o perfil fica como seu. Com o jogo em uso, nada muda: o pedido espera você sair. Um perfil alterado fora do programa aparece como *corrompido* e não toca até ser aplicado de novo.
+No menu de três pontos: **Ver a sequência** mostra tempo, ação e posição, sem mexer em nada; **Manter nesta versão** impede a atualização automática; **Voltar versão** desfaz a última; **Remover** tira o script. Com o jogo na frente e o ponteiro travado, nada muda: o pedido espera você sair. Um perfil alterado fora do programa aparece como *Alterado fora do programa* e não roda até você usar **Refazer**.
 
 ### Calibrar um script
 
-Os itens com "Calibrar: sim" dependem da arma e da sua sensibilidade. Crie a cópia editável e, numa sala de treino:
+Os itens com "Precisa de ajuste" dependem da arma e da sua sensibilidade. Crie a cópia e, numa sala de treino:
 
 - **Cadência**: aplique e use [Medir cadência](#medir-cadência). Não precisa de cópia.
-- **Anti-recuo** (traço): atire na parede. Se as marcas sobem, aumente o Multiplicador Y em 0,05; se descem, diminua. Fica o menor desvio em 5 pentes.
+- **Anti-recuo** (traço): atire na parede. Se as marcas sobem, aumente Ampliar na vertical em 0,05; se descem, diminua. Fica o menor desvio em 5 pentes.
 - **Ciclos**: siga [Calibrar os tempos](#calibrar-os-tempos).
-- **Rajadas e movimento**: os tempos estão na gravação do perfil. Para mudá-los, grave a sua sequência na janela **Mira** ou publique o script com outros números.
+- **Rajadas e movimento**: na cópia, os tempos de cada tecla ficam em Movimentos, Uso, **Tempos**.
 
 ### Publicar o seu catálogo
 
-É um arquivo JSON num endereço `https://`, com o mesmo formato de [`catalog.seed.json`](assets/catalog/catalog.seed.json). Cole o endereço no pé da aba e clique em **Sincronizar**. Vazio (padrão), o Mousero não faz nenhuma requisição.
+É um arquivo JSON num endereço `https://`, com o mesmo formato de [`catalog.seed.json`](assets/catalog/catalog.seed.json). Cole o endereço em **Opções** e clique em **Buscar scripts**. Vazio (padrão), o Mousero não faz nenhuma requisição.
 
 1. Copie o arquivo nativo, deixe só os seus itens e mude `id`, `version` e `generatedAt`.
 2. Calcule o `sha256` de cada item: `start /wait Mousero.exe --catalogo-selar meu.json`
@@ -204,16 +226,14 @@ O remoto só acrescenta: os nativos nunca somem, e entre versões do mesmo `id` 
 
 ## Doação por Pix
 
-O botão de QR ao lado do minimizar abre o convite. Ao clicar no X, ele pode aparecer sozinho: nunca na primeira vez nem nos 10 primeiros minutos, no máximo uma vez por execução, com 72 h entre convites (7 dias depois de 3 recusas, 60 dias depois de "Já doei"). Tudo local, sem internet; a contagem fica em `apoio.json`.
+**Apoiar o Mousero**, em Opções e no menu do ícone, abre o convite. Ao clicar no X, ele pode aparecer sozinho: nunca na primeira vez nem nos 10 primeiros minutos, no máximo uma vez por execução, com 72 h entre convites (7 dias depois de 3 recusas, 60 dias depois de "Já doei"). Tudo local, sem internet; a contagem fica em `apoio.json`.
 
 O QR e o código são fixos: o programa confere os dois e, se forem trocados, a doação não aparece.
 
-![Tela de doação](docs/doacao.png)
+## Medir a sensibilidade
 
-## Calibrar
-
-Preencha a **distância conhecida (px)**. No jogo, segure **Calibrar**, mova a mira exatamente essa distância e solte. O eixo é o que mais andou: faça uma vez na horizontal e outra na vertical.
-Mudou a sensibilidade do jogo? Calibre de novo com a mesma distância: o traço antigo é reescalado sozinho.
+Em Movimentos, Ajuste fino, Mais opções, preencha a **Distância conhecida**. No jogo, segure a tecla de **Medir sensibilidade**, mova a mira exatamente essa distância e solte. O eixo é o que mais andou: faça uma vez na horizontal e outra na vertical.
+Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço antigo é reescalado sozinho.
 
 ## Limites
 
@@ -227,16 +247,16 @@ Mudou a sensibilidade do jogo? Calibre de novo com a mesma distância: o traço 
 
 ## Conferência manual
 
-- [ ] Chrome e Edge, em janela e em tela cheia: gravar, iniciar, pausar e pânico
+- [ ] Chrome e Edge, em janela e em tela cheia: gravar, iniciar, pausar e parar tudo
 - [ ] Alt+Tab no meio: pausa, solta o botão e retoma ao voltar
 - [ ] Iniciar com o ponteiro solto: não injeta e mostra o motivo
 - [ ] Windows em 100%, 125% e 150%: janelas legíveis e calibração refeita
 - [ ] Trocar a sensibilidade do jogo, recalibrar e conferir o mesmo giro
 - [ ] Depois de jogar, `mousero.log` com p95 abaixo de 2 ms
-- [ ] Mira na tela: aparece no centro do jogo, em janela e em tela cheia; some no Alt+Tab e não aparece na lista dele
+- [ ] Mira fixa: aparece no centro do jogo, em janela e em tela cheia; some no Alt+Tab e não aparece na lista dele
 - [ ] F11, setas e Shift+setas movem a mira sem mover o personagem; Ctrl+Shift+F11 centraliza
 - [ ] Fechar e abrir o Mousero, trocar de perfil e mudar a resolução: a posição continua
-- [ ] Mira na tela com o Windows em 125% e 150%, e no segundo monitor
+- [ ] Mira fixa com o Windows em 125% e 150%, e no segundo monitor
 - [ ] 20 cliques no jogo com a mira ligada: todos chegam
 - [ ] Ciclo de disparo no jogo: 20 acionamentos dão 20 tiros, sem tiro duplo e sem botão direito preso
 - [ ] Cadência no jogo: 20 pulsos dão 20 tiros no contador; soltar no meio não deixa o botão preso
