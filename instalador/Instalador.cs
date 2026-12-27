@@ -60,14 +60,19 @@ static class Setup
 
     public static Version Installed()
     {
-        if (!File.Exists(App)) return null;
-        var i = FileVersionInfo.GetVersionInfo(App);
+        return File.Exists(App) ? VersionOf(App) : null;
+    }
+
+    static Version VersionOf(string exe)
+    {
+        var i = FileVersionInfo.GetVersionInfo(exe);
         return new Version(i.FileMajorPart, i.FileMinorPart, i.FileBuildPart);
     }
 
-    public static void Download(string to, Action<int> progress)
+    // pela etiqueta exata: logo depois de publicar, o endereço "latest" ainda pode entregar o arquivo antigo
+    public static void Download(Version version, string to, Action<int> progress)
     {
-        var request = (HttpWebRequest)WebRequest.Create(Site + "/download/Mousero.zip");
+        var request = (HttpWebRequest)WebRequest.Create(Site.Substring(0, Site.LastIndexOf('/')) + "/download/v" + version + "/Mousero.zip");
         request.UserAgent = "Mousero"; request.Timeout = 20000; request.ReadWriteTimeout = 30000;
         using (var answer = request.GetResponse())
         using (var from = answer.GetResponseStream())
@@ -93,6 +98,8 @@ static class Setup
             var license = z.GetEntry("LICENCA.txt");
             if (license != null) license.ExtractToFile(Path.Combine(Folder, "LICENCA.txt"), true);
         }
+        var got = VersionOf(fresh);
+        if (got != version) { File.Delete(fresh); throw new InvalidDataException("veio a versão " + got + " em vez da " + version + ". Tente de novo em alguns minutos."); }
         if (!CloseApp()) { File.Delete(fresh); return false; }
         if (File.Exists(App)) File.Replace(fresh, App, null); else File.Move(fresh, App); // uma queda no meio não deixa sem programa
         Register(version);
@@ -243,7 +250,7 @@ class SetupForm : Form
             Version latest = Setup.Latest(), old = Setup.Installed();
             if (old != null && old >= latest) { Setup.Register(old); End("Você já tem a última versão (" + old + ").", true); return; }
             Say((old == null ? "Baixando o Mousero " : "Atualizando do " + old + " para o ") + latest + "...");
-            Setup.Download(zip, p => Invoke((Action)(() => bar.Value = Math.Min(100, p))));
+            Setup.Download(latest, zip, p => Invoke((Action)(() => bar.Value = Math.Min(100, p))));
             Invoke((Action)(() => bar.Value = -1));
             Say("Instalando...");
             if (!Setup.Install(zip, latest)) { End("Nada foi alterado. Feche o Mousero e tente de novo.", false); return; }
