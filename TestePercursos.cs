@@ -13,6 +13,7 @@ static class Journeys
     [DllImport("user32.dll")] static extern bool SetKeyboardState(byte[] state);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, int msg, IntPtr wp, IntPtr lp);
     [DllImport("user32.dll")] static extern IntPtr GetFocus();
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr w, int msg, IntPtr wp, int[] rect);
     static string images;
     static MainWindow w;
 
@@ -176,7 +177,21 @@ static class Journeys
 
         // fechar e abrir: lembra a área; o que ficou, ficou
         w.Go(Area.Options); w.Size = new Size(1000, 640); Wait(); w.Finish(); Wait(100); Open(first);
-        Is(w.AreaOf(Area.Options).Visible && w.Width == 1000 && w.Height == 640, "lembra a área e o tamanho"); Is(w.Host.Rows.Any(m => (string)m["Nome"] == "Minha sequência"), "macros salvas"); w.Finish();
+        Is(w.AreaOf(Area.Options).Visible && w.Width == 1000 && w.Height == 640, "lembra a área e o tamanho"); Is(w.Host.Rows.Any(m => (string)m["Nome"] == "Minha sequência"), "macros salvas");
+
+        // bandeja: abre a área pedida
+        var tray = w.TrayMenu.Items.OfType<ToolStripMenuItem>().ToList(); w.Hide(); tray.First(i => i.AccessibleName == T.AreaName(Area.Look)).PerformClick(); Wait(150);
+        Is(w.Visible && w.AreaOf(Area.Look).Visible && tray.Count == (w.CanDonate ? 8 : 7), "menu da bandeja: " + string.Join(", ", tray.Select(i => i.AccessibleName)));
+
+        // outro monitor: a escala muda com a janela aberta e uma macro ligada
+        MainWindow.TestScale = 0; var on = w.Host.Rows.First(m => MacroHost.Missing(m) == null); w.Host.Switch(on, true);
+        foreach (int dpi in new[] { 144, 192, 96 })
+        {
+            SendMessage(w.Handle, 0x2E0, (IntPtr)(dpi | dpi << 16), new[] { 0, 0, 1180 * dpi / 96, 760 * dpi / 96 }); Wait(200);
+            var bad = new List<string>(); foreach (Area a in Enum.GetValues(typeof(Area))) { w.Go(a); Wait(60); bad.AddRange(InterfaceTest.Found(w, a.ToString())); }
+            Is(Theme.Scale == dpi / 96f && bad.Count == 0 && w.Host.Enabled(on), "escala " + dpi * 100 / 96 + "% com a janela aberta" + (bad.Count > 0 ? ": " + bad[0] : ""));
+        }
+        w.Finish();
         if (failed > 0) throw new Exception("FALHOU: " + failed + " percursos");
     }
 }

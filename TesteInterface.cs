@@ -76,6 +76,8 @@ static class InterfaceTest
 
     static Rectangle Real(Control c) { var r = c.Bounds; if (c is Pane) { int n = -Theme.S(((Pane)c).Room); r.Inflate(n, n); } return r; }
 
+    public static List<string> Found(Form w, string where) { problems.Clear(); Check(w, where); return problems.ToList(); }
+
     static void Check(Control parent, string where)
     {
         var scroll = parent is ScrollableControl && ((ScrollableControl)parent).AutoScroll;

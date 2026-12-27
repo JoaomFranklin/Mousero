@@ -432,6 +432,7 @@ class MainWindow : Form
         Build();
     }
 
+    public ContextMenuStrip TrayMenu { get { return tray.ContextMenuStrip; } }
     public void Finish() { quitting = true; Close(); }
     public void Open() { Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
 

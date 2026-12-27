@@ -41,5 +41,5 @@ O código só compila com as sete partes juntas: os commits separam o assunto, n
 `Tema` `Controles` `Textos` base · `Janela` · `Area*` telas · `Macros` `Mira` serviços · `Conflitos` · `TesteInterface` `TestePercursos`
 
 ## Pendências
-- Conferir no jogo, num segundo monitor e com leitor de tela.
+- Conferir no jogo, num segundo monitor físico e com leitor de tela.
 - Mensagens de validação do catálogo e motivos do motor seguem fora de `Textos.cs`.
