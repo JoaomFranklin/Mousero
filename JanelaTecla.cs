@@ -1,61 +1,115 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Drawing;
-using System.Drawing.Design;
 using System.Linq;
 using System.Windows.Forms;
 
-// Janela aberta pelo "..." de qualquer campo de tecla: aperta-se a tecla em vez de procurar na lista.
-class KeyDialog : Form
+// Aberta por qualquer campo de tecla: aperta-se a tecla, ou escolhe-se numa lista com busca.
+class KeyDialog : Dialog
 {
     public static volatile bool Active; // enquanto aberta, macros e atalhos não reagem
 
     static bool needFocus = true; // o teste roda com outra janela em uso
     readonly ICollection<string> allowed;
     readonly Timer timer = new Timer { Interval = 15 };
-    string heldModifier;
-    string result;
+    readonly Pad pad;
+    readonly Field search;
+    readonly Table list;
+    readonly Btn use, other;
+    readonly string[] names;
+    bool listing;
+    string heldModifier, result, refused = "";
 
-    KeyDialog(string field, ICollection<string> allowed)
+    // onde se aperta: mostra a tecla atual e, se for o caso, por que a outra não serve
+    class Pad : Control
+    {
+        public string Current, Problem = "";
+        public bool Mouse;
+        public Pad() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); TabStop = false; AccessibleName = T.PressKey; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Theme.Surface);
+            Draw.Box(g, ClientRectangle, Theme.Back, Problem != "" ? Theme.Error : Theme.Edge);
+            var center = TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak;
+            int y = Theme.S(16);
+            TextRenderer.DrawText(g, T.PressKey, Theme.Item, new Rectangle(0, y, Width, Theme.S(28)), Theme.Text, center);
+            if (Mouse) TextRenderer.DrawText(g, T.OrMouse, Theme.Body, new Rectangle(0, y + Theme.S(28), Width, Theme.S(22)), Theme.Dim, center);
+            if (Problem != "") { TextRenderer.DrawText(g, Problem, Theme.Small, new Rectangle(Theme.S(8), y + Theme.S(62), Width - Theme.S(16), Theme.S(36)), Theme.Error, center); return; }
+            int label = Draw.Width(T.Now, Theme.Body), keys = Current == Config.None ? Draw.Width(T.NoKey, Theme.Body) : Draw.KeysWidth(Current), x = (Width - label - keys - Theme.S(8)) / 2, middle = y + Theme.S(72);
+            Draw.Text(g, T.Now, Theme.Body, Theme.Dim, new Rectangle(x, middle - Theme.S(12), label + 2, Theme.S(24)));
+            x += label + Theme.S(8);
+            if (Current == Config.None) Draw.Text(g, T.NoKey, Theme.Body, Theme.Dim, new Rectangle(x, middle - Theme.S(12), keys + 2, Theme.S(24))); else Draw.Keys(g, Current, x, middle);
+        }
+    }
+
+    KeyDialog(string field, ICollection<string> allowed, string current) : base(field, 440, 200)
     {
         this.allowed = allowed;
-        SuspendLayout();
-        Text = field; Font = new Font("Consolas", 10f); StartPosition = FormStartPosition.CenterParent;
-        FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = ShowInTaskbar = false;
-        AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new Size(420, 210);
-        var area = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 13f, FontStyle.Bold), BorderStyle = BorderStyle.FixedSingle,
-            Margin = new Padding(3, 3, 3, 8), Text = "Aperte a tecla\n" + (allowed.Contains("Mouse esquerdo") ? "ou clique aqui com o botão do mouse" : "") };
-        area.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) Finish("Mouse esquerdo"); }; // os outros botões chegam pelo Input
-        var bar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
-        if (allowed.Contains(Config.None)) bar.Controls.Add(Btn("Sem tecla", () => Finish(Config.None)));
-        bar.Controls.Add(Btn("Cancelar (Esc)", Close));
-        var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(10) };
-        page.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        page.Controls.Add(area); page.Controls.Add(bar);
-        Controls.Add(page);
-        Matrix.Apply(this);
-        area.ForeColor = Matrix.Bright;
-        ResumeLayout(true);
-        timer.Tick += (s, e) => Look();
+        names = allowed.Where(k => k != Config.None && k != "Esc").ToArray();
+        pad = new Pad { Current = current, Mouse = allowed.Contains("Mouse esquerdo") };
+        pad.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) Finish("Mouse esquerdo"); }; // os outros botões chegam pelo Input
+        Controls.Add(pad);
+        search = new Field(T.FindKey, T.FindKey, Icon_.Search) { Visible = false };
+        list = new Table(T.FromList) { Visible = false };
+        list.Add(T.Key, 1); list.ColumnHeadersVisible = false;
+        list.Paint_ = (row, col) => new Table.Cell { Keys = (string)list[0, row].Value };
+        list.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) Take(); };
+        search.Box.TextChanged += (s, e) => Fill();
+        Controls.Add(search); Controls.Add(list);
+        Body.Visible = false;
+        use = Button(T.UseKey, Look.Primary, Take); use.Visible = false; Gone.Add(use);
+        Button(T.Cancel, Look.Secondary, Close);
+        if (allowed.Contains(Config.None)) Button(T.NoShortcut, Look.Secondary, () => Finish(Config.None));
+        other = Button(T.FromList, Look.Quiet, Switch);
+        timer.Tick += (s, e) => Look_();
     }
 
-    static Button Btn(string text, Action click)
+    protected override void OnLayout(LayoutEventArgs e)
     {
-        var b = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6, 2, 6, 2), TabStop = false };
-        b.Click += (s, e) => click();
-        return b;
+        base.OnLayout(e);
+        if (list == null) return;
+        int m = Theme.S(16), w = ClientSize.Width - 2 * m, bottom = Foot.Top;
+        pad.SetBounds(m, m, w, bottom - m);
+        search.SetBounds(m, m, w, Theme.S(Theme.Control));
+        list.SetBounds(m, search.Bottom + Theme.S(8), w, bottom - search.Bottom - Theme.S(8));
     }
+
+    void Switch()
+    {
+        listing = !listing;
+        pad.Visible = !listing; search.Visible = list.Visible = use.Visible = listing;
+        if (listing) Gone.Remove(use); else Gone.Add(use);
+        other.Text = listing ? T.ByPressing : T.FromList;
+        int height = Theme.S(listing ? 420 : 200);
+        Top -= (height - ClientSize.Height) / 2; ClientSize = new Size(ClientSize.Width, height);
+        AcceptButton = listing ? use : null;
+        if (listing) { Fill(); search.Box.Focus(); }
+        PerformLayout();
+    }
+
+    void Fill()
+    {
+        var text = search.Box.Text.Trim();
+        var found = names.Where(n => n.IndexOf(text, StringComparison.CurrentCultureIgnoreCase) >= 0).OrderBy(n => n.StartsWith(text, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1).ToArray();
+        list.Rows.Clear();
+        foreach (var n in found) list.Rows.Add(n);
+        use.Enabled = found.Length > 0;
+        int at = Array.IndexOf(found, pad.Current);
+        if (found.Length > 0) list.Chosen = text == "" && at >= 0 ? at : 0;
+    }
+
+    void Take() { if (list.Chosen >= 0) Finish((string)list[0, list.Chosen].Value); }
 
     // null = cancelou
-    public static string Ask(IWin32Window owner, string field, ICollection<string> allowed)
+    public static string Ask(IWin32Window owner, string field, ICollection<string> allowed, string current)
     {
         if (Active) return null;
         Active = true;
         try
         {
             foreach (var k in Config.KeyMap.Values) Input.TakePress(k); // o que foi apertado antes não é a resposta
-            using (var d = new KeyDialog(field, allowed)) { d.timer.Start(); d.ShowDialog(owner); return d.result; }
+            using (var d = new KeyDialog(field, allowed, current)) { d.timer.Start(); d.ShowDialog(owner); return d.result; }
         }
         finally
         {
@@ -64,10 +118,17 @@ class KeyDialog : Form
         }
     }
 
-    void Finish(string key) { if (!allowed.Contains(key)) return; result = key; Close(); }
-
-    void Look()
+    void Finish(string key)
     {
+        if (!allowed.Contains(key)) { Refuse(T.KeyRefused(key)); return; }
+        result = key; Close();
+    }
+
+    void Refuse(string why) { refused = why; pad.Problem = pad.AccessibleDescription = why; pad.Invalidate(); }
+
+    void Look_()
+    {
+        if (listing) { foreach (var k in Config.KeyMap.Values) Input.TakePress(k); return; }
         if (needFocus && ActiveForm != this) return; // tecla apertada em outro programa não conta
         var pressed = Config.KeyMap.Where(k => Input.TakePress(k.Value)).Select(k => k.Key).ToList();
         pressed.Remove("Mouse esquerdo"); // só vale dentro da área
@@ -79,20 +140,17 @@ class KeyDialog : Form
         else if (heldModifier != null) { var m = heldModifier; heldModifier = null; Finish(m); } // apertou e soltou só o Ctrl/Shift/Alt
     }
 
-    // nenhuma tecla mexe na janela: Enter, Tab e Alt+F4 também podem ser a escolha
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData) { return true; }
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Matrix.DarkTitle(Handle); }
-    protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
-}
-
-// põe o "..." nos campos de tecla das tabelas de propriedades
-class KeyEditor : UITypeEditor
-{
-    public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext c) { return UITypeEditorEditStyle.Modal; }
-
-    public override object EditValue(ITypeDescriptorContext c, IServiceProvider provider, object value)
+    // capturando, nenhuma tecla mexe na janela: Enter, Tab e Alt+F4 também podem ser a escolha
+    protected override bool ProcessCmdKey(ref Message msg, Keys data)
     {
-        var names = c.PropertyDescriptor.Converter.GetStandardValues(c).Cast<string>().ToArray();
-        return KeyDialog.Ask(Form.ActiveForm, c.PropertyDescriptor.DisplayName, names) ?? value;
+        if (listing)
+        {
+            if (search.Box.Focused && (data == Keys.Up || data == Keys.Down) && list.RowCount > 0) { list.Chosen = Math.Max(0, Math.Min(list.RowCount - 1, list.Chosen + (data == Keys.Up ? -1 : 1))); return true; }
+            return base.ProcessCmdKey(ref msg, data);
+        }
+        if (!Config.KeyMap.ContainsValue(data & Keys.KeyCode)) Refuse(T.KeyUnknown);
+        return true;
     }
+
+    protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
 }
