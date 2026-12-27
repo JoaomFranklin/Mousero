@@ -2,6 +2,8 @@
 
 Macros de mouse e teclado para Windows, com reprodução de movimento **relativo** para jogos de navegador com ponteiro travado (Pointer Lock).
 
+**[Baixar o Mousero](https://github.com/JoaomFranklin/Mousero/releases/latest)**: extraia o zip e abra o `Mousero.exe`. Baixe só daqui: cópias de outros lugares podem ter sido alteradas.
+
 ![Configuração da mira na tela](docs/mira-na-tela.png)
 
 Precisa de Windows 10 ou 11 de 64 bits.
@@ -75,7 +77,7 @@ As opções dinâmicas do CS2 (abrir ao atirar, seguir o recuo, aviso de aliado,
 
 O botão de QR ao lado do minimizar abre o convite. Ao clicar no X, ele pode aparecer sozinho: nunca na primeira vez nem nos 10 primeiros minutos, no máximo uma vez por execução, com 72 h entre convites (7 dias depois de 3 recusas, 60 dias depois de "Já doei"). Tudo local, sem internet; a contagem fica em `apoio.json`.
 
-`apoio.png` e `apoio.txt` são criados por `apoio\gerar.py`. Para usar a sua chave, gere os dois de novo; sem eles, o programa compila sem a doação. Quem lê o QR vê a chave inteira.
+O QR e o código são fixos: o programa confere os dois e, se forem trocados, a doação não aparece.
 
 ![Tela de doação](docs/doacao.png)
 
@@ -116,4 +118,4 @@ O Mousero é gratuito. Se ele te poupou tempo, um Pix de qualquer valor ajuda.
 
 ## Licença
 
-MIT
+Código aberto para ler, usar e adaptar, com uma condição: o QR Code e a chave Pix de doação não podem ser trocados nem removidos em cópias distribuídas. Veja [LICENSE](LICENSE).

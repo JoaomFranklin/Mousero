@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
@@ -27,16 +28,26 @@ class Support
     double lastMacro = double.MinValue;
     bool invited;
 
-    static Stream Resource(string name) { return typeof(Support).Assembly.GetManifestResourceStream(name); }
+    // Só o QR oficial vale: trocado, a doação não aparece. Ao mudar a chave, atualizar este SHA-256 (apoio.png seguido de apoio.txt).
+    const string Official = "D230BE1751C0142493CCA636626EDC00C6CBCA44254319845B8254755A12DDF3";
+    static readonly byte[] image = Resource("apoio.png"), text = Resource("apoio.txt");
+    static readonly bool genuine = image != null && text != null && Genuine(image.Concat(text).ToArray());
 
-    public static Bitmap Qr() { using (var s = Resource("apoio.png")) return s == null ? null : new Bitmap(s); }
+    public static bool Genuine(byte[] data)
+    {
+        using (var sha = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "") == Official;
+    }
+
+    static byte[] Resource(string name)
+    {
+        using (var s = typeof(Support).Assembly.GetManifestResourceStream(name))
+        using (var m = new MemoryStream()) { if (s == null) return null; s.CopyTo(m); return m.ToArray(); }
+    }
+
+    public static Bitmap Qr() { return genuine ? new Bitmap(new MemoryStream(image)) : null; }
 
     // Pix copia e cola
-    public static string Code()
-    {
-        using (var s = Resource("apoio.txt"))
-            return s == null ? null : Encoding.ASCII.GetString(Convert.FromBase64String(new StreamReader(s).ReadToEnd()));
-    }
+    public static string Code() { return genuine ? Encoding.ASCII.GetString(Convert.FromBase64String(Encoding.ASCII.GetString(text))) : null; }
 
     public static string MaskedKey(string code)
     {

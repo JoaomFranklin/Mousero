@@ -260,6 +260,7 @@ static class AimTest
         var two = new Support(dir);
         Assert(two.Data.Aberturas == 2 && two.Data.Recusas == 1 && two.Data.SilencioAte > DateTime.UtcNow.AddDays(59) && !two.ShouldInvite(), "apoio: pausas sobrevivem ao reinício");
 
+        Assert(!Support.Genuine(new byte[] { 1, 2, 3 }), "Pix: QR trocado é recusado");
         string code = Support.Code();
         if (code == null) return; // compilado sem doação
         var ids = new List<string>();

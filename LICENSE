@@ -1,21 +1,20 @@
-MIT License
-
+Licença do Mousero
 Copyright (c) 2026 JoaomFranklin
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Você pode usar, estudar, copiar, modificar e distribuir o Mousero de graça,
+desde que cumpra todas estas condições:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Doação. O QR Code, a chave Pix, o código Pix e a tela de doação originais
+   não podem ser trocados, alterados, ocultados nem removidos em nenhuma cópia
+   ou versão modificada que você distribua. Também não é permitido incluir
+   outro meio de doação ou pagamento.
+2. Autoria. Toda cópia ou versão modificada mantém esta licença e o link
+   https://github.com/JoaomFranklin/Mousero. Versões modificadas devem dizer
+   claramente que foram modificadas.
+3. Venda. O Mousero e versões modificadas dele não podem ser vendidos.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Quem descumpre qualquer condição perde a permissão de usar, copiar e
+distribuir o Mousero.
+
+O programa é fornecido "como está", sem garantia de nenhum tipo. O autor não
+responde por danos causados pelo uso dele.
