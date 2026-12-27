@@ -16,7 +16,7 @@ using System.Windows.Forms;
 class Script
 {
     public Dictionary<string, object> Raw, Params;
-    public string Id, Name, Kind, Class, Mechanism, Notes, GameBuild, VerifiedAt, Author, License, Hint;
+    public string Confidence, Id, Name, Kind, Class, Mechanism, Notes, GameBuild, VerifiedAt, Author, License, Hint;
     public string[] Weapons;
     public Version Version, MinEngine;
     public bool NeedsCalibration, Remote;
@@ -34,6 +34,7 @@ class ItemState
     public bool Favorito, Fixado;
     public int Voto, Usos;             // voto: 1 funciona, -1 não funciona
     public string UsadoEm;
+    public string Instalado;           // item da internet que a pessoa baixou: continua aqui sem rede e sem endereço
     public List<string> Anteriores = new List<string>(); // os dois últimos itens aplicados, o mais novo no fim
 }
 
@@ -46,7 +47,7 @@ class CatalogState
 // Catálogo de scripts: os itens embutidos e, se houver endereço, um JSON remoto somado a eles. Nada daqui executa código.
 class Catalog
 {
-    public static readonly Version Engine = new Version(2, 5, 0); // versão do formato que este motor entende
+    public static readonly Version Engine = new Version(2, 6, 0); // versão do formato que este motor entende
     public const int MaxBytes = 1024 * 1024, MaxEntries = 500, MaxEntryBytes = 256 * 1024;
 
     // ---- leitura e regras ----
@@ -64,9 +65,10 @@ class Catalog
         { "cycle", "lmbHold t1 slotA t3 slotB t5 cycle rescore".Split(' ') }, { "burst", "shots hold gap intraGap cycle".Split(' ') },
         { "recoil", Recoil.Split(' ') }, { "movement", new[] { "keys" } }, { "crosshair", Cross.Split(' ') }, { "hybrid", (Recoil + " " + Cross).Split(' ') }, { "cadence", "interval hold".Split(' ') } };
     static readonly Dictionary<string, string[]> Optional = new Dictionary<string, string[]> { { "movement", new[] { "lmbHold", "cycle" } }, { "cadence", new[] { "trimDy", "jitterPct" } } };
+    public static readonly string[] Sure = { "confirmado", "provavel", "suposicao" }; // quanta prova há do mecanismo
     public static readonly string[] Classes = { "any", "ar", "mg", "smg", "pistol", "sniper", "shotgun" };
     static readonly string[] Texts = "id version name kind class hotkeyHint mechanism notes minEngine gameBuild verifiedAt author license".Split(' ');
-    static readonly string[] Known = Texts.Concat("schema weapons requiresCalibration params changelog sha256".Split(' ')).ToArray();
+    static readonly string[] Known = Texts.Concat("schema weapons requiresCalibration params changelog sha256 confidence".Split(' ')).ToArray();
 
     public static Keys KeyOf(string name)
     {
@@ -94,6 +96,7 @@ class Catalog
         int schema;
         if (!raw.ContainsKey("schema") || !Int(raw["schema"], out schema) || schema != 1) errors.Add("schema precisa ser 1");
         object value;
+        if (raw.TryGetValue("confidence", out value) && !Sure.Contains(value as string)) errors.Add("confidence precisa ser " + string.Join(", ", Sure));
         var weapons = raw.TryGetValue("weapons", out value) ? value as IEnumerable : null;
         var arms = weapons == null || value is string ? new List<object>() : weapons.Cast<object>().ToList();
         if (arms.Count == 0 || arms.Any(a => !(a is string))) errors.Add("weapons precisa listar armas");
@@ -105,7 +108,7 @@ class Catalog
         var s = new Script { Raw = raw, Params = par, Id = (string)raw["id"], Name = (string)raw["name"], Kind = (string)raw["kind"], Class = (string)raw["class"],
             Mechanism = (string)raw["mechanism"], Notes = (string)raw["notes"], GameBuild = (string)raw["gameBuild"], VerifiedAt = (string)raw["verifiedAt"],
             Author = (string)raw["author"], License = (string)raw["license"], Hint = (string)raw["hotkeyHint"], Weapons = arms.Cast<string>().ToArray(),
-            NeedsCalibration = (bool)raw["requiresCalibration"], Remote = sealedOnly };
+            NeedsCalibration = (bool)raw["requiresCalibration"], Remote = sealedOnly, Confidence = raw.ContainsKey("confidence") ? raw["confidence"] as string : null };
         if (!Regex.IsMatch(s.Id, @"\A[a-z0-9]+(-[a-z0-9]+)*\z") || s.Id.Length > 60) errors.Add("id inválido: use letras minúsculas, números e hífen");
         if (!SemVer((string)raw["version"], out s.Version)) errors.Add("version precisa ser x.y.z");
         if (!SemVer((string)raw["minEngine"], out s.MinEngine)) errors.Add("minEngine precisa ser x.y.z");
@@ -362,6 +365,13 @@ class Catalog
         var all = Try("nativo", seed, false);
         try { if (State.Url != "" && File.Exists(RemotePath)) all.AddRange(Try("remoto", File.ReadAllText(RemotePath), true)); }
         catch (IOException e) { Log.Write("catálogo remoto: " + e.Message); }
+        foreach (var json in State.Itens.Values.Where(i => i != null && i.Instalado != null).Select(i => i.Instalado))
+        {
+            var errors = new List<string>();
+            Script s = null;
+            try { s = Read(Files.FromJson<object>(json), true, errors); } catch (Exception e) { errors.Add(e.Message); }
+            if (s != null) all.Add(s); else Log.Write("catálogo instalado, item oculto: " + string.Join("; ", errors));
+        }
         // o nativo nunca sai; o remoto só soma versões. Na mesma versão vale o nativo.
         var merged = all.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.GroupBy(s => s.Version).Select(v => v.First()).OrderByDescending(s => s.Version).ToList());
         lock (gate) items = merged;
@@ -388,6 +398,7 @@ class Catalog
         string json = Files.ToJson(s.Raw);
         list.Remove(json); list.Add(json);
         while (list.Count > 2) list.RemoveAt(0);
+        if (s.Remote) Of(s.Id).Instalado = json;
     }
 
     public static string UrlProblem(string url)
@@ -478,7 +489,9 @@ class Catalog
 
     public static Profile Build(Script s, Profile look)
     {
-        var p = new Profile { Nome = s.Name, Disparo = FireMode.Nenhum };
+        bool only = s.Kind == "crosshair" && look != null; // a mira do catálogo não mexe no resto do perfil
+        var p = only ? Files.FromJson<Profile>(Files.ToJson(look)).Own() : new Profile { Disparo = FireMode.Nenhum };
+        p.Nome = s.Name; p.SoMira = only && !look.Ligado; p.Item = T.ScriptName(s);
         if (look != null) // a mira na tela continua a que a pessoa já usa
         {
             p.UseCrosshair(look.MiraCodigo);
@@ -487,10 +500,7 @@ class Catalog
         switch (s.Kind)
         {
             case "cycle":
-                if (s.Id == "reload-cancel") // três tiros e só então a troca
-                    Record(p, PlayMode.Toque, s.N("cycle"), Press(Keys.LButton, 0, s.N("lmbHold")), Press(Keys.LButton, s.N("t1"), s.N("lmbHold")), Press(Keys.LButton, 2 * s.N("t1"), s.N("lmbHold")),
-                        Press(Slot(s, "slotA"), 3 * s.N("t1"), ShotCycle.KEY_HOLD), Press(Slot(s, "slotB"), 3 * s.N("t1") + s.N("t3"), ShotCycle.KEY_HOLD));
-                else if (s.Id == "fast-melee") // o golpe vem depois de pegar a faca
+                if (s.Id == "fast-melee") // o golpe vem depois de pegar a faca
                     Record(p, PlayMode.Toque, s.N("cycle"), Press(Slot(s, "slotA"), 0, ShotCycle.KEY_HOLD), Press(Keys.LButton, s.N("t1"), s.N("lmbHold")), Press(Slot(s, "slotB"), s.N("t1") + s.N("t3"), ShotCycle.KEY_HOLD));
                 else
                 {

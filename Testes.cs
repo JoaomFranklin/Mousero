@@ -324,7 +324,7 @@ static class AimTest
         return "{\"schema\":1,\"id\":\"" + id + "\",\"version\":\"1.0.0\",\"name\":\"" + id + "\",\"kind\":\"" + kind + "\",\"class\":\"" + cls + "\",\"weapons\":[\"" + weapon + "\"],\"requiresCalibration\":true,\"hotkeyHint\":\"F6\",\"mechanism\":\"x\",\"notes\":\"x\",\"minEngine\":\"2.4.0\",\"gameBuild\":\"x\",\"verifiedAt\":\"2026-12-20\",\"author\":\"x\",\"license\":\"CC0-1.0\",\"changelog\":[],\"params\":" + par + "}";
     }
 
-    const int Native_ = 27, Extras = 6;
+    const int Native_ = 35, Extras = 4;
 
     static string TestSeed()
     {
@@ -333,13 +333,11 @@ static class AimTest
             Extra("recoil-ar-ak", "recoil", "ar", "AK-47", "{\"hold\":30,\"gap\":105,\"shots\":30,\"tick\":7,\"amplitude\":1.0,\"steps\":[" + steps(30, 105, i => 3 + i / 6) + "]}"),
             Extra("recoil-smg-tight", "recoil", "smg", "UZI", "{\"hold\":28,\"gap\":90,\"shots\":18,\"tick\":7,\"amplitude\":0.7,\"steps\":[" + steps(18, 90, i => 4) + "]}"),
             Extra("rapid-fire-pistol", "burst", "pistol", "Beretta", "{\"shots\":6,\"hold\":30,\"gap\":65,\"intraGap\":90,\"cycle\":700}"),
-            Extra("drop-shot", "movement", "any", "*", "{\"lmbHold\":30,\"keys\":[{\"k\":\"Ctrl\",\"holdMs\":260,\"atMs\":25}]}"),
-            Extra("bunny-hop", "movement", "any", "*", "{\"cycle\":620,\"keys\":[{\"k\":\"Space\",\"holdMs\":60,\"atMs\":0}]}"),
             Extra("tres-passos", "recoil", "mg", "M60", "{\"hold\":30,\"gap\":100,\"shots\":3,\"tick\":10,\"amplitude\":1.0,\"steps\":[[0,0,3],[120,1,2],[240,5,0]]}") };
         return Catalog.EmbeddedSeed().TrimEnd().Replace("\n]}", ",\n" + string.Join(",", all) + "]}");
     }
 
-    static string Item(string id, string version, Action<Dictionary<string, object>> change)
+    internal static string Item(string id, string version, Action<Dictionary<string, object>> change)
     {
         var file = (Dictionary<string, object>)Files.FromJson<object>(TestSeed());
         var e = ((System.Collections.IList)file["entries"]).Cast<Dictionary<string, object>>().First(x => (string)x["id"] == id);
@@ -348,13 +346,21 @@ static class AimTest
         return Files.ToJson(e);
     }
 
-    static string Pack(string date, params string[] entries) { return "{\"schema\":1,\"generatedAt\":\"" + date + "\",\"channel\":\"x\",\"entries\":[" + string.Join(",", entries) + "]}"; }
+    internal static string Pack(string date, params string[] entries) { return "{\"schema\":1,\"generatedAt\":\"" + date + "\",\"channel\":\"x\",\"entries\":[" + string.Join(",", entries) + "]}"; }
+
+    static string WhySure(Script s, string sure)
+    {
+        var raw = Files.FromJson<Dictionary<string, object>>(Files.ToJson(s.Raw)); raw["confidence"] = sure;
+        var errors = new List<string>(); Catalog.Read(raw, false, errors); return string.Join(" / ", errors);
+    }
 
     static void CatalogRules(string dir)
     {
         var problems = new List<string>(); DateTime when;
         var all = Catalog.Parse(Catalog.EmbeddedSeed(), false, problems, out when);
-        Assert(all.Count == Native_ && problems.Count == 0 && all.All(s => s.MinEngine == new Version(2, 5, 0)), "itens nativos válidos: " + all.Count + string.Join(" / ", problems));
+        Assert(all.Count == Native_ && problems.Count == 0 && all.All(s => s.MinEngine == Catalog.Engine && s.Confidence != null), "itens nativos válidos: " + all.Count + string.Join(" / ", problems));
+        foreach (var family in new[] { "ar", "smg", "pistol", "mg", "sniper", "shotgun" }) Assert(all.Any(s => s.Id == "generic-" + family && s.Class == family), "reserva da classe " + family);
+        Assert(WhySure(all.First(s => s.Id == "k2"), "talvez").Contains("confidence"), "confiança só aceita os três graus");
         foreach (var s in all.Where(s => s.Kind == "cadence"))
             Assert(s.NeedsCalibration && s.N("hold") == 10 && s.N("trimDy") == 0 && s.N("interval") == new Dictionary<string, int> { { "ar", 88 }, { "smg", 58 }, { "pistol", 135 }, { "mg", 95 } }[s.Class], s.Id + ": valores de partida");
         Assert(Catalog.Parse(TestSeed(), false, problems, out when).Count == Native_ + Extras && problems.Count == 0, "itens só de teste válidos: " + string.Join(" / ", problems));
@@ -381,7 +387,7 @@ static class AimTest
         var star = new System.Collections.ArrayList { "*" };
         Assert(why("recoil-ar-ak", e => e["weapons"] = star).Contains("*") && why("drop-shot", null) == "", "curinga só em class any");
         Assert(why("recoil-ar-ak", e => par(e)["amplitude"] = "1").Contains("amplitude") && why("drop-shot", e => ((Dictionary<string, object>)((System.Collections.IList)par(e)["keys"])[0])["k"] = "Esc").Contains("Esc"), "tipo errado e Esc são recusados");
-        Assert(why("quick-scope-bolt", e => e["class"] = "ar").Contains("sniper") && why("quick-scope-bolt", e => e["id"] = "../x").Contains("id"), "rescore só em sniper; id não vira caminho");
+        Assert(why("generic-sniper", e => e["class"] = "ar").Contains("sniper") && why("generic-sniper", e => e["id"] = "../x").Contains("id"), "rescore só em sniper; id não vira caminho");
         foreach (var junk in new[] { "", "null", "[]", "{", "{\"schema\":2}", "{\"schema\":1,\"generatedAt\":\"2026-01-01\",\"entries\":{}}" })
         {
             bool refused = false;
@@ -448,8 +454,8 @@ static class AimTest
             Assert(new Catalog(folder, TestSeed()).Items().Count == Native_ + Extras, "arquivos estragados não impedem de abrir");
             server.Stop();
         }
-        var damaged = new Catalog(Path.Combine(dir, "semente"), TestSeed().Replace("\"t1\":95,\"slotA\":3,\"t3\":45", "\"t1\":69,\"slotA\":3,\"t3\":45"));
-        Assert(damaged.Items().Count == Native_ + Extras - 1 && damaged.Find("reload-cancel") == null, "item inválido na semente fica oculto");
+        var damaged = new Catalog(Path.Combine(dir, "semente"), TestSeed().Replace("\"t1\":80,\"slotA\":3,\"t3\":60", "\"t1\":69,\"slotA\":3,\"t3\":60"));
+        Assert(damaged.Items().Count == Native_ + Extras - 1 && damaged.Find("fast-melee") == null, "item inválido na semente fica oculto");
     }
 
     // Cada item nativo vira perfil e roda no motor de verdade; só a saída é trocada por uma lista.
@@ -478,7 +484,7 @@ static class AimTest
         const string L = "LButton+ LButton-", swap = "D3+ D3- D1+ D1-";
         Action<string, int, string> run = (id, ms, want) => { var got = play(id, ms); Assert(got == want, id + ": " + got); };
         Func<int, string> shots = n => string.Join(" ", Enumerable.Repeat(L, n));
-        run("reload-cancel", 1300, shots(3) + " " + swap);
+        run("reload-cancel", 1700, "R+ R- " + swap);
         run("fast-melee", 800, "D3+ D3- " + L + " D1+ D1-");
         run("pump-double-12", 1000, swap + " " + L + " " + swap + " " + L);
         run("drop-shot", 400, "LButton+ ControlKey+ LButton- ControlKey-");
@@ -498,13 +504,13 @@ static class AimTest
         Assert(load("bolt-cancel").MiraDx == 5, "os outros mantêm a mira da pessoa");
 
         // os três do ciclo de disparo
-        foreach (var id in new[] { "quick-scope-bolt", "bolt-cancel", "pump-cancel-12" })
+        foreach (var id in new[] { "generic-sniper", "bolt-cancel", "generic-shotgun", "rb-454" })
         {
-            bool aim = id == "quick-scope-bolt", l = false, sl = false, sr = aim; log.Clear();
+            bool aim = id == "generic-sniper", l = false, sl = false, sr = aim; log.Clear();
             var c = new ShotCycle { Problem = () => null, Physical = k => k == Keys.LButton ? l : aim, Logical = k => k == Keys.LButton ? sl : sr, Current = load(id).ShotSettings() };
             c.Send = (k, d) => { if (k == Keys.LButton) sl = d; if (k == Keys.RButton) sr = d; log.Add(k + (d ? "+" : "-")); };
             c.On = true; Thread.Sleep(20); l = sl = true; c.Fire(); Thread.Sleep(10); l = sl = false; Thread.Sleep(aim ? 700 : 350); c.On = false;
-            Assert(string.Join(" ", log) == swap + (aim ? " RButton- RButton+" : ""), id + ": " + string.Join(" ", log));
+            Assert(string.Join(" ", log) == (id == "rb-454" ? swap.Replace("D1", "D2") : swap) + (aim ? " RButton- RButton+" : ""), id + ": " + string.Join(" ", log));
         }
     }
 

@@ -158,6 +158,11 @@ class MovesArea : AreaPane
 
         // ---- Uso ----
         var u = tabs[0];
+        profiles.On = Window.Desk.IsOn;
+        var alone = new Toggle(T.AloneOn, v => { if (v != Aim.Current.Ligado) Window.Desk.Flip(Aim.Current); Reload(); });
+        var aloneLine = u.Add(new Line_(T.AloneOn, alone, 150, "", T.AloneHelp));
+        aloneLine.Reload = () => alone.Show(Aim.Current.Ligado);
+        binds.Add(new Bind { Line = aloneLine, Changed = () => false, Tab = u });
         u.Group(T.ShortcutsGroup);
         Shortcut(u, "Iniciar", T.StartStop); Shortcut(u, "Pausar", T.Pause);
         u.Group(T.Playback);
@@ -202,7 +207,7 @@ class MovesArea : AreaPane
         // ---- Ciclo de disparo ----
         var c = tabs[1];
         c.Add(new Txt(T.CycleHelp, Theme.Small, Theme.Dim));
-        cycleOn = new Toggle(T.CycleTitle, v => { if (v != Aim.CycleOn) Aim.ToggleCycle(); Reload(); });
+        cycleOn = new Toggle(T.CycleTitle, v => { if (v != CycleOn) { if (Aim.Current.Ligado) Window.Desk.Flip(Aim.Current); else Aim.ToggleCycle(); } Reload(); });
         c.Add(new Line_(T.TurnedOn, cycleOn, 150), 12);
         Shortcut(c, "CicloLigar", T.TurnOnOff);
         weapon = Pick(c, T.WeaponClass, T.Classes, p => (int)p.CicloClasse, (p, v) => p.CicloClasse = (ShotClass)v);
@@ -246,6 +251,7 @@ class MovesArea : AreaPane
         Tab(tab);
     }
 
+    bool CycleOn { get { return Aim.CycleOn || Aim.Current.Ligado && Catalog.UsesCycle(Aim.Current); } }
     bool Locked { get { return Aim.Current.Fonte != null; } }
 
     // ---- linhas ----
@@ -323,7 +329,7 @@ class MovesArea : AreaPane
             b.Line.Useless = why ?? (b.OfProfile && Locked ? "" : null);
             if (b.Key != null && b.Line.Input is KeyField) b.Line.Error = KeyUses.Problem(uses, null, b.Key);
         }
-        cycleOn.Show(Aim.CycleOn);
+        cycleOn.Show(CycleOn);
         bool pulses = p.Disparo == FireMode.Pulsos, recorded = p.Disparo == FireMode.Gravado && p.Eventos.Count > 0 && p.Eventos.Count <= 400;
         tabs[0].Show(pulseTitle, pulses);
         foreach (var b in binds.Where(b => b.Key != null && b.Key.StartsWith("Pulso"))) tabs[0].Show(b.Line, pulses);
@@ -348,7 +354,7 @@ class MovesArea : AreaPane
         if (Aim.Recording) { banner.Say(Tone.Error, T.Recording_, T.Stop, Aim.ToggleRecording, Aim.Settings.Gravar == Config.None ? "" : Aim.Settings.Gravar); banner.Recording(T.Recording_, T.Clock((long)Aim.RecordingMs), T.Moves(Aim.Recorded)); }
         else if (Locked && banner.Message != T.LockedProfile) banner.Say(Tone.Warn, T.LockedProfile, T.CopyToEdit, () => Aim.DuplicateProfile());
         if (banner.Visible != (Aim.Recording || Locked)) { banner.Visible = !banner.Visible; PerformLayout(); }
-        cycleOn.Show(Aim.CycleOn);
+        cycleOn.Show(CycleOn);
         int count;
         double late = Aim.Delay(out count);
         var text = late < 0 ? T.NoDelay : T.Delay(late, count);

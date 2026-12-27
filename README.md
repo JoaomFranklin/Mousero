@@ -43,7 +43,7 @@ Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.
 | `Armados.cs` | quem está armado e com que botão; bloqueio de conflito |
 | `Calibrador.cs` | contador de munição, medição de cadência e a janela dela |
 | `Catalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil |
-| `assets\catalog\catalog.seed.json` | os 27 scripts nativos, embutidos no exe |
+| `assets\catalog\catalog.seed.json` | os 35 scripts nativos, embutidos no exe |
 | `JanelaTecla.cs` | escolher tecla: apertar ou buscar na lista |
 | `instalador\Instalador.cs`, `Versao.cs` | instalador e número da versão |
 | `Apoio.cs` | convite de doação por Pix: janela e frequência |
@@ -182,13 +182,16 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 
 ## Catálogo de scripts
 
-São 27 scripts prontos, que funcionam sem internet.
+São 35 scripts prontos, que funcionam sem internet.
 
 ![Catálogo](docs/catalogo.png)
 
 1. Procure por nome, arma ou tipo e selecione.
-2. **Aplicar** cria um perfil com o script e o seleciona. **Como usar** diz qual tecla apertar no jogo. A mira fixa que você já usa é mantida.
-3. Esse perfil não pode ser alterado. Para mudar os tempos, use **Criar cópia** e ajuste em **Movimentos**.
+2. A chave na linha, ou **Aplicar**, põe o script no perfil em uso e já liga. Os da internet mostram **Baixar e usar**: um clique baixa, aplica e liga. No jogo ele começa sozinho; **Como usar** diz o que segurar. A mira fixa que você já usa é mantida.
+3. A mesma chave desliga, com um clique, e o perfil volta a ser o que era. **Desligar tudo** faz isso com todos. Ctrl+Z desfaz os dois, até fechar o programa.
+4. Enquanto o script está ligado, o perfil não pode ser alterado. **Ajustar tempos** cria uma cópia editável, já ligada, no lugar dele.
+
+Cada script diz quanto o mecanismo está confirmado: por mais de uma fonte, por uma só, ou ainda sem fonte.
 
 No menu de três pontos: **Ver a sequência** mostra tempo, ação e posição, sem mexer em nada; **Manter nesta versão** impede a atualização automática; **Voltar versão** desfaz a última; **Remover** tira o script. Com o jogo na frente e o ponteiro travado, nada muda: o pedido espera você sair. Um perfil alterado fora do programa aparece como *Alterado fora do programa* e não roda até você usar **Refazer**.
 

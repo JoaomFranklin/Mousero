@@ -116,6 +116,7 @@ class AimHost : Control
     Keys calibrating;
     long countX, countY;
     bool active, nudging, nudgeKeys, gameKeys;
+    bool paused; // ligado, mas parado pela pessoa ou por outro que usa o mesmo botão: só a tecla ou religar retoma
     double recordingSince;
     DateTime toastUntil; // aviso que aparece mesmo com o HUD escondido
     string message = "";
@@ -175,7 +176,8 @@ class AimHost : Control
         mark = Mark.Empty; color = Theme.Dim;
         if (player.State == PlayState.Rodando || cycle.Running) { mark = Mark.Full; color = Theme.Signal; return T.Running; }
         if (player.State == PlayState.Pausado) { color = Theme.Wait; return T.Waiting(player.Reason == "" ? T.PausedByYou : player.Reason); }
-        if (player.Busy || cycle.On) { color = Theme.Signal; return T.OnHe; }
+        if (Paused) { color = Theme.Wait; return T.Waiting(T.PausedByYou); }
+        if (player.Busy || cycle.On || profile.Ligado) { color = Theme.Signal; return T.OnHe; }
         return T.Stopped;
     }
 
@@ -284,14 +286,15 @@ class AimHost : Control
     // ---- perfis do catálogo ----
 
     public Profile Current { get { return profile; } }
-    public bool InGame { get { return player.Busy || cycle.Running || Foreground.Game(settings.Titulo) != IntPtr.Zero && Foreground.PointerLocked(); } }
+    public bool InGame { get { return player.State == PlayState.Rodando || player.State == PlayState.Pausado || cycle.Running || Foreground.Game(settings.Titulo) != IntPtr.Zero && Foreground.PointerLocked(); } }
     public string KeyFor(Profile p) { return p.CicloRemira || p.CicloSemMira ? settings.CicloLigar : p.Disparo == FireMode.Nenhum ? settings.MiraNaTela : settings.Iniciar; }
 
-    public List<Profile> FromCatalog()
+    // os que vieram do catálogo e os que estão ligados
+    public List<Profile> Marked()
     {
         var all = new List<Profile>();
         foreach (var n in store.Names())
-            try { var p = store.Load(n); if (p.Fonte != null) all.Add(p); }
+            try { var p = store.Load(n); if (p.Fonte != null || p.Ligado) all.Add(p); }
             catch (Exception e) { Log.Write("perfil " + n + " ilegível: " + e.Message); }
         return all;
     }
@@ -308,14 +311,82 @@ class AimHost : Control
 
     public void SelectProfile(string name) { StopPlaying(); Select(name); }
 
+    // ---- ligar e desligar ----
+
+    // segurar um botão ou atirar já basta; os outros modos esperam a tecla
+    static bool StartsAlone(Profile p) { return p.Ligado && !p.SoMira && (Catalog.UsesCycle(p) || FireTrigger(p) != Keys.None); }
+    public bool Paused { get { return paused && StartsAlone(profile); } set { paused = value; } }
+
+    public string TextOf(string name) { FlushLook(); return store.Text(name); }
+
+    // grava retratos de volta, letra por letra
+    public void PutBack(IEnumerable<KeyValuePair<string, string>> texts)
+    {
+        foreach (var t in texts)
+        {
+            bool mine = string.Equals(profile.Nome, t.Key, StringComparison.OrdinalIgnoreCase);
+            if (mine) StopPlaying(); // antes de gravar: ele ainda pode salvar o perfil de agora
+            store.Put(t.Key, t.Value);
+            if (mine) Select(t.Key);
+        }
+        ShowProfile();
+    }
+
+    public void SetOn(bool on)
+    {
+        if (!on) StopPlaying();
+        profile.Ligado = on;
+        SaveProfile();
+        if (on) Claim();
+        ShowProfile();
+    }
+
+    // pergunta já na janela se outra macro usa o mesmo botão, em vez de deixar para o meio do jogo
+    public void Claim()
+    {
+        paused = false;
+        if (!StartsAlone(profile)) return;
+        bool shots = Catalog.UsesCycle(profile);
+        paused = true;
+        Armed.Start(new Arm { Group = shots ? Armed.Cycle : Armed.Playing, Name = T.TheProfile(profile.Label), Trigger = shots ? Keys.LButton : FireTrigger(profile) }, Toast, () => paused = false);
+    }
+
+    // O que está ligado começa quando o jogo está em uso e para quando ele sai da frente.
+    public Func<bool> Ready; // jogo na frente e ponteiro travado; o teste troca
+    void KeepOn()
+    {
+        if (!StartsAlone(profile)) return;
+        bool ready = Ready == null ? Foreground.BrowserProblem(settings.Titulo) == null && Foreground.PointerLocked() : Ready();
+        if (!ready) { if (player.State == PlayState.Armado) player.Stop(); return; }
+        if (paused || calibrator.Busy || capture != null || KeyDialog.Active || Catalog.Broken(profile)) return;
+        bool shots = Catalog.UsesCycle(profile);
+        if (shots ? cycle.On : player.Busy) return;
+        paused = true; // se algo impedir, fala uma vez só; a tecla tenta de novo
+        if (shots) ToggleCycle(); else Play();
+    }
+
+    public void StopByHand() { StopPlaying(); paused = profile.Ligado; }
+
+    // a cópia assume o lugar do item, e o perfil onde ele estava volta ao que era
+    void AddOwn(Profile p, string suffix)
+    {
+        var old = profile;
+        bool item = old.Fonte != null && old.Ligado;
+        p.Own(); p.Nome = (item && old.Item != null ? old.Item : old.Nome) + suffix; p.Ligado = item && !old.SoMira;
+        AddProfile(p);
+        if (!item || profile == old || profile.Nome == old.Nome) return;
+        Guarded(T.SaveProfile, () => { if (old.Antes != null) store.Put(old.Nome, old.Antes); else { old.Ligado = false; store.Save(old); } });
+        Changed();
+    }
+
     // o perfil ativo fica, sem o vínculo; os outros são apagados
     public void DropCatalog(string name)
     {
         if (profile.Nome == name)
         {
-            string source = profile.Fonte, seal = profile.Selo;
-            profile.Fonte = profile.Selo = null; SaveProfile();
-            Undo.Push(T.Removed(name), () => { if (profile.Nome != name && !Select(name)) return; profile.Fonte = source; profile.Selo = seal; SaveProfile(); ShowProfile(); });
+            string before = TextOf(name);
+            StopPlaying(); profile.Own(); SaveProfile();
+            Undo.Push(T.Removed(name), () => Guarded(T.RestoreFailed, () => PutBack(new Dictionary<string, string> { { name, before } })));
         }
         else
         {
@@ -349,7 +420,7 @@ class AimHost : Control
         else if (name == settings.Classe1) SetClass(ShotClass.Ferrolho);
         else if (name == settings.Classe2) SetClass(ShotClass.SemiAutomatica);
         else if (name == settings.Classe3) SetClass(ShotClass.Qualquer);
-        else if (name == settings.Iniciar) { if (player.Busy) StopPlaying(); else Play(); }
+        else if (name == settings.Iniciar) { if (player.Busy) StopByHand(); else Play(); }
         else if (name == settings.Pausar) player.TogglePause();
         else if (name == settings.Gravar) ToggleRecording();
         else if (name == settings.Calibrar) StartCalibration(BaseKey(name));
@@ -368,6 +439,7 @@ class AimHost : Control
         else if (!wanted && active) Unregister();
         else if (active && gameKeys != Foreground.PointerLocked()) { Unregister(); active = true; Register(); }
         if (calibrating != Keys.None && !Input.IsDown(calibrating)) FinishCalibration();
+        KeepOn();
 
         ShowHud(target);
     }
@@ -388,7 +460,7 @@ class AimHost : Control
         else if (cycle.On) line += " · " + (profile.Fonte == null ? T.ClassName(profile.CicloClasse) : T.FromCatalog) + (profile.CicloRemira ? " · " + T.OpensAim : "");
         else if (player.State == PlayState.Parado && player.Reason != "") { line = T.Stopped + ": " + player.Reason; color = Theme.Wait; }
         if (calibrating != Keys.None) { line = T.Measuring; color = Theme.Error; } else if (capture != null) { line = T.Recording_; color = Theme.Error; }
-        hud.Display(profile.Nome, Up(line) + (fresh && message != "" ? "\n" + message : ""), color, Foreground.MonitorBounds());
+        hud.Display(profile.Label, Up(line) + (fresh && message != "" ? "\n" + message : ""), color, Foreground.MonitorBounds());
     }
 
     static string Up(string s) { return s == "" ? s : char.ToUpper(s[0]) + s.Substring(1); }
@@ -400,8 +472,8 @@ class AimHost : Control
 
     public void ToggleCycle()
     {
-        if (cycle.On) { cycle.On = false; Toast(T.CycleOff, Tone.Info); Changed(); }
-        else if (!Broken()) Armed.Start(new Arm { Group = Armed.Cycle, Name = T.TheCycle, Trigger = Keys.LButton }, Toast, () => { cycle.On = true; Toast(T.CycleOn_, Tone.Info); Changed(); });
+        if (cycle.On) { cycle.On = false; paused = profile.Ligado; Toast(T.CycleOff, Tone.Info); Changed(); }
+        else if (!Broken()) Armed.Start(new Arm { Group = Armed.Cycle, Name = T.TheCycle, Trigger = Keys.LButton }, Toast, () => { cycle.On = true; paused = false; Toast(T.CycleOn_, Tone.Info); Changed(); });
     }
 
     public static Keys FireTrigger(Profile p) { return p.Disparo != FireMode.Nenhum && p.Modo == PlayMode.Segurar ? Config.KeyMap[p.Gatilho] : Keys.None; } // só mover a mira não dá tiro duplo
@@ -420,7 +492,7 @@ class AimHost : Control
         var p = Copy(profile);
         bool copy = p.Fonte != null || p.Disparo != FireMode.Pulsos;
         CadenceApplier.Apply(c, p);
-        if (copy) { p.Fonte = p.Selo = null; p.Nome += T.CalibratedSuffix; AddProfile(p); }
+        if (copy) AddOwn(p, T.CalibratedSuffix);
         else { StopPlaying(); profile = p; SaveProfile(); ShowProfile(); }
         return profile.Nome;
     }
@@ -506,7 +578,7 @@ class AimHost : Control
         Armed.Start(new Arm { Group = Armed.Playing, Name = T.TheProfile(p.Nome), Trigger = FireTrigger(p) }, Toast, () =>
         {
             player.AutoResume = settings.RetomarSozinho;
-            playing = p;
+            playing = p; paused = false;
             player.Start(p);
         });
     }
@@ -635,17 +707,18 @@ class AimHost : Control
 
     bool Select(string name)
     {
-        bool wasPlaying = player.Busy, wasOn = cycle.On;
+        bool manual = profile == null || !profile.Ligado, wasPlaying = player.Busy && manual, wasOn = cycle.On && manual;
         StopPlaying();
         bool ok = false;
         Guarded(T.OpenProfile(name), () => { profile = store.Load(name); ok = true; });
         if (profile == null) return false;
         ShowProfile();
         if (!ok) return false;
+        paused = false;
         settings.PerfilAtivo = profile.Nome;
         SaveSettings();
-        cycle.On = wasOn && !Catalog.Broken(profile);
-        if (wasPlaying) Play();
+        cycle.On = wasOn && !profile.Ligado && !Catalog.Broken(profile);
+        if (wasPlaying && !profile.Ligado) Play(); // o que está ligado começa por KeepOn
         return true;
     }
 
@@ -665,14 +738,11 @@ class AimHost : Control
         else if (profile == null) { profile = p; ShowProfile(); }
     }
 
-    public void DuplicateProfile()
+    public void DuplicateProfile(string suffix = T.CopySuffix)
     {
         if (Broken()) return;
         string source = profile.Nome;
-        var p = Copy(profile);
-        p.Fonte = p.Selo = null; // a cópia é da pessoa: editável e sem atualização do catálogo
-        p.Nome += T.CopySuffix;
-        AddProfile(p);
+        AddOwn(Copy(profile), suffix); // a cópia é da pessoa: editável e sem atualização do catálogo
         if (profile.Nome != source) Guarded(T.CopyRecording, () => store.CopyRaw(source, profile.Nome));
     }
 
@@ -700,8 +770,8 @@ class AimHost : Control
     }
 
     // a tela já escreveu no perfil
-    public void ProfileEdited() { profile.Normalize(); SaveProfile(); ShowProfile(); }
+    public void ProfileEdited() { if (profile.Ligado) player.Stop(); profile.Normalize(); SaveProfile(); ShowProfile(); }
 
-    public void Import(string file) { Guarded(T.ImportFailed, () => AddProfile(ProfileStore.ReadFile(file))); }
-    public void Export(string file) { Guarded(T.ExportFailed, () => Files.WriteAtomic(file, Files.ToJson(profile))); }
+    public void Import(string file) { Guarded(T.ImportFailed, () => { var p = ProfileStore.ReadFile(file); p.Antes = null; p.Ligado = p.SoMira = false; AddProfile(p); }); }
+    public void Export(string file) { Guarded(T.ExportFailed, () => { var p = Copy(profile); p.Antes = null; p.Ligado = p.SoMira = false; Files.WriteAtomic(file, Files.ToJson(p)); }); }
 }

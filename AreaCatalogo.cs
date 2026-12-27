@@ -20,6 +20,7 @@ class CatalogDesk : IDisposable
     Action queued;
     string queuedName;
     public Func<bool> InGame;
+    public Func<string, bool> Ask = text => Dialog.Ask(Form.ActiveForm, T.ReplaceTitle, text, T.ReplaceVerb);
     public event Action Changed = () => { };
     public event Action<Tone, string> Said = (t, s) => { };
     public bool Syncing { get; private set; }
@@ -31,8 +32,8 @@ class CatalogDesk : IDisposable
         this.aim = aim;
         InGame = () => aim.InGame;
         catalog = new Catalog(folder, Catalog.EmbeddedSeed());
-        applied = aim.FromCatalog();
-        aim.Changed += () => applied = aim.FromCatalog();
+        applied = aim.Marked();
+        aim.Changed += () => applied = aim.Marked();
         idle.Tick += (s, e) => Idle();
         idle.Start();
         if (catalog.State.Url != "" && !catalog.Fresh) aim.BeginInvoke((Action)(() => StartSync(catalog.State.Url, false))); // sem endereço, nenhuma requisição
@@ -43,15 +44,24 @@ class CatalogDesk : IDisposable
     public string Url { get { return catalog.State.Url; } }
     public List<Script> Items() { return catalog.Items(); }
     public ItemState Of(Script s) { return catalog.Of(s.Id); }
-    public Profile ProfileOf(string id) { return applied.FirstOrDefault(p => p.Fonte.Split('@')[0] == id && p.Nome == aim.Current.Nome) ?? applied.FirstOrDefault(p => p.Fonte.Split('@')[0] == id); }
+
+    // ligado vale mais que só guardado; o perfil em uso vale mais que os outros
+    IEnumerable<Profile> With(string id) { return applied.Where(p => p.Fonte != null && p.Fonte.Split('@')[0] == id); }
+    public Profile ProfileOf(string id) { return With(id).OrderByDescending(p => p.Ligado).ThenByDescending(p => p.Nome == aim.Current.Nome).FirstOrDefault(); }
+    public Profile OnOf(string id) { var p = ProfileOf(id); return p != null && p.Ligado ? p : null; }
+    public bool IsOn(string profile) { return applied.Any(p => p.Ligado && p.Nome == profile); }
+    public int OnCount { get { return applied.Count(p => p.Ligado); } }
+    public bool Installed(Script s) { return !s.Remote || Of(s).Instalado != null; }
+    // o perfil como era antes do item
+    static Profile Base(Profile p) { return p.Antes == null ? p : Files.FromJson<Profile>(p.Antes); }
     public static Version VersionOf(Profile p) { Version v; var part = p.Fonte.Split('@'); return part.Length == 2 && Version.TryParse(part[1], out v) ? v : new Version(0, 0, 0); }
-    public bool CanUpdate(Script s) { var p = ProfileOf(s.Id); return p != null && s.Compatible && s.Version > VersionOf(p); }
-    public bool HasOld(Script s) { var p = ProfileOf(s.Id); return p != null && catalog.Previous(s.Id, VersionOf(p)) != null; }
+    public bool CanUpdate(Script s) { var p = OnOf(s.Id); return p != null && s.Compatible && s.Version > VersionOf(p); }
+    public bool HasOld(Script s) { var p = OnOf(s.Id); return p != null && catalog.Previous(s.Id, VersionOf(p)) != null; }
 
     public ScriptState StateOf(Script s)
     {
-        var p = ProfileOf(s.Id);
-        if (!s.Compatible) return ScriptState.TooNew;
+        var p = OnOf(s.Id);
+        if (!s.Compatible && p == null) return ScriptState.TooNew;
         if (p == null) return s.NeedsCalibration ? ScriptState.Adjust : ScriptState.Ready;
         return Catalog.Broken(p) ? ScriptState.Altered : CanUpdate(s) ? ScriptState.Update : p.Nome == aim.Current.Nome ? ScriptState.Chosen : ScriptState.Applied;
     }
@@ -74,28 +84,68 @@ class CatalogDesk : IDisposable
 
     public void Apply(Script s) { if (s.Compatible) When(T.Doing(T.Apply, T.ScriptName(s)), () => ApplyNow(s)); }
 
+    // um clique: guarda o retrato do perfil, põe o item nele e liga
     void ApplyNow(Script s)
     {
-        applied = aim.FromCatalog();
-        var p = ProfileOf(s.Id);
-        var state = Of(s);
+        applied = aim.Marked();
+        var p = OnOf(s.Id);
+        if (p != null && !Catalog.Broken(p)) { JustApplied = s.Id; aim.SelectProfile(p.Nome); aim.Claim(); Changed(); return; } // já ligado em outro perfil: passa para ele
+        var target = p ?? aim.Current;
+        bool taken = p == null && target.Fonte != null && target.Ligado;
+        if (taken && !Ask(T.Replace(target.Item ?? target.Nome, T.ScriptName(s)))) return;
+        string name = target.Nome, before = aim.TextOf(name);
+        bool item = target.Fonte != null && target.Ligado && target.Antes != null;
+        var next = Catalog.Build(s, Base(target));
+        next.Antes = item ? target.Antes : before; // desligar volta ao perfil da pessoa, não ao item anterior; esse volta com Ctrl+Z
+        next.Ligado = true;
         JustApplied = s.Id;
-        if (p == null || Catalog.Broken(p)) aim.UseCatalog(Catalog.Build(s, p ?? aim.Current), p == null ? null : p.Nome, true);
-        else aim.SelectProfile(p.Nome); // já aplicado: só passa a ser o escolhido, na versão em que está
+        aim.UseCatalog(next, name, true);
+        var state = Of(s);
         state.Usos++; state.UsadoEm = DateTime.UtcNow.ToString("o");
         catalog.Remember(s); // guardado aqui porque o catálogo remoto pode trazer só a versão nova
         catalog.SaveState();
+        Keep(T.WasApplied(T.ScriptName(s)), new Dictionary<string, string> { { name, before } });
+        aim.Claim();
         Changed();
     }
 
-    public void Fork(Script s, Action done)
+    void Keep(string what, Dictionary<string, string> texts) { Undo.Push(what, () => Guarded(() => { JustApplied = null; aim.PutBack(texts); Changed(); })); }
+
+    // Desligar age na hora, sem pergunta: o retrato volta letra por letra.
+    void Off(List<Profile> which, string what)
+    {
+        queued = null;
+        JustApplied = null;
+        if (which.Count == 0) return;
+        Guarded(() =>
+        {
+            var before = which.ToDictionary(p => p.Nome, p => aim.TextOf(p.Nome));
+            aim.PutBack(which.ToDictionary(p => p.Nome, p => { if (p.Antes != null) return p.Antes; p.Ligado = false; return Files.ToJson(p); }));
+            Keep(what, before);
+        });
+        Changed();
+    }
+
+    public void TurnOff(Script s) { applied = aim.Marked(); Off(With(s.Id).Where(p => p.Ligado).ToList(), T.WasTurnedOff(T.ScriptName(s))); }
+    public void TurnAllOff() { applied = aim.Marked(); Off(applied.Where(p => p.Ligado).ToList(), T.AllTurnedOff); }
+    public void Flip(Script s) { if (OnOf(s.Id) != null) TurnOff(s); else Apply(s); }
+    public void Flip(Profile p) { applied = aim.Marked(); if (p.Ligado) Off(applied.Where(x => x.Nome == p.Nome).ToList(), T.WasTurnedOff(p.Label)); else aim.SetOn(true); Changed(); }
+
+    // on: a cópia já fica ligada, no lugar do item
+    public void Fork(Script s, bool on, Action done)
     {
         if (!s.Compatible) return;
         When(T.Doing(T.MakeCopy, T.ScriptName(s)), () =>
         {
-            var p = Catalog.Build(s, aim.Current);
-            p.Nome += T.MySuffix; p.Fonte = p.Selo = null;
-            aim.UseCatalog(p, null, true);
+            var mine = OnOf(s.Id);
+            if (mine != null && !Catalog.Broken(mine)) { if (mine.Nome != aim.Current.Nome) aim.SelectProfile(mine.Nome); aim.DuplicateProfile(T.MySuffix); }
+            else
+            {
+                var p = Catalog.Build(s, Base(aim.Current)).Own();
+                p.Nome = T.ScriptName(s) + T.MySuffix; p.Ligado = on;
+                aim.UseCatalog(p, null, true);
+                if (on) aim.Claim();
+            }
             Said(Tone.Info, T.CopyMade(aim.Current.Nome));
             Changed();
             if (done != null) done();
@@ -105,12 +155,20 @@ class CatalogDesk : IDisposable
     public void Update(Script s)
     {
         if (!CanUpdate(s)) return;
-        When(T.Doing(T.Update, T.ScriptName(s)), () => { var p = ProfileOf(s.Id); if (p == null) return; Of(s).Fixado = false; Upgrade(s, p); });
+        When(T.Doing(T.Update, T.ScriptName(s)), () => { var p = OnOf(s.Id); if (p == null) return; Of(s).Fixado = false; Upgrade(s, p); });
+    }
+
+    // outra versão no mesmo lugar: continua ligado e com o retrato de antes
+    void Renew(Script s, Profile p)
+    {
+        var next = Catalog.Build(s, s.Kind == "crosshair" ? Base(p) : p);
+        next.Antes = p.Antes; next.Ligado = p.Ligado;
+        aim.UseCatalog(next, p.Nome, false);
     }
 
     void Upgrade(Script s, Profile p)
     {
-        aim.UseCatalog(Catalog.Build(s, p), p.Nome, false);
+        Renew(s, p);
         catalog.Remember(s);
         catalog.SaveState();
         Said(Tone.Info, T.Updated(T.ScriptName(s), s.Version.ToString(), s.Changelog.Count > 0 ? T.ScriptChange(s.Changelog[0]) : null));
@@ -121,10 +179,10 @@ class CatalogDesk : IDisposable
     {
         When(T.Doing(T.OldVersion, T.ScriptName(s)), () =>
         {
-            var p = ProfileOf(s.Id);
+            var p = OnOf(s.Id);
             var old = p == null ? null : catalog.Previous(s.Id, VersionOf(p));
             if (old == null) return;
-            aim.UseCatalog(Catalog.Build(old, p), p.Nome, false);
+            Renew(old, p);
             Of(s).Fixado = true; // senão a atualização automática desfaria
             catalog.SaveState();
             Said(Tone.Info, T.WentBack(T.ScriptName(s), old.Version.ToString()));
@@ -136,9 +194,12 @@ class CatalogDesk : IDisposable
     {
         When(T.Doing(T.Remove, T.ScriptName(s)), () =>
         {
-            foreach (var p in aim.FromCatalog().Where(p => p.Fonte.Split('@')[0] == s.Id)) aim.DropCatalog(p.Nome);
-            Of(s).Fixado = false;
+            TurnOff(s);
+            applied = aim.Marked();
+            foreach (var p in With(s.Id).ToList()) aim.DropCatalog(p.Nome); // guardado por uma versão anterior do programa
+            Of(s).Fixado = false; Of(s).Instalado = null;
             catalog.SaveState();
+            catalog.Load();
             Changed();
         });
     }
@@ -191,10 +252,10 @@ class CatalogDesk : IDisposable
         queued = null;
         if (action != null) Guarded(action);
         if (Syncing || catalog.State.Url == "") return; // sem catálogo remoto não há versão nova
-        foreach (var s in catalog.Items().Where(s => s.Remote && CanUpdate(s) && !Of(s).Fixado && !Catalog.Broken(ProfileOf(s.Id))).ToList())
+        foreach (var s in catalog.Items().Where(s => s.Remote && CanUpdate(s) && !Of(s).Fixado && !Catalog.Broken(OnOf(s.Id))).ToList())
         {
             var item = s;
-            Guarded(() => Upgrade(item, ProfileOf(item.Id)));
+            Guarded(() => Upgrade(item, OnOf(item.Id)));
         }
     }
 
@@ -202,10 +263,10 @@ class CatalogDesk : IDisposable
     {
         var p = Catalog.Build(s, null);
         key = aim.KeyFor(p);
-        if (key == Config.None) return T.UseNoKey(s.Kind == "crosshair");
-        if (Catalog.UsesCycle(p)) return T.UseCycle(key, !p.CicloSemMira);
         if (s.Kind == "crosshair") return T.UseLook(key);
-        return p.Modo == PlayMode.Segurar ? T.UseHold(key, p.Gatilho) : p.Modo == PlayMode.Automatico ? T.UseAuto(key) : T.UseOnce(key);
+        if (Catalog.UsesCycle(p)) return T.UseCycle(key, !p.CicloSemMira);
+        if (p.Modo == PlayMode.Segurar) return T.UseHold(key, p.Gatilho);
+        return key == Config.None ? T.UseNoKey(false) : p.Modo == PlayMode.Automatico ? T.UseAuto(key) : T.UseOnce(key);
     }
 
     static string Plain(string s)
@@ -303,7 +364,7 @@ class CatalogArea : AreaPane
     readonly CatalogDesk desk;
     readonly Field search;
     readonly Choice kind, weapon;
-    readonly Btn filters, clear;
+    readonly Btn filters, clear, off;
     readonly Txt count, nothing;
     readonly Pane listFrame = new Pane { Frame = true, BackColor = Theme.Surface }, detail = new Pane { Frame = true, BackColor = Theme.Surface }, empty = new Pane { BackColor = Theme.Surface, Visible = false };
     readonly Table table;
@@ -313,6 +374,7 @@ class CatalogArea : AreaPane
     Table timeline;
     string drawn, chosenId;
     bool loading;
+    int hotSwitch = -1;
     static int show, order;
     static string lastId;
 
@@ -323,14 +385,19 @@ class CatalogArea : AreaPane
         kind = new Choice(T.KindTitle, 142, new[] { T.AllKinds }.Concat(T.Kinds.Values), i => Fill()); kind.Show(0);
         weapon = new Choice(T.WeaponTitle, 146, new[] { T.AllWeapons }.Concat(T.WeaponKinds.Values), i => Fill()); weapon.Show(0);
         filters = new Btn(T.Filters_, Look.Quiet, AskFilters, Icon_.None, true);
+        off = new Btn(T.TurnAllOff, Look.Secondary, () => desk.TurnAllOff()) { Visible = false };
         count = new Txt("", null, Theme.Dim) { Wrap = false, TextAlign = ContentAlignment.MiddleRight };
-        Controls.AddRange(new Control[] { search, kind, weapon, filters, count, listFrame, detail });
+        Controls.AddRange(new Control[] { search, kind, weapon, filters, count, off, listFrame, detail });
         table = new Table(T.AreaName(Area.Catalog));
         table.Add(T.Name, 38); table.Add(T.KindTitle, 14); table.Add(T.WeaponTitle, 20); table.Add(T.StateTitle, 30);
         table.Paint_ = Cell;
-        table.After = (g, row, col, r, on) => { if (col == 0 && row < rows.Count && desk.Of(rows[row]).Favorito) Draw.Icon(g, Icon_.Star, new Point(r.Right - Theme.S(12), r.Y + r.Height / 2), Theme.Dim); };
+        // a chave é a mesma da lista de macros: um clique liga ou desliga, Espaço também
+        table.CellMouseDown += (s, e) => { if (e.Button == MouseButtons.Left && e.RowIndex >= 0 && e.RowIndex < rows.Count && e.ColumnIndex == 0 && e.X < Theme.S(50) && Native.GetMessageExtraInfo() != new IntPtr((long)Native.Mine.ToUInt64())) { var s_ = rows[e.RowIndex]; BeginInvoke((Action)(() => desk.Flip(s_))); } };
+        table.CellMouseMove += (s, e) => { int at = e.ColumnIndex == 0 && e.X < Theme.S(50) ? e.RowIndex : -1; if (at != hotSwitch) { hotSwitch = at; table.Invalidate(); } };
+        table.CellMouseLeave += (s, e) => { if (hotSwitch >= 0) { hotSwitch = -1; table.Invalidate(); } };
+        table.After = (g, row, col, r, on) => { if (col == 0 && row >= 0 && row < rows.Count) { int h = Theme.S(16); Toggle.Paint_(g, new Rectangle(r.X + Theme.S(12), r.Y + (r.Height - h) / 2, Theme.S(32), h), desk.OnOf(rows[row].Id) != null, rows[row].Compatible, row == hotSwitch); } if (col == 0 && row < rows.Count && desk.Of(rows[row]).Favorito) Draw.Icon(g, Icon_.Star, new Point(r.Right - Theme.S(12), r.Y + r.Height / 2), Theme.Dim); };
         table.SelectionChanged += (s, e) => { if (!loading && table.Chosen >= 0 && table.Chosen < rows.Count) { if (chosenId != rows[table.Chosen].Id) desk.JustApplied = null; chosenId = lastId = rows[table.Chosen].Id; ShowDetail(); } };
-        table.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter && Selected != null) { e.Handled = true; Main(Selected); } };
+        table.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter && Selected != null) { e.Handled = true; Main(Selected); } else if (e.KeyCode == Keys.Space && Selected != null) { e.Handled = true; desk.Flip(Selected); } };
         nothing = new Txt(T.NoScripts, Theme.Group) { Wrap = false }; clear = new Btn(T.ClearFilters, Look.Secondary, Clear);
         empty.Controls.Add(nothing); empty.Controls.Add(clear);
         listFrame.Controls.Add(table); listFrame.Controls.Add(empty);
@@ -362,7 +429,7 @@ class CatalogArea : AreaPane
         string k = kind.SelectedIndex <= 0 ? null : T.Kinds.Keys.ElementAt(kind.SelectedIndex - 1), w = weapon.SelectedIndex <= 0 ? null : T.WeaponKinds.Keys.ElementAt(weapon.SelectedIndex - 1);
         var found = desk.Items().Select(s => new { S = s, Rank = CatalogDesk.Score(s, search.Box.Text), Item = desk.Of(s) })
             .Where(x => x.Rank > 0 && (k == null || x.S.Kind == k) && (w == null || x.S.Class == w))
-            .Where(x => show == 0 || show == 1 && x.S.NeedsCalibration || show == 2 && x.S.Compatible || show == 3 && desk.ProfileOf(x.S.Id) != null || show == 4 && x.Item.Favorito);
+            .Where(x => show == 0 || show == 1 && x.S.NeedsCalibration || show == 2 && x.S.Compatible || show == 3 && desk.OnOf(x.S.Id) != null || show == 4 && x.Item.Favorito);
         rows = (order == 1 ? found.OrderByDescending(x => x.Item.UsadoEm ?? "") : order == 2 ? found.OrderByDescending(x => x.S.VerifiedAt, StringComparer.Ordinal)
             : order == 3 ? found.OrderByDescending(x => x.Item.Usos) : found.OrderByDescending(x => x.Rank).ThenByDescending(x => x.Item.Favorito)).ThenBy(x => T.ScriptName(x.S), StringComparer.CurrentCulture).Select(x => x.S).ToList();
         loading = true;
@@ -373,7 +440,8 @@ class CatalogArea : AreaPane
         int at = rows.FindIndex(s => s.Id == chosenId);
         if (at >= 0 && table.Chosen != at) table.Chosen = at;
         loading = false;
-        count.Text = T.Scripts(rows.Count);
+        int lit = desk.OnCount;
+        count.Text = T.Scripts(rows.Count) + (lit == 0 ? "" : " · " + T.OnNow(lit)); off.Visible = lit > 0;
         filters.Text = T.Filters((show == 0 ? 0 : 1) + (order == 0 ? 0 : 1));
         table.Visible = rows.Count > 0; empty.Visible = rows.Count == 0; detail.Visible = rows.Count > 0;
         table.Invalidate();
@@ -385,10 +453,11 @@ class CatalogArea : AreaPane
     {
         if (row >= rows.Count) return null;
         if (col == 1 || col == 2) return new Table.Cell { Text = Convert.ToString(table[col, row].Value), Color = Theme.Dim };
+        if (col == 0) return new Table.Cell { Text = Convert.ToString(table[0, row].Value), Mark = Mark.None, Indent = 42 };
         if (col != 3) return null;
         var s = desk.StateOf(rows[row]);
-        var ink = s == ScriptState.Chosen || s == ScriptState.Update ? Theme.Signal : s == ScriptState.Altered ? Theme.Error : s == ScriptState.Applied ? Theme.Text : s == ScriptState.TooNew ? Theme.Off : Theme.Dim;
-        return new Table.Cell { Text = T.States[(int)s], Color = ink, Mark = s == ScriptState.Chosen ? Mark.Full : s == ScriptState.Adjust || s == ScriptState.Altered || s == ScriptState.Update ? Mark.Empty : Mark.None,
+        var ink = s == ScriptState.Chosen || s == ScriptState.Update ? Theme.Signal : s == ScriptState.Altered ? Theme.Error : s == ScriptState.Applied ? Theme.Signal : s == ScriptState.TooNew ? Theme.Off : Theme.Dim;
+        return new Table.Cell { Text = T.States[(int)s], Color = ink, Mark = s == ScriptState.Chosen || s == ScriptState.Applied ? Mark.Full : s == ScriptState.Adjust || s == ScriptState.Altered || s == ScriptState.Update ? Mark.Empty : Mark.None,
             MarkColor = s == ScriptState.Adjust ? Theme.Wait : ink };
     }
 
@@ -405,7 +474,7 @@ class CatalogArea : AreaPane
         var how = desk.HowTo(s, out key);
         bool just = desk.JustApplied == s.Id && state == ScriptState.Chosen;
         // nada mudou: não refaz, para não perder a rolagem nem o foco
-        string now = string.Join("|", s.Source, state, item.Fixado, item.Voto, item.Usos, p == null ? "" : p.Nome + p.Fonte, string.Join("", how), just, desk.HasOld(s));
+        string now = string.Join("|", s.Source, state, item.Fixado, item.Voto, item.Usos, p == null ? "" : p.Nome + p.Fonte, string.Join("", how), just, desk.HasOld(s), desk.Installed(s));
         if (now == drawn) return;
         bool sameItem = drawn != null && drawn.StartsWith(s.Source + "|");
         int scroll = sameItem && page != null ? -page.AutoScrollPosition.Y : 0;
@@ -416,13 +485,13 @@ class CatalogArea : AreaPane
         if (just)
         {
             var b = new Banner(false) { Height = Theme.S(46) };
-            b.Say(Tone.Info, T.AppliedBanner(how[0].Replace("{", "").Replace("}", "")));
+            b.Say(Tone.Info, T.AppliedBanner(how[0].Replace("{", "").Replace("}", "")), T.UndoAction, Undo.Back);
             page.Add(b);
-            if (s.NeedsCalibration) page.Add(new Btn(T.AdjustTimes, Look.Secondary, () => Adjust(s)));
         }
         page.Add(new Txt(T.ScriptName(s), Theme.Item), 12);
         page.Add(new Txt(T.ScriptText(s)), 4);
         page.Add(new Txt(s.Weapons[0] == "*" ? T.AnyWeapon : string.Join(", ", s.Weapons), Theme.Small, Theme.Dim));
+        if (s.Confidence != null) page.Add(new Txt(T.Sure[s.Confidence], Theme.Small, Theme.Dim), 4);
         page.Group(T.HowToUse);
         page.Add(new StepList(how), 4);
         Action<string, Color> care = (text, ink) => { if (!string.IsNullOrEmpty(text)) page.Add(new Txt(text, null, ink)); };
@@ -452,9 +521,9 @@ class CatalogArea : AreaPane
         int left = Theme.S(16), y = Theme.S(12);
         if (state != ScriptState.TooNew)
         {
-            var main = new Btn(MainText(s, state), Look.Primary, () => Main(s)) { Location = new Point(left, y) };
-            var copy = new Btn(T.MakeCopy, Look.Secondary, () => desk.Fork(s, null)) { Location = new Point(main.Right + Theme.S(8), y) };
-            foot.Controls.Add(main); foot.Controls.Add(copy);
+            var main = new Btn(!desk.Installed(s) ? T.Download : MainText(s, state), Look.Primary, () => Main(s)) { Location = new Point(left, y) };
+            var adjust = new Btn(s.Kind == "crosshair" ? T.MoveAim : T.AdjustTimes, Look.Secondary, () => Adjust(s)) { Location = new Point(main.Right + Theme.S(8), y) };
+            foot.Controls.Add(main); foot.Controls.Add(adjust);
         }
         var more = Btn.Small(T.MoreActions, Icon_.More, null);
         more.Click += (o, e) => Menus.Under(more, More(s));
@@ -485,14 +554,18 @@ class CatalogArea : AreaPane
         else desk.Apply(s);
     }
 
-    void Adjust(Script s) { desk.Fork(s, () => { Window.Go(Area.Moves); ((MovesArea)Window.AreaOf(Area.Moves)).FocusTimes(); }); }
+    void Adjust(Script s)
+    {
+        if (s.Kind == "crosshair") { if (desk.StateOf(s) != ScriptState.Chosen) desk.Apply(s); if (desk.StateOf(s) == ScriptState.Chosen) Window.Go(Area.Look); return; }
+        desk.Fork(s, true, () => { Window.Go(Area.Moves); ((MovesArea)Window.AreaOf(Area.Moves)).FocusTimes(); });
+    }
 
     ToolStripItem[] More(Script s)
     {
         var item = desk.Of(s);
-        bool here = desk.ProfileOf(s.Id) != null;
+        bool here = desk.ProfileOf(s.Id) != null || s.Remote && desk.Installed(s);
         return new[] {
-            Menus.Item(T.SeeSequence, () => ShowTimeline(s), null, s.Compatible),
+            Menus.Item(T.SeeSequence, () => ShowTimeline(s), null, s.Compatible), Menus.Item(T.MakeCopy, () => desk.Fork(s, false, null), "Ctrl+D", s.Compatible),
             Menus.Item(item.Favorito ? T.Unfavorite : T.Favorite, () => desk.Mark(s, i => i.Favorito = !i.Favorito)), new ToolStripSeparator(),
             Menus.Item(T.Worked, () => desk.Mark(s, i => i.Voto = i.Voto == 1 ? 0 : 1)), Menus.Item(T.DidNotWork, () => desk.Mark(s, i => i.Voto = i.Voto == -1 ? 0 : -1)), new ToolStripSeparator(),
             Menus.Item(item.Fixado ? T.FollowAgain : T.StayHere, () => desk.Mark(s, i => i.Fixado = !i.Fixado), null, here), Menus.Item(T.OldVersion, () => desk.Rollback(s), null, desk.HasOld(s)), Menus.Item(T.MakeDiagnosis, () => AskDiagnosis(s)), new ToolStripSeparator(),
@@ -542,8 +615,10 @@ class CatalogArea : AreaPane
         int y = Theme.S(16), h = Theme.S(Theme.Control), x = PlaceTitle();
         search.Width = Theme.S(Narrow ? 170 : 210);
         foreach (var c_ in new Control[] { search, kind, weapon, filters }) { c_.Location = new Point(x, y); x = c_.Right + Theme.S(8); }
-        int w = Math.Min(count.NeededWidth, Math.Max(0, Width - Theme.S(16) - x));
-        count.SetBounds(Width - Theme.S(16) - w, y, w, h);
+        int right = Width - Theme.S(16);
+        if (off.Visible) { off.Location = new Point(right - off.Width, y); right = off.Left - Theme.S(12); }
+        int w = Math.Min(count.NeededWidth, Math.Max(0, right - x));
+        count.SetBounds(right - w, y, w, h);
         var c = Content;
         int side = Theme.S(Narrow ? 340 : 404);
         listFrame.SetBounds(c.X, c.Y, detail.Visible || rows.Count > 0 ? c.Width - side - Theme.S(12) : c.Width, c.Height);
@@ -555,8 +630,8 @@ class CatalogArea : AreaPane
         listFrame.Invalidate(); detail.Invalidate();
     }
 
-    public override bool Remove() { var s = Selected; if (!table.Focused || s == null || desk.ProfileOf(s.Id) == null) return false; desk.Remove(s); return true; }
-    public override bool Copy() { if (Selected == null) return false; desk.Fork(Selected, null); return true; }
+    public override bool Remove() { var s = Selected; if (!table.Focused || s == null || desk.ProfileOf(s.Id) == null && !(s.Remote && desk.Installed(s))) return false; desk.Remove(s); return true; }
+    public override bool Copy() { if (Selected == null) return false; desk.Fork(Selected, false, null); return true; }
 
     // ---- teste ----
 

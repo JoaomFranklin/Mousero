@@ -298,6 +298,7 @@ class Choice : ComboBox, IRing, IField
     [StructLayout(LayoutKind.Sequential)] struct Info { public int Size; public int A, B, C, D, E, F, G, H, State; public IntPtr Combo, Edit, List; }
     [DllImport("user32.dll")] static extern bool GetComboBoxInfo(IntPtr w, ref Info i);
     bool hot, loading;
+    public Func<string, bool> On; // itens ligados levam a marca de ligado
 
     public Choice(string name, int width, IEnumerable<string> items, Action<int> changed)
     {
@@ -337,7 +338,7 @@ class Choice : ComboBox, IRing, IField
         g.Clear(Parent == null ? Theme.Back : Parent.BackColor);
         Draw.Box(g, ClientRectangle, Theme.Back, !Enabled ? Theme.Line : hot || DroppedDown ? Theme.EdgeHot : Theme.Edge);
         var ink = Enabled ? Theme.Text : Theme.Off;
-        Draw.Text(g, Convert.ToString(SelectedItem), Font, ink, new Rectangle(Theme.S(9), 0, Width - Theme.S(33), Height));
+        Item(g, Convert.ToString(SelectedItem), ink, new Rectangle(Theme.S(9), 0, Width - Theme.S(33), Height));
         Draw.Icon(g, Icon_.Down, new Point(Width - Theme.S(15), Height / 2), ink);
     }
 
@@ -346,7 +347,13 @@ class Choice : ComboBox, IRing, IField
         if (e.Index < 0) return;
         bool on = (e.State & DrawItemState.Selected) != 0;
         Draw.Fill(e.Graphics, on ? Theme.Pick : Theme.Raised, e.Bounds);
-        Draw.Text(e.Graphics, Convert.ToString(Items[e.Index]), Font, Theme.Text, new Rectangle(e.Bounds.X + Theme.S(9), e.Bounds.Y, e.Bounds.Width - Theme.S(12), e.Bounds.Height));
+        Item(e.Graphics, Convert.ToString(Items[e.Index]), Theme.Text, new Rectangle(e.Bounds.X + Theme.S(9), e.Bounds.Y, e.Bounds.Width - Theme.S(12), e.Bounds.Height));
+    }
+
+    void Item(Graphics g, string text, Color ink, Rectangle r)
+    {
+        if (On != null && On(text)) { Draw.State(g, Mark.Full, Theme.Signal, r.X, r.Y + r.Height / 2); r.X += Theme.S(15); r.Width -= Theme.S(15); }
+        Draw.Text(g, text, Font, ink, r);
     }
 }
 
@@ -484,7 +491,7 @@ class Slider : Control
 // Tabela no tema. O que cada célula mostra vem de Paint_; o valor da célula serve à edição e ao leitor de tela.
 class Table : DataGridView
 {
-    public class Cell { public string Text = ""; public Font Font; public Color? Color; public string Keys; public Mark Mark; public Color MarkColor; }
+    public class Cell { public string Text = ""; public Font Font; public Color? Color; public string Keys; public Mark Mark; public Color MarkColor; public int Indent; }
     public Func<int, int, Cell> Paint_ = (row, col) => null; // null = texto da célula
     public Action<Graphics, int, int, Rectangle, bool> After = (g, row, col, r, on) => { };
     int hotRow = -1;
@@ -531,6 +538,7 @@ class Table : DataGridView
         if (head) { Draw.Text(g, Columns[e.ColumnIndex].HeaderText, Theme.Small, Theme.Dim, inside, right); e.Handled = true; return; }
         if (on && e.ColumnIndex == Columns.GetFirstColumn(DataGridViewElementStates.Visible).Index) Draw.Fill(g, Theme.Signal, new Rectangle(r.X, r.Y, Theme.S(2), r.Height));
         var c = Paint_(e.RowIndex, e.ColumnIndex) ?? new Cell { Text = Convert.ToString(e.Value) };
+        inside.X += Theme.S(c.Indent); inside.Width -= Theme.S(c.Indent);
         if (c.Keys != null && c.Keys != Config.None) Draw.Keys(g, c.Keys, inside.X, r.Y + r.Height / 2);
         else
         {

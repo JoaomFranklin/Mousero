@@ -31,7 +31,9 @@ static class T
 
     // ---- janela e bandeja ----
     public const string RainName = "Animação da faixa", StopAll = "Parar tudo", AllStopped = "Tudo parado.", OpenApp = "Abrir o Mousero", Donate = "Apoiar o Mousero", Quit = "Sair",
-        TrayIdle = "Mousero", TrayOn = "Mousero: ligado", StillHere = "O Mousero continua aberto aqui, perto do relógio. Para fechar, use Sair neste ícone.", LookOn = "Mira fixa ligada", LookOff = "Mira fixa desligada";
+        TrayIdle = "Mousero", TrayOn = "Mousero: ligado", StillHere = "O Mousero continua aberto aqui, perto do relógio. Para fechar, use Sair neste ícone.", LookOn = "Mira fixa ligada", LookOff = "Mira fixa desligada", BadSnapshot = "a cópia de antes está ilegível";
+    public static string TrayWith(string profile) { var t = TrayOn + ", " + profile; return t.Length > 63 ? t.Substring(0, 62) + "…" : t; } // o Windows aceita 63
+    public static string ProfileGone(string n) { return "o perfil " + Q(n) + " não existe mais"; }
     public static string MacrosOn(int n) { return n == 0 ? "Nenhuma macro ligada" : Many(n, "macro ligada", "macros ligadas"); }
     public static string SetName(string s) { return "Conjunto " + s; }
     public static string ProfileState(string name, string state) { return "Perfil: " + name + ", " + state; }
@@ -105,12 +107,12 @@ static class T
         GraphName = "Gráfico do movimento", LegendName = "Legenda do gráfico", NoMovement = "Nenhum movimento gravado", RecordNoKey = "Defina a tecla de gravar em Movimentos.", CycleProfile = "Este perfil usa o ciclo de disparo.",
         LockedProfile = "Este perfil veio do catálogo e não pode ser alterado.", CopyToEdit = "Criar cópia para editar",
         StartStop = "Iniciar e parar", Pause = "Pausar", Playback = "Reprodução", Mode = "Modo", Rhythm = "Cadência", PerMinute = "tiros/min", Repeats = "Repetições", Times = "vezes", Speed = "Velocidade",
-        PulseGroup = "Cliques repetidos", PulseInterval = "De um clique ao outro", PulseHold = "Manter o clique", PulseTrim = "Ajuste vertical", PulseTrimHelp = "Move a mira em cada clique. Positivo desce.", PulseVary = "Variação",
+        PulseGroup = "Cliques repetidos", PulseInterval = "De um clique ao outro", PulseHold = "Manter o clique", PulseTrim = "Ajuste vertical", PulseTrimHelp = "Opcional. Move a mira em cada clique; 0 só clica.", PulseVary = "Variação",
         TimesTitle = "Tempos", StartsAt = "Começa (ms)", WholeTime = "Duração total", WholeTimeHelp = "Conta até a sequência recomeçar.", StillPressed = "Essa tecla ainda estaria apertada nesse momento. Escolha outro tempo.",
         NextProfile = "Trocar perfil", Fire = "Disparo", FireButton = "Botão de disparo", HoldClick = "Manter o clique", ReleaseClick = "Soltar o clique", ReleaseHelp = "0 usa o que sobrar da cadência.", BurstShots = "Tiros da rajada", Shots = "tiros",
         StopAtEnd = "Parar no fim", StopAtEndHelp = "Faz o movimento uma vez e espera um novo aperto.", BetweenRepeats = "Entre repetições", FirstClick = "Clique inicial", FirstClickHelp = "Clica uma vez no jogo, se o ponteiro ainda estiver livre.", MeasureRhythm = "Medir cadência",
         OnlyRescope = "Só com Abrir a mira de novo.", OnlyVary = "Só com a variação ligada.", NotPulses = "Não vale com cliques repetidos.", PulseHasInterval = "Aqui vale o tempo de um clique ao outro.", HoldPlusRelease = "Vale a soma de manter e soltar o clique.", RepeatsUntilStop = "Neste modo repete até você parar.",
-        CycleTitle = "Ciclo de disparo", CycleHelp = "Depois do seu tiro, troca de arma e volta, para encurtar a espera.", TurnedOn = "Ciclo", TurnOnOff = "Ligar e desligar", WeaponClass = "Classe da arma", CycleTimes = "Tempos desta classe",
+        CycleTitle = "Ciclo de disparo", CycleHelp = "Depois do seu tiro, troca de arma e volta, para encurtar a espera.", TurnedOn = "Ciclo", AloneOn = "Ligado", AloneHelp = "Começa sozinho quando o jogo está na frente.", TurnOnOff = "Ligar e desligar", WeaponClass = "Classe da arma", CycleTimes = "Tempos desta classe",
         ToFirstSwap = "Até a primeira troca", BetweenSwaps = "Entre as trocas", GunToAim = "Da arma até a mira", WholeCycle = "Ciclo completo", WholeCycleHelp = "De um tiro ao outro, com o botão seguro.",
         AimAgain = "Abrir a mira de novo", AimAgainHelp = "Depois da troca, se o botão direito ainda estiver seguro.", AimAgainKey = "Tecla para isso", WithoutAim = "Valer sem a mira", WithoutAimHelp = "Funciona sem segurar o botão direito.", SlotAway = "Trocar para a arma", SlotBack = "Voltar para a arma",
         Sensitivity = "Sensibilidade", SensX = "Horizontal", SensY = "Vertical", SensHelp = "Quanto o jogo anda para cada movimento do mouse. 0 é sem medida.", MeasureSens = "Medir sensibilidade", MeasureSensHelp = "No jogo, segure a tecla e ande a distância conhecida.",
@@ -172,17 +174,22 @@ static class T
 
     // ---- catálogo ----
     public const string FindScript = "Buscar nome ou arma", AllKinds = "Todos os tipos", AllWeapons = "Todas as armas", Filters_ = "Filtros", KindTitle = "Tipo", WeaponTitle = "Arma", StateTitle = "Estado", NoScripts = "Nenhum script encontrado", ClearFilters = "Limpar filtros",
-        HowToUse = "Como usar", TimesOf = "Tempos", AuthorAndVersion = "Autor, versão e mudanças", AnyWeapon = "Qualquer arma", Apply = "Aplicar", Select = "Selecionar", OpenInMoves = "Abrir em Movimentos", OpenInLook = "Abrir em Mira fixa", Update = "Atualizar", Redo = "Refazer", MakeCopy = "Criar cópia",
+        HowToUse = "Como usar", TimesOf = "Tempos", AuthorAndVersion = "Autor, versão e mudanças", AnyWeapon = "Qualquer arma", Apply = "Aplicar", Download = "Baixar e usar", TurnAllOff = "Desligar tudo", AllTurnedOff = "Tudo do catálogo desligado.", ReplaceTitle = "Trocar o script do perfil", ReplaceVerb = "Substituir", Select = "Selecionar", OpenInMoves = "Abrir em Movimentos", OpenInLook = "Abrir em Mira fixa", Update = "Atualizar", Redo = "Refazer", MakeCopy = "Criar cópia",
         SeeSequence = "Ver a sequência", Favorite = "Favorito", Unfavorite = "Tirar dos favoritos", Worked = "Marcar que funcionou", DidNotWork = "Marcar que não funcionou", StayHere = "Manter nesta versão", FollowAgain = "Voltar a atualizar", OldVersion = "Voltar versão", MakeDiagnosis = "Gerar diagnóstico",
         AdjustTimes = "Ajustar tempos", Back = "Voltar", Time = "Tempo", What = "Ação", Place = "Posição", DiagnosisFilter = "Diagnóstico|*.zip", DiagnosisSaved = "Diagnóstico salvo.", CatalogFailed = "Não consegui concluir", MySuffix = " (meu)", LooksOnly = "Só muda o desenho da mira.",
         AimOnToo = "A mira fixa liga junto.", MeasureFirst = "Os tempos são um ponto de partida. Em Movimentos, use Medir cadência para achar os da sua arma.", AdjustFirst = "Os tempos são um ponto de partida. Crie uma cópia e ajuste para a sua arma.", AlteredHelp = "O perfil foi alterado fora do programa. Refazer volta ao original.",
-        Author = "Autor", License = "Licença", Version = "Versão", TestedAt = "Testado pelo autor em", InProfileRow = "Perfil", Uses = "Vezes aplicado", YourMark = "Sua marca", YourWorked = "funcionou", YourFailed = "não funcionou", Changes = "Mudanças", Kept = "Mantido nesta versão", Yes = "sim", No = "não", SortBy = "Ordenar por", ShowOnly = "Mostrar", NewScript = "novo";
-    public static readonly string[] Shows = { "Todos", "Precisa de ajuste", "Funciona nesta versão", "Aplicados", "Favoritos" }, Orders = { "Mais parecidos", "Usados há pouco", "Testados há pouco", "Mais usados" };
+        Author = "Autor", License = "Licença", Version = "Versão", TestedAt = "Revisado em", InProfileRow = "Perfil", Uses = "Vezes aplicado", YourMark = "Sua marca", YourWorked = "funcionou", YourFailed = "não funcionou", Changes = "Mudanças", Kept = "Mantido nesta versão", Yes = "sim", No = "não", SortBy = "Ordenar por", ShowOnly = "Mostrar", NewScript = "novo";
+    public static readonly string[] Shows = { "Todos", "Precisa de ajuste", "Funciona nesta versão", "Ligados", "Favoritos" }, Orders = { "Mais parecidos", "Usados há pouco", "Revisados há pouco", "Mais usados" };
     public static string Filters(int n) { return n == 0 ? Filters_ : Filters_ + " · " + n; }
     public static string Scripts(int n) { return Many(n, "script", "scripts"); }
-    public static readonly string[] States = { "Pronto para aplicar", "Precisa de ajuste", "Aplicado", "Selecionado", "Atualização disponível", "Alterado fora do programa", "Exige versão mais nova" }; // na ordem de ScriptState
+    public static readonly string[] States = { "Pronto para aplicar", "Precisa de ajuste", "Ligado em outro perfil", "Ligado", "Atualização disponível", "Alterado fora do programa", "Exige versão mais nova" }; // na ordem de ScriptState
     public static string NeedsVersion(string v) { return "Exige um Mousero mais novo, com o motor " + v + "."; }
     public static string AppliedBanner(string how) { return "Aplicado. " + how; }
+    public static string OnNow(int n) { return Many(n, "ligado", "ligados"); }
+    public static string WasApplied(string n) { return Q(n) + " aplicado e ligado."; }
+    public static string WasTurnedOff(string n) { return Q(n) + " desligado."; }
+    public static string Replace(string old, string now) { return "Este perfil já usa " + Q(old) + ". Substituir por " + Q(now) + "? O anterior volta com Ctrl+Z."; }
+    public static readonly Dictionary<string, string> Sure = new Dictionary<string, string> { { "confirmado", "Mecanismo confirmado em mais de uma fonte." }, { "provavel", "Mecanismo citado em uma fonte só." }, { "suposicao", "Ainda sem fonte que confirme o ganho." } };
     public static string QueuedFor(string what) { return what + " fica para depois do jogo. Faço assim que você sair dele."; }
     public static string QueuedInstead(string now, string before) { return now + " entrou no lugar de " + before + ". Faço assim que você sair do jogo."; }
     public static string Doing(string verb, string script) { return verb + " " + Q(script); }
@@ -201,40 +208,44 @@ static class T
         { "shots", "Tiros|" }, { "hold", "Manter o clique|ms" }, { "gap", "Entre um e outro|ms" }, { "intraGap", "Pausa|ms" }, { "amplitude", "Força do movimento|×" }, { "interval", "De um clique ao outro|ms" }, { "trimDy", "Ajuste vertical|px" }, { "jitterPct", "Variação|%" },
         { "arm", "Comprimento|px" }, { "gapPx", "Vão central|px" }, { "thickness", "Espessura|px" }, { "color", "Cor|" }, { "opacity", "Opacidade|%" }, { "dx", "Horizontal|px" }, { "dy", "Vertical|px" }, { "enabled", "Mira ligada|" } };
 
-    // estes dois são sequências prontas: os mesmos campos marcam outra coisa
+    // sequência pronta: os mesmos campos marcam outra coisa
     public static string ParamName(Script s, string field, string usual)
     {
-        if (s.Id == "fast-melee") return field == "t1" ? "Até o golpe" : field == "t3" ? "Do golpe até a arma" : usual;
-        return s.Id == "reload-cancel" && field == "t1" ? "Entre os tiros" : usual;
+        return s.Id != "fast-melee" ? usual : field == "t1" ? "Até o golpe" : field == "t3" ? "Do golpe até a arma" : usual;
     }
 
     // passos de uso: {tecla} vira tecla desenhada
-    public static string[] UseCycle(string key, bool aim) { return aim ? new[] { "No jogo, aperte {" + key + "} para ligar.", "Segure {Mouse direito}", "Atire com {Mouse esquerdo}" } : new[] { "No jogo, aperte {" + key + "} para ligar.", "Atire com {Mouse esquerdo}" }; }
-    public static string[] UseLook(string key) { return new[] { "No jogo, aperte {" + key + "} para ligar ou desligar." }; }
-    public static string[] UseHold(string key, string hold) { return new[] { "No jogo, aperte {" + key + "} para ligar.", "Segure {" + hold + "}" }; }
+    static string[] PauseWith(string key, params string[] steps) { return key == Config.None ? steps : steps.Concat(new[] { "Para pausar ou voltar, aperte {" + key + "}." }).ToArray(); }
+    public static string[] UseCycle(string key, bool aim) { return aim ? PauseWith(key, "No jogo, segure {Mouse direito}", "Atire com {Mouse esquerdo}") : PauseWith(key, "No jogo, atire com {Mouse esquerdo}"); }
+    public static string[] UseLook(string key) { return key == Config.None ? new[] { "Aparece no jogo sozinha." } : new[] { "Aparece no jogo sozinha.", "Para esconder ou mostrar, aperte {" + key + "}." }; }
+    public static string[] UseHold(string key, string hold) { return PauseWith(key, "No jogo, segure {" + hold + "}"); }
     public static string[] UseAuto(string key) { return new[] { "No jogo, aperte {" + key + "} para começar.", "Aperte {" + key + "} de novo para parar." }; }
     public static string[] UseOnce(string key) { return new[] { "No jogo, aperte {" + key + "}. A sequência sai uma vez." }; }
     public static string[] UseNoKey(bool look) { return new[] { "Defina a tecla em " + (look ? "Mira fixa" : "Movimentos") + "." }; }
 
     // Descrições em português simples dos itens que vêm com o programa. Só exibição: o conteúdo do item continua o mesmo.
     // nome|o que faz|cuidado
-    const string Again = "Clica de novo no ritmo da arma enquanto você segura o botão.", Generic = "Para armas que não têm um item próprio.", Scope = "Atira, troca de arma e abre a mira de novo, para encurtar a espera entre os tiros.", LetGo = "Se você soltar o botão direito no meio, a mira não abre de novo.", Pump = "Atira, troca de arma e volta, para pular o bombeamento.";
+    const string Again = "Repete cliques simples no botão esquerdo enquanto você o segura. Só clica: não mexe na mira.", Generic = "Para armas que não têm um item próprio.", Scope = "Atira, troca de arma e abre a mira de novo, para pular a animação do ferrolho.", LetGo = "Se você soltar o botão direito no meio, a mira não abre de novo.", Pump = "Atira, troca para a faca e volta, para pular a animação de recarregar o cartucho.", PumpCare = "O tempo até a primeira troca costuma ficar entre 70 e 110 ms.";
     static readonly Dictionary<string, string> scripts = new Dictionary<string, string> {
-        { "aug-a3", "AUG-A3|" + Again + "|" }, { "pindad-ss2", "Pindad SS2|" + Again + "|" }, { "k2", "K2|" + Again + "|" }, { "m4a1", "M4A1|" + Again + "|" }, { "ak-47", "AK-47|" + Again + "|" }, { "mp7", "MP7A1|" + Again + "|" }, { "kriss", "Kriss|" + Again + "|" }, { "mp5k", "MP5K|" + Again + "|" },
-        { "quick-scope-svd", "Quick Scope Dragunov|" + Scope + "|" + LetGo }, { "quick-scope-awm", "Quick Scope AWM|" + Scope + "|" + LetGo }, { "quick-scope-tpg", "Quick Scope TPG-1|" + Scope + "|" + LetGo }, { "quick-scope-bolt", "Quick Scope (ferrolho)|" + Scope + "|" + LetGo },
-        { "bolt-cancel", "Cancelamento de ferrolho|Atira sem a mira, troca de arma e volta, para encurtar a espera do ferrolho.|Os tempos que mais mudam são até a primeira troca e entre as trocas." },
-        { "pump-cancel-12", "Cancelamento de bombeamento M870|" + Pump + "|O tempo até a primeira troca costuma ficar entre 70 e 110 ms." }, { "pump-cancel-spas", "Cancelamento de bombeamento SPAS-12|" + Pump + "|Começa com os tempos da M870. Até a primeira troca, use entre 70 e 110 ms." },
-        { "pump-double-12", "Dois tiros com cancelamento (12)|Dá dois tiros, trocando de arma antes de cada um.|Se o segundo tiro não sair, aumente o tempo antes dele." },
-        { "mg-sustained", "Metralhadora sustentada (M60)|" + Again + "|" }, { "mg-tap", "Rajada de 5 (Minimi)|Dá cinco tiros, faz uma pausa e repete enquanto você segura o botão.|Se faltar tiro, aumente o tempo entre um e outro." },
-        { "deagle-tap", "Desert Eagle|" + Again + "|" }, { "pistol-tap", "Tiro rápido de pistola|" + Again + "|" },
-        { "fast-melee", "Golpe rápido|Troca para a faca, dá um golpe e volta para a arma principal.|" }, { "reload-cancel", "Cancelamento de recarga|Dá três tiros, troca para a faca e volta para a arma principal, para sair da animação de recarga.|O tempo entre os tiros precisa ser menor que a trava da recarga da arma." },
+        { "aug-a3", "AUG A3|" + Again + "|" }, { "sc-2010", "SC-2010|" + Again + "|" }, { "pindad-ss2", "Pindad SS2|" + Again + "|" }, { "k2", "K-2|" + Again + "|" },
+        { "t77", "T77|" + Again + "|" }, { "kriss", "Kriss S.V|" + Again + "|" }, { "p90", "P90|" + Again + "|" }, { "apc9", "APC9|" + Again + "|" }, { "mp7", "MP7|" + Again + "|" }, { "mp5k", "MP5K|" + Again + "|" },
+        { "mg-mk46", "MK46|" + Again + "|" }, { "mg-tap", "Rajada de 5 (metralhadora)|Dá cinco tiros, faz uma pausa e repete enquanto você segura o botão.|Se faltar tiro, aumente o tempo entre um e outro." },
+        { "deagle-tap", "Desert Eagle|" + Again + "|" }, { "python-tap", "C. Python|" + Again + "|" }, { "rb-454", "R.B 454|Atira, troca para a faca e volta para a pistola, para encurtar a espera do próximo tiro.|A pistola precisa estar no espaço 2." },
+        { "quick-scope-cheytac", "Quick Scope Cheytac M200|" + Scope + "|" + LetGo }, { "quick-scope-l115a1", "Quick Scope L115A1|" + Scope + "|É a arma que muitos chamam de AWP. " + LetGo }, { "quick-scope-tactilite", "Quick Scope Tactilite T2|" + Scope + "|" + LetGo },
+        { "quick-scope-svd", "Quick Scope Dragunov|Atira, troca de arma e abre a mira de novo.|A Dragunov é semiautomática: não há ferrolho para pular, o ganho é só fechar e reabrir a mira. " + LetGo },
+        { "bolt-cancel", "Cancelamento de ferrolho|Atira sem a mira, troca de arma e volta, para pular a animação do ferrolho.|Os tempos que mais mudam são até a primeira troca e entre as trocas." },
+        { "pump-cancel-m1887", "Cancelamento M1887|" + Pump + "|" + PumpCare }, { "pump-cancel-12", "Cancelamento 870MCS|" + Pump + "|" + PumpCare }, { "pump-cancel-ksg", "Cancelamento KSG-15|" + Pump + "|" + PumpCare },
+        { "pump-double-12", "Dois tiros com cancelamento|Dá dois tiros, trocando de arma antes de cada um.|Se o segundo tiro não sair, aumente o tempo antes dele." },
+        { "fast-melee", "Golpe rápido|Troca para a faca, dá um golpe e volta para a arma principal.|" }, { "reload-cancel", "Cancelamento de recarga|Recarrega, espera a munição entrar, troca para a faca e volta, para cortar o fim da animação.|Se a munição não subir, aumente o começo das teclas 3 e 1." },
+        { "bunny-hop", "Pulo contínuo|Aperta Espaço no ritmo do pulo até você parar.|O intervalo certo é o tempo de um pulo no jogo." }, { "drop-shot", "Agachar atirando|Atira e agacha logo em seguida.|No navegador, Ctrl com W apertado fecha a aba: pare de andar antes de usar." },
         { "crosshair-x-sniper", "Mira X para luneta|Desenha um X fino e vermelho no centro da tela.|" },
-        { "generic-ar", "Fuzil (genérico)|" + Again + "|" + Generic }, { "generic-smg", "Submetralhadora (genérico)|" + Again + "|" + Generic }, { "generic-pistol", "Pistola (genérico)|" + Again + "|" + Generic }, { "generic-mg", "Metralhadora (genérico)|" + Again + "|" + Generic } };
+        { "generic-ar", "Fuzil (genérico)|" + Again + "|" + Generic }, { "generic-smg", "Submetralhadora (genérico)|" + Again + "|" + Generic }, { "generic-pistol", "Pistola (genérico)|" + Again + "|" + Generic }, { "generic-mg", "Metralhadora (genérico)|" + Again + "|" + Generic },
+        { "generic-sniper", "Sniper (genérico)|" + Scope + "|" + Generic + " " + LetGo }, { "generic-shotgun", "Escopeta (genérico)|" + Pump + "|" + Generic + " SPAS-15 e Saiga-12 atiram sem bombear: nelas a troca não ganha tempo." } };
     static string Of(Script s, int part, string own) { string t; return !s.Remote && scripts.TryGetValue(s.Id, out t) ? t.Split('|')[part] : own; }
     public static string ScriptName(Script s) { return Of(s, 0, s.Name); }
     public static string ScriptText(Script s) { return Of(s, 1, Sentence(s.Mechanism.TrimEnd('.'))); }
     public static string ScriptCare(Script s) { return Of(s, 2, s.Notes); }
-    public static string ScriptChange(string c) { return c.Replace("versao inicial", "versão inicial").Replace("seed por arma, motor 2.5.0", "tempos por arma"); }
+    public static string ScriptChange(string c) { return c.Replace("versao inicial", "versão inicial").Replace("mecanismo e arma conferidos, motor 2.6.0", "mecanismo e arma conferidos"); }
 
     // ---- opções ----
     public const string ProgramGroup = "Programa", StartHidden = "Abrir minimizado", StartHiddenHelp = "Começa perto do relógio, sem abrir a janela.", RainHelp = "A chuva de caracteres no topo da janela.", InGame = "No jogo", Notice = "Aviso no jogo", NoticeHelp = "Mostra o perfil e o estado no canto da tela.",

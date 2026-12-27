@@ -112,6 +112,15 @@ class Profile
     // vindo do catálogo: id@versão e o selo do conteúdo; null = perfil da pessoa, editável
     public string Fonte { get; set; }
     public string Selo { get; set; }
+    public string Item { get; set; }   // nome do item aplicado, como aparece na tela
+    public string Antes { get; set; }  // retrato: o arquivo do perfil, letra por letra, de antes do item
+    public bool SoMira { get; set; }   // o item só trocou o desenho da mira: não começa nada sozinho
+    public bool Ligado { get; set; }   // começa sozinho quando o jogo está na frente
+
+    [ScriptIgnore] public string Label { get { return Fonte == null || Item == null || Item == Nome ? Nome : Nome + " · " + Item; } }
+
+    // vira um perfil da pessoa: sem vínculo com o catálogo
+    public Profile Own() { Fonte = Selo = Item = Antes = null; SoMira = Ligado = false; return this; }
 
     public List<KeyPoint> Traco { get; set; }
     public bool Degraus { get; set; } // cada ponto do traço é um evento no próprio instante, sem curva entre eles
@@ -246,6 +255,16 @@ class ProfileStore
         var p = Files.FromJson<Profile>(File.ReadAllText(path));
         if (p == null) throw new InvalidDataException("arquivo vazio");
         return p.Normalize();
+    }
+
+    public string Text(string name) { return File.ReadAllText(FilePath(name)); }
+
+    // devolve um retrato: confere antes de gravar e não recria perfil que não existe mais
+    public void Put(string name, string text)
+    {
+        if (Files.FromJson<Profile>(text) == null) throw new InvalidDataException(T.BadSnapshot);
+        if (!File.Exists(FilePath(name))) throw new InvalidOperationException(T.ProfileGone(name));
+        Files.WriteAtomic(FilePath(name), text);
     }
 
     public void Save(Profile p) { Files.WriteAtomic(FilePath(p.Normalize().Nome), Files.ToJson(p)); }

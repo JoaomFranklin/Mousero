@@ -47,7 +47,7 @@ static class InterfaceTest
             {
                 w.MaximumSize = new Size(8000, 8000);
                 w.Show(); Settle();
-                foreach (var size in new[] { new Size(900, 600), new Size(1180, 760), new Size(1920, 1080) })
+                foreach (var size in new[] { new Size(900, 600), new Size(1180, 760), new Size(1280, 720), new Size(1366, 768), new Size(1920, 1080) })
                 {
                     w.Size = new Size(Theme.S(size.Width), Theme.S(size.Height)); Settle();
                     foreach (Area a in Enum.GetValues(typeof(Area)))

@@ -68,10 +68,69 @@ static class Journeys
 
     static string Values(string path) { string why; var ds = Config.Load(path, out why); return string.Join("\n", ds.Tables.Cast<DataTable>().SelectMany(t => t.Rows.Cast<DataRow>().Select(r => t.TableName + ":" + string.Join("|", r.ItemArray)))); }
 
+    // clique de verdade na chave da linha, sem abrir o detalhe
+    static void Flip(Control catalog, string id)
+    {
+        var t = All(catalog).OfType<Table>().First(x => x.AccessibleName == T.AreaName(Area.Catalog));
+        int row = Enumerable.Range(0, t.RowCount).First(i => (string)t[0, i].Value == T.ScriptName(w.Desk.Items().First(s => s.Id == id)));
+        t.FirstDisplayedScrollingRowIndex = row; Wait(30);
+        var r = t.GetCellDisplayRectangle(0, row, false);
+        var at = (IntPtr)((r.Y + r.Height / 2) << 16 | r.X + Theme.S(20));
+        PostMessage(t.Handle, 0x201, (IntPtr)1, at); PostMessage(t.Handle, 0x202, IntPtr.Zero, at); Wait(200);
+    }
+
+    // aplicar, desligar, desfazer, trocar, reiniciar: o perfil da pessoa volta letra por letra
+    static void OnOff(string dir, string own)
+    {
+        var aim = w.Host.Aim; var ask = w.Desk.Ask; string asked = null;
+        aim.SelectProfile(own); w.Go(Area.Catalog); Wait();
+        var c = w.AreaOf(Area.Catalog); c.View("aug-a3"); Wait();
+        string plain = aim.TextOf(own);
+        Action<bool, string> clean = (on, what) => Is(on ? aim.Current.Ligado : !aim.Current.Ligado && aim.TextOf(own) == plain, what);
+        Flip(c, "aug-a3"); clean(true, "um clique na chave aplica e liga"); Is(aim.Current.Nome == own && aim.Current.Fonte.StartsWith("aug-a3@") && aim.Current.PulsoTrimDy == 0, "no mesmo perfil, sem puxar a mira"); Shot("Ligado");
+        Is(Shows(c, T.OnNow(1)) && Button_(c, T.TurnAllOff).Visible && Shows(c, "Aplicado. "), "cabeçalho conta os ligados e a faixa diz Aplicado");
+        Flip(c, "aug-a3"); clean(false, "um clique desliga e devolve o perfil");
+        w.Activate(); Named<Table>(c, T.AreaName(Area.Catalog)).Focus();
+        Press(Keys.Control | Keys.Z); clean(true, "Ctrl+Z religa"); string first_ = aim.TextOf(own);
+        Press(Keys.Control | Keys.Z); clean(false, "Ctrl+Z de novo desfaz o aplicar");
+        aim.SelectProfile(own); w.Desk.TurnAllOff(); Wait(); Undo.Clear(); clean(false, "nada ligado antes de trocar");
+
+        Flip(c, "aug-a3"); first_ = aim.TextOf(own);
+        w.Desk.Ask = t => { asked = t; return false; }; Flip(c, "generic-shotgun"); Is(asked != null && asked.Contains("AUG A3") && aim.TextOf(own) == first_, "outro item no mesmo perfil pergunta; não troca sem o sim");
+        w.Desk.Ask = t => true; Flip(c, "generic-shotgun"); Is(aim.Current.Fonte.StartsWith("generic-shotgun@"), "com o sim, troca");
+        Undo.Back(); Wait(); Is(aim.TextOf(own) == first_, "Ctrl+Z traz o item anterior");
+        Flip(c, "generic-shotgun"); Flip(c, "generic-shotgun"); clean(false, "desligar o segundo volta ao perfil da pessoa");
+        Flip(c, "crosshair-x-sniper"); Is(aim.Current.MiraLigada && aim.Current.SoMira, "a mira do catálogo liga"); Flip(c, "crosshair-x-sniper"); clean(false, "e desliga sem deixar rastro");
+        w.Desk.Ask = ask;
+
+        // o motor começa sozinho com o jogo pronto, e para quando ele sai
+        bool ready = false; int clicks = 0; var player = aim.Player; var win = player.Window; var locked = player.Locked; var key = player.Key; var down = player.IsDown; var move = player.Move;
+        aim.Ready = () => ready; player.Window = () => null; player.Locked = () => true; player.IsDown = k => true; player.Move = (x, y) => { }; player.Key = (k, d) => { if (d) clicks++; };
+        Flip(c, "aug-a3"); Wait(400); Is(clicks == 0 && !player.Busy, "fora do jogo não clica");
+        ready = true; Wait(700); Is(clicks > 2, "no jogo, começa sem apertar nada: " + clicks + " cliques");
+        w.Host.StopAll(); Wait(400); int seen = clicks; Wait(300); Is(clicks == seen && aim.Paused, "Parar tudo pausa e não volta sozinho");
+        Flip(c, "aug-a3"); ready = false; aim.Ready = null; player.Window = win; player.Locked = locked; player.Key = key; player.IsDown = down; player.Move = move; clean(false, "desligado depois de usar");
+
+        // reiniciar mantém, e a lista de perfis mostra
+        Flip(c, "aug-a3"); w.Finish(); Wait(100); Open(dir); aim = w.Host.Aim;
+        Is(aim.Current.Ligado && w.Desk.OnCount == 1 && w.Desk.IsOn(own), "continua ligado depois de reabrir"); w.Go(Area.Moves); Wait(150); Shot("Ligado-movimentos");
+        w.Go(Area.Catalog); Wait(); c = w.AreaOf(Area.Catalog); Button_(c, T.TurnAllOff).PerformClick(); Wait(150); clean(false, "Desligar tudo devolve o perfil, mesmo depois de reabrir");
+
+        // item da internet: um clique baixa, aplica e liga; depois continua aqui sem o endereço
+        w.Finish(); Wait(100); string folder = Path.Combine(dir, "catalog"), saved = Path.Combine(folder, "state.json"); Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "remoto.json"), Catalog.Seal(AimTest.Pack("2026-12-27", AimTest.Item("k2", "1.0.0", e => { e["id"] = "de-fora"; e["name"] = "De fora"; }), AimTest.Item("k2", "1.0.0", e => { e["id"] = "ruim"; ((Dictionary<string, object>)e["params"])["interval"] = 5; }))));
+        Action<string> url = to => { var st = File.Exists(saved) ? Files.FromJson<CatalogState>(File.ReadAllText(saved)) : new CatalogState(); st.Url = to; st.SincronizadoEm = DateTime.UtcNow.ToString("o"); File.WriteAllText(saved, Files.ToJson(st)); };
+        url("http://localhost:9/x.json"); Open(dir); aim = w.Host.Aim; w.Go(Area.Catalog); c = w.AreaOf(Area.Catalog); c.View("de-fora"); Wait();
+        Is(!w.Desk.Items().Any(s => s.Id == "ruim"), "item da internet com erro não aparece"); Shot("Baixar");
+        Button_(c, T.Download).PerformClick(); Wait(200); Is(aim.Current.Ligado && aim.Current.Fonte == "de-fora@1.0.0", "Baixar e usar: um clique aplica e liga");
+        w.Finish(); Wait(100); url(""); Open(dir); aim = w.Host.Aim; Is(w.Desk.Items().Any(s => s.Id == "de-fora") && aim.Current.Ligado, "o que foi baixado continua sem o endereço");
+        w.Desk.Remove(w.Desk.Items().First(s => s.Id == "de-fora")); Wait(); clean(false, "remover desliga e devolve o perfil"); Is(!w.Desk.Items().Any(s => s.Id == "de-fora"), "e tira o item baixado");
+    }
+
     public static void Run(string dir, string pictures, string old)
     {
-        // nada aqui passa de 45 s: travou, diz onde
-        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(45000); Console.WriteLine("TRAVOU com: " + string.Join(", ", Application.OpenForms.Cast<Form>().Select(f => f.GetType().Name + " " + f.Visible))); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true }.Start();
+        // nada aqui passa de 60 s: travou, diz onde
+        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(60000); Console.WriteLine("TRAVOU com: " + string.Join(", ", Application.OpenForms.Cast<Form>().Select(f => f.GetType().Name + " " + f.Visible))); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true }.Start();
         images = pictures == "-" ? null : pictures;
         Native.DpiAware(); Application.EnableVisualStyles(); MainWindow.TestScale = 1;
 
@@ -119,14 +178,18 @@ static class Journeys
         w.Go(Area.Catalog); Wait();
         var catalog = w.AreaOf(Area.Catalog);
         Press(Keys.Control | Keys.F); Is(Named<TextBox>(catalog, T.FindScript).Focused, "Ctrl+F busca");
-        Named<TextBox>(catalog, T.FindScript).Text = "ferrolho"; catalog.View("quick-scope-bolt"); Wait();
+        Named<TextBox>(catalog, T.FindScript).Text = "ferrolho"; catalog.View("generic-sniper"); Wait();
+        string own = w.Host.Aim.Current.Nome, plain = w.Host.Aim.TextOf(own);
         Button_(catalog, T.Apply).PerformClick(); Wait(300);
-        Is(w.Host.Aim.Current.Fonte != null && w.Host.Aim.Current.Fonte.StartsWith("quick-scope-bolt@"), "Quick Scope aplicado e selecionado");
-        Is(Shows(catalog, "F5"), "o detalhe diz a tecla"); Shot("Aplicado");
+        Is(w.Host.Aim.Current.Fonte != null && w.Host.Aim.Current.Fonte.StartsWith("generic-sniper@") && w.Host.Aim.Current.Ligado, "Quick Scope aplicado e ligado num clique");
+        Is(All(catalog).OfType<StepList>().Any(x => x.AccessibleName.Contains("F5")), "o detalhe diz a tecla"); Shot("Aplicado");
         Button_(catalog, T.OpenInMoves).PerformClick(); Wait(150); Is(w.AreaOf(Area.Moves).Visible && Shows(w, T.LockedProfile), "abre em Movimentos, protegido"); Shot("Do-catalogo");
-        Button_(w, T.CopyToEdit).PerformClick(); Wait(250); Is(w.Host.Aim.Current.Fonte == null, "cópia pode ser editada");
+        Button_(w, T.CopyToEdit).PerformClick(); Wait(250); Is(w.Host.Aim.Current.Fonte == null && w.Host.Aim.Current.Ligado, "cópia pode ser editada e segue ligada");
+        Is(w.Host.Aim.TextOf(own) == plain, "o perfil onde o item estava volta ao que era");
         string copy = w.Host.Aim.Current.Nome; 
         w.Host.Aim.RemoveProfile(); Wait(200); Is(!w.Host.Aim.Names().Contains(copy), "perfil removido sem perguntar"); Undo.Back(); Wait(150); Is(w.Host.Aim.Names().Contains(copy), "e desfeito");
+        w.Host.Aim.SelectProfile(copy); w.Desk.TurnAllOff(); Wait(); Is(w.Desk.OnCount == 0, "desligar tudo pega a cópia também");
+        OnOff(first, own); catalog = w.AreaOf(Area.Catalog); macros = (MacrosArea)w.AreaOf(Area.Macros);
 
         // --- experiente: só teclado
         w.Go(Area.Macros); Wait(); w.Activate();
@@ -162,8 +225,8 @@ static class Journeys
 
         // jogo em uso: nada muda, e o pedido trocado é citado
         w.Desk.InGame = () => true; var items = w.Desk.Items(); string current = w.Host.Aim.Current.Nome;
-        w.Desk.Apply(items.First(i => i.Id == "m4a1")); w.Desk.Apply(items.First(i => i.Id == "k2")); Wait();
-        Is(w.Host.Aim.Current.Nome == current, "perfil não muda com o jogo em uso"); Is(Shows(w, "M4A1") && Shows(w, "K2"), "diz qual pedido substituiu qual"); Shot("Em-espera");
+        w.Desk.Apply(items.First(i => i.Id == "t77")); w.Desk.Apply(items.First(i => i.Id == "k2")); Wait();
+        Is(w.Host.Aim.Current.Nome == current, "perfil não muda com o jogo em uso"); Is(Shows(w, "T77") && Shows(w, "K-2"), "diz qual pedido substituiu qual"); Shot("Em-espera");
         w.Desk.InGame = () => false;
 
         // janelas

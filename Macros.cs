@@ -143,7 +143,7 @@ class MacroHost
 
     public void StartRecording(DataRow m)
     {
-        StopAll();
+        StopAll(); Aim.Paused = false; // gravar passos não é pedir para parar o que está ligado
         RecordingTo = m;
         recorded.Clear();
         var clock = recordClock = System.Diagnostics.Stopwatch.StartNew();
@@ -351,7 +351,7 @@ class MacroHost
     {
         armed.Clear(); pressing.Clear();
         foreach (var r in running.Values) r.Stop();
-        Aim.StopPlaying();
+        Aim.StopByHand();
     }
 
     public void Shutdown()

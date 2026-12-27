@@ -35,8 +35,8 @@ static class KeyUses
         }
         var profile = host.Aim.Current;
         // o ciclo e o perfil só disputam o botão quando atiram
-        if (host.Aim.CycleOn || Catalog.UsesCycle(profile)) all.Add(new KeyUse { Key = "Mouse esquerdo", Function = T.CycleTitle, For = T.ForCycle, Area = Area.Moves, Trigger = true, Live = host.Aim.CycleOn });
-        else if (AimHost.FireTrigger(profile) != Keys.None) all.Add(new KeyUse { Key = profile.Gatilho, Function = T.HoldToPlay, For = T.ForPlay, Area = Area.Moves, Field = "Gatilho", Trigger = true, Live = host.Aim.PlayerState != PlayState.Parado });
+        if (host.Aim.CycleOn || Catalog.UsesCycle(profile)) all.Add(new KeyUse { Key = "Mouse esquerdo", Function = T.CycleTitle, For = T.ForCycle, Area = Area.Moves, Trigger = true, Live = host.Aim.CycleOn || profile.Ligado });
+        else if (AimHost.FireTrigger(profile) != Keys.None) all.Add(new KeyUse { Key = profile.Gatilho, Function = T.HoldToPlay, For = T.ForPlay, Area = Area.Moves, Field = "Gatilho", Trigger = true, Live = profile.Ligado || host.Aim.PlayerState != PlayState.Parado });
         return all;
     }
 

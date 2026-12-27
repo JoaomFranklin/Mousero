@@ -350,7 +350,7 @@ class MainWindow : Form
         status.Show(Host.Aim.Settings.Panico,
             new StatusBar.Part { Text = T.MacrosOn(on), Mark = Host.Any && Host.Rows.Any(Alive_) ? Mark.Full : Mark.Empty, Color = on > 0 ? Theme.Signal : Theme.Dim },
             new StatusBar.Part { Text = T.SetName((string)Host.Settings["Camada"]) },
-            new StatusBar.Part { Text = T.ProfileState(Host.Aim.Current.Nome, state) },
+            new StatusBar.Part { Text = T.ProfileState(Host.Aim.Current.Label, state) },
             new StatusBar.Part { Text = Host.Aim.Current.MiraLigada ? T.LookOn : T.LookOff });
     }
     bool Alive_(System.Data.DataRow m) { string why; return Host.StateOf(m, out why) == MacroState.Running; }
@@ -358,9 +358,11 @@ class MainWindow : Form
     void Slow()
     {
         if (quitSignal.WaitOne(0)) { quitting = true; foreach (var d in Application.OpenForms.Cast<Form>().Where(d => d.Modal).ToList()) d.Close(); BeginInvoke((Action)Close); return; }
-        bool any = Host.Any || Host.Aim.Playing || Host.Aim.CycleOn || Host.Aim.Player.Busy;
+        bool any = Host.Any || Host.Aim.Playing || Host.Aim.CycleOn || Host.Aim.Player.Busy || Host.Aim.Current.Ligado;
+        string tip = !any ? T.TrayIdle : Host.Aim.Current.Ligado ? T.TrayWith(Host.Aim.Current.Label) : T.TrayOn;
         if (Host.Any || Host.Aim.Playing) support.MacroWorking();
-        if (any != (tray.Icon == active)) { tray.Icon = any ? active : idle; tray.Text = any ? T.TrayOn : T.TrayIdle; }
+        if (any != (tray.Icon == active)) tray.Icon = any ? active : idle;
+        if (tray.Text != tip) tray.Text = tip;
         bool shown = Visible && WindowState != FormWindowState.Minimized;
         if (shown != beat.Enabled) beat.Enabled = shown;
     }
