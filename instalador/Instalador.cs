@@ -23,7 +23,7 @@ static class Setup
     static Func<bool> MayClose = () =>
     {
         const string text = "O Mousero está aberto. Posso fechar para continuar?\n\nSuas macros ficam salvas.";
-        Func<Form, bool> ask = owner => MessageBox.Show(owner, text, "Mousero", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK;
+        Func<Form, bool> ask = owner => Question.Ask(owner, text, "Fechar e continuar", "Cancelar");
         var window = Application.OpenForms.Cast<Form>().FirstOrDefault();
         return window == null ? ask(null) : (bool)window.Invoke(ask, window); // na frente do instalador, não atrás
     };
@@ -32,11 +32,15 @@ static class Setup
     const string Self = "Instalador.exe";
     public static string App { get { return Path.Combine(Folder, "Mousero.exe"); } }
 
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
     [STAThread]
     static void Main(string[] args)
     {
         ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+        SetProcessDPIAware();
         Application.EnableVisualStyles();
+        using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Use(g.DpiX / 96);
         if (args.Contains("--desinstalar")) { Uninstall(); return; }
         Application.Run(new SetupForm());
     }
@@ -133,9 +137,9 @@ static class Setup
 
     static void Uninstall()
     {
-        if (MessageBox.Show("Remover o Mousero deste computador?\n\nSuas macros e perfis ficam guardados, caso instale de novo.", "Mousero", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-        try { if (Remove()) MessageBox.Show("Mousero removido.", "Mousero"); }
-        catch (Exception e) { MessageBox.Show("Não consegui remover: " + e.Message, "Mousero", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        if (!Question.Ask(null, "Remover o Mousero deste computador?\n\nSuas macros e perfis ficam guardados, caso instale de novo.", "Remover", "Cancelar")) return;
+        try { if (Remove()) Question.Ask(null, "Mousero removido.", "Fechar", null); }
+        catch (Exception e) { Question.Ask(null, "Não consegui remover: " + e.Message, "Fechar", null); }
     }
 
     static bool Remove()
@@ -150,45 +154,83 @@ static class Setup
     }
 }
 
+// Peças no tema do programa
+static class Parts
+{
+    public static Button Button(string text, bool main, Action click)
+    {
+        var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, Font = Theme.Body, BackColor = main ? Theme.Signal : Theme.Back, ForeColor = main ? Theme.OnSignal : Theme.Text, UseVisualStyleBackColor = false };
+        b.FlatAppearance.BorderColor = main ? Theme.Signal : Theme.Edge;
+        b.Click += (s, e) => click();
+        Fit(b);
+        return b;
+    }
+    public static void Fit(Button b) { b.Size = new Size(Draw.Width(b.Text, b.Font) + Theme.S(32), Theme.S(30)); }
+    public static void Dress(Form f, string title, int width, int height)
+    {
+        f.Text = title; f.AutoScaleMode = AutoScaleMode.None; f.Font = Theme.Body; f.BackColor = Theme.Back; f.ForeColor = Theme.Text; f.ClientSize = new Size(Theme.S(width), Theme.S(height));
+        f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        f.HandleCreated += (s, e) => Theme.DarkTitle(f.Handle);
+    }
+}
+
+class Question : Form
+{
+    public static bool Ask(Form owner, string text, string yes, string no)
+    {
+        using (var f = new Question())
+        {
+            int m = Theme.S(16), w = Theme.S(420) - 2 * m, h = Draw.Height(text, Theme.Body, w);
+            Parts.Dress(f, "Mousero", 420, 0); f.ClientSize = new Size(Theme.S(420), h + 4 * m + Theme.S(30)); f.MinimizeBox = false;
+            f.StartPosition = owner == null ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent;
+            f.Controls.Add(new Label { Text = text, Bounds = new Rectangle(m, m, w + m, h + m / 2), UseMnemonic = false });
+            var ok = Parts.Button(yes, true, () => f.DialogResult = DialogResult.OK);
+            ok.Location = new Point(f.ClientSize.Width - m - ok.Width, f.ClientSize.Height - m - ok.Height); f.Controls.Add(ok); f.AcceptButton = ok;
+            if (no != null) { var cancel = Parts.Button(no, false, () => f.DialogResult = DialogResult.Cancel); cancel.Location = new Point(ok.Left - Theme.S(8) - cancel.Width, ok.Top); f.Controls.Add(cancel); f.CancelButton = cancel; }
+            return f.ShowDialog(owner) == DialogResult.OK;
+        }
+    }
+}
+
+// -1 = sem medida, um traço que anda
+class Meter : Control
+{
+    int value = -1, at;
+    readonly System.Windows.Forms.Timer walk = new System.Windows.Forms.Timer { Interval = 40, Enabled = true };
+    public Meter() { DoubleBuffered = true; AccessibleRole = AccessibleRole.ProgressBar; AccessibleName = "Progresso"; walk.Tick += (s, e) => { if (value >= 0) return; at = (at + 3) % 130; Invalidate(); }; }
+    public int Value { set { this.value = value; Invalidate(); } }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.Clear(Theme.Line);
+        Draw.Fill(e.Graphics, Theme.Signal, value >= 0 ? new Rectangle(0, 0, Width * value / 100, Height) : new Rectangle(Width * (at - 30) / 100, 0, Width * 30 / 100, Height));
+    }
+    protected override void Dispose(bool disposing) { if (disposing) walk.Dispose(); base.Dispose(disposing); }
+}
+
 class SetupForm : Form
 {
-    static readonly Color Green = Color.FromArgb(0, 255, 65);
-    readonly Label title = new Label { Text = "MOUSERO", AutoSize = true, Font = new Font("Consolas", 24f, FontStyle.Bold), ForeColor = Green, Margin = new Padding(3, 3, 3, 12) };
-    readonly Label status = new Label { Text = "Procurando a última versão...", AutoSize = true, MaximumSize = new Size(430, 0), Margin = new Padding(6, 3, 3, 12) };
-    readonly ProgressBar bar = new ProgressBar { Width = 430, Height = 18, Style = ProgressBarStyle.Marquee, Margin = new Padding(8, 3, 3, 16) };
+    readonly Label title = new Label { Text = "Mousero", ForeColor = Theme.Text, Font = Theme.Title };
+    readonly Label status = new Label { UseMnemonic = false };
+    readonly Meter bar = new Meter();
     readonly Button main, close;
     Action next;
 
     public SetupForm()
     {
-        SuspendLayout();
-        Text = "Instalador do Mousero"; Font = new Font("Consolas", 10f); BackColor = Color.Black; ForeColor = Color.FromArgb(0, 205, 60);
-        StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false;
-        AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new Size(480, 240);
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        main = Btn("Abrir o Mousero"); close = Btn("Fechar");
-        main.Click += (s, e) => next(); close.Click += (s, e) => Close();
-        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty };
-        buttons.Controls.AddRange(new Control[] { main, close });
-        var page = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(14) };
-        page.Controls.AddRange(new Control[] { title, status, bar, buttons });
-        Controls.Add(page);
-        ResumeLayout(true);
+        Parts.Dress(this, "Instalador do Mousero", 480, 190);
+        StartPosition = FormStartPosition.CenterScreen;
+        int m = Theme.S(16), w = ClientSize.Width - 2 * m;
+        title.SetBounds(m - 3, m, w, Theme.S(30)); status.SetBounds(m - 3, Theme.S(54), w, Theme.S(54)); bar.SetBounds(m, Theme.S(116), w, Theme.S(8));
+        main = Parts.Button("Abrir o Mousero", true, () => next()); close = Parts.Button("Fechar", false, Close);
+        Controls.AddRange(new Control[] { title, status, bar, main, close });
         Shown += (s, e) => Begin();
-    }
-
-    static Button Btn(string text)
-    {
-        var b = new Button { Text = text, AutoSize = true, Padding = new Padding(8, 3, 8, 3), FlatStyle = FlatStyle.Flat, ForeColor = Green, Visible = false };
-        b.FlatAppearance.BorderColor = Color.FromArgb(0, 90, 30);
-        return b;
     }
 
     void Say(string text) { Invoke((Action)(() => status.Text = text)); }
 
     void Begin()
     {
-        main.Visible = close.Visible = false; bar.Visible = true; bar.Style = ProgressBarStyle.Marquee;
+        main.Visible = close.Visible = false; bar.Visible = true; bar.Value = -1;
         status.Text = "Procurando a última versão...";
         new Thread(Work) { IsBackground = true }.Start();
     }
@@ -201,7 +243,8 @@ class SetupForm : Form
             Version latest = Setup.Latest(), old = Setup.Installed();
             if (old != null && old >= latest) { Setup.Register(old); End("Você já tem a última versão (" + old + ").", true); return; }
             Say((old == null ? "Baixando o Mousero " : "Atualizando do " + old + " para o ") + latest + "...");
-            Setup.Download(zip, p => Invoke((Action)(() => { bar.Style = ProgressBarStyle.Continuous; bar.Value = Math.Min(100, p); })));
+            Setup.Download(zip, p => Invoke((Action)(() => bar.Value = Math.Min(100, p))));
+            Invoke((Action)(() => bar.Value = -1));
             Say("Instalando...");
             if (!Setup.Install(zip, latest)) { End("Nada foi alterado. Feche o Mousero e tente de novo.", false); return; }
             End(old == null ? "Pronto! O Mousero " + latest + " está instalado, com um ícone na área de trabalho." : "Pronto! Mousero atualizado para " + latest + ".", true);
@@ -219,6 +262,8 @@ class SetupForm : Form
             status.Text = text; bar.Visible = false;
             main.Text = ok ? "Abrir o Mousero" : "Tentar de novo";
             next = ok ? (Action)(() => { Process.Start(new ProcessStartInfo(Setup.App) { WorkingDirectory = Path.GetDirectoryName(Setup.App) }); Close(); }) : Begin;
+            Parts.Fit(main); int m = Theme.S(16), y = ClientSize.Height - m - main.Height;
+            main.Location = new Point(ClientSize.Width - m - main.Width, y); close.Location = new Point(main.Left - Theme.S(8) - close.Width, y);
             main.Visible = close.Visible = true; main.Focus();
         }));
     }
