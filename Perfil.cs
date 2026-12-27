@@ -8,7 +8,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 enum PlayMode { Toque, Rajada, Automatico, Segurar }
-enum FireMode { Nenhum, Gravado, Cadencia }
+enum FireMode { Nenhum, Gravado, Cadencia, Pulsos } // a ordem vai para o arquivo: novos só no fim
 enum CrosshairStyle { X, Cruz }
 
 class KeyPoint { public int T; public double X, Y; } // ms e contagens acumuladas desde o início
@@ -40,11 +40,16 @@ class Profile
 
     [Category(Weapon), DisplayName("Nome")] public string Nome { get; set; }
     [Category(Weapon), DisplayName("Cadência (tiros/min)")] public double CadenciaRpm { get; set; }
-    [Category(Weapon), DisplayName("Disparo"), Description("Nenhum: você atira, o Mousero só move. Gravado: repete os botões e teclas da gravação. Cadencia: clica no ritmo da arma.")]
+    [Category(Weapon), DisplayName("Disparo"), Description("Nenhum: você atira, o Mousero só move. Gravado: repete os botões e teclas da gravação. Cadencia: clica no ritmo da arma. Pulsos: reclica no intervalo abaixo enquanto o gatilho estiver apertado.")]
     public FireMode Disparo { get; set; }
     [Category(Weapon), DisplayName("Botão de disparo"), Editor(typeof(KeyEditor), typeof(System.Drawing.Design.UITypeEditor)), TypeConverter(typeof(KeyNames))] public string BotaoDisparo { get; set; }
     [Category(Weapon), DisplayName("Segurar o clique (ms)")] public int SegurarMs { get; set; }
     [Category(Weapon), DisplayName("Soltar o clique (ms)"), Description("0 = o que sobrar da cadência.")] public int SoltarMs { get; set; }
+
+    [Category(Weapon), DisplayName("Pulso: intervalo (ms)"), Description("De um clique ao próximo, 40 a 250. Só com Disparo em Pulsos.")] public int PulsoIntervalo { get; set; }
+    [Category(Weapon), DisplayName("Pulso: segurar (ms)"), Description("8 a 25.")] public int PulsoSegurar { get; set; }
+    [Category(Weapon), DisplayName("Pulso: ajuste vertical"), Description("Movimento em cada pulso, -6 a 6. Positivo desce a mira.")] public int PulsoTrimDy { get; set; }
+    [Category(Weapon), DisplayName("Pulso: variação (%)"), Description("0 a 15, para mais e para menos no intervalo.")] public int PulsoJitter { get; set; }
 
     [Category(Play), DisplayName("Modo"), Description("Toque: o traço uma vez. Rajada: N tiros. Automatico: até parar. Segurar: enquanto o gatilho estiver apertado.")]
     public PlayMode Modo { get; set; }
@@ -114,12 +119,12 @@ class Profile
     [Browsable(false)] public string Selo { get; set; }
 
     [Browsable(false)] public List<KeyPoint> Traco { get; set; }
+    [Browsable(false)] public bool Degraus { get; set; } // cada ponto do traço é um evento no próprio instante, sem curva entre eles
     [Browsable(false)] public List<ButtonEvent> Eventos { get; set; }
 
     public Profile()
     {
-        // TODO: calibrar — cadência e tempos variam por arma
-        Nome = "Nova arma"; CadenciaRpm = 600; BotaoDisparo = Gatilho = "Mouse esquerdo"; SegurarMs = 30;
+        Nome = "Nova arma"; CadenciaRpm = 600; BotaoDisparo = Gatilho = "Mouse esquerdo"; SegurarMs = 30; PulsoIntervalo = 88; PulsoSegurar = 10;
         Modo = PlayMode.Segurar; Tiros = 5; Ciclos = 1; IntervaloMs = 0; Velocidade = MultX = MultY = 1;
         Tolerancia = 1; ComecarNoTiro = true;
         MiraBraco = 7; MiraVao = 4; MiraEspessura = MiraContorno = 1; MiraOpacidade = 100; MiraCor = Color.Red;
@@ -139,6 +144,8 @@ class Profile
         CalX = Clamp(CalX, 0, 1000, 0); CalY = Clamp(CalY, 0, 1000, 0); GravX = Clamp(GravX, 0, 1000, 0); GravY = Clamp(GravY, 0, 1000, 0);
         Tolerancia = Clamp(Tolerancia, 0.1, 50, 1);
         SegurarMs = (int)Clamp(SegurarMs, 1, 5000, 30); SoltarMs = (int)Clamp(SoltarMs, 0, 60000, 0);
+        PulsoIntervalo = (int)Clamp(PulsoIntervalo, CadenceCalibrator.MinInterval, CadenceCalibrator.MaxInterval, 88); PulsoSegurar = (int)Clamp(PulsoSegurar, CadenceCalibrator.MinHold, CadenceCalibrator.MaxHold, 10);
+        PulsoTrimDy = (int)Clamp(PulsoTrimDy, -CadenceCalibrator.MaxTrim, CadenceCalibrator.MaxTrim, 0); PulsoJitter = (int)Clamp(PulsoJitter, 0, 15, 0);
         Tiros = (int)Clamp(Tiros, 1, 1000, 5); Ciclos = (int)Clamp(Ciclos, 1, 100000, 1); IntervaloMs = (int)Clamp(IntervaloMs, 0, 600000, 0);
         MiraDx = (int)Clamp(MiraDx, -20000, 20000, 0); MiraDy = (int)Clamp(MiraDy, -20000, 20000, 0);
         MiraBraco = (int)Clamp(MiraBraco, 0, 30, 7); MiraVao = (int)Clamp(MiraVao, 0, 20, 4); MiraEspessura = (int)Clamp(MiraEspessura, 1, 6, 1);
@@ -209,7 +216,7 @@ class Profile
     public string Problem()
     {
         bool moves = Traco.Any(k => k.X != 0 || k.Y != 0);
-        if (Disparo == FireMode.Cadencia) return null;
+        if (Disparo == FireMode.Cadencia || Disparo == FireMode.Pulsos) return null;
         if (!moves && (Disparo == FireMode.Nenhum || Eventos.Count == 0)) return "o perfil não tem traço gravado";
         return null;
     }

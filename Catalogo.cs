@@ -43,10 +43,10 @@ class CatalogState
     public Dictionary<string, ItemState> Itens = new Dictionary<string, ItemState>();
 }
 
-// Catálogo de scripts: 16 itens embutidos e, se houver endereço, um JSON remoto somado a eles. Nada daqui executa código.
+// Catálogo de scripts: os itens embutidos e, se houver endereço, um JSON remoto somado a eles. Nada daqui executa código.
 class Catalog
 {
-    public static readonly Version Engine = new Version(2, 4, 0); // versão do formato que este motor entende
+    public static readonly Version Engine = new Version(2, 5, 0); // versão do formato que este motor entende
     public const int MaxBytes = 1024 * 1024, MaxEntries = 500, MaxEntryBytes = 256 * 1024;
 
     // ---- leitura e regras ----
@@ -55,12 +55,15 @@ class Catalog
         { "lmbHold", new[] { 20, 80 } }, { "t1", new[] { 70, 200 } }, { "t3", new[] { 35, 90 } }, { "t5", new[] { 0, 600 } }, { "cycle", new[] { 300, 2500 } },
         { "slotA", new[] { 1, 5 } }, { "slotB", new[] { 1, 5 } }, { "shots", new[] { 1, 80 } }, { "hold", new[] { 15, 60 } }, { "gap", new[] { 60, 400 } },
         { "intraGap", new[] { 30, 400 } }, // o texto pedia até 200, mas recoil-mg-tap usa 380
-        { "tick", new[] { 2, 10 } }, { "arm", new[] { 3, 20 } }, { "gapPx", new[] { 0, 12 } }, { "thickness", new[] { 1, 3 } }, { "opacity", new[] { 30, 100 } },
-        { "dx", new[] { -400, 400 } }, { "dy", new[] { -400, 400 } }, { "holdMs", new[] { 10, 2000 } }, { "atMs", new[] { 0, 2000 } } };
+        { "tick", new[] { 7, 16 } }, { "arm", new[] { 3, 20 } }, { "gapPx", new[] { 0, 12 } }, { "thickness", new[] { 1, 3 } }, { "opacity", new[] { 30, 100 } },
+        { "dx", new[] { -400, 400 } }, { "dy", new[] { -400, 400 } }, { "holdMs", new[] { 10, 2000 } }, { "atMs", new[] { 0, 2000 } },
+        // na cadência os nomes têm faixa própria
+        { "cadence.interval", new[] { 40, 250 } }, { "cadence.hold", new[] { 8, 25 } }, { "cadence.trimDy", new[] { -6, 6 } }, { "cadence.jitterPct", new[] { 0, 15 } } };
     const string Recoil = "hold gap shots tick amplitude steps", Cross = "arm gapPx thickness color opacity dx dy enabled";
     static readonly Dictionary<string, string[]> Fields = new Dictionary<string, string[]> {
         { "cycle", "lmbHold t1 slotA t3 slotB t5 cycle rescore".Split(' ') }, { "burst", "shots hold gap intraGap cycle".Split(' ') },
-        { "recoil", Recoil.Split(' ') }, { "movement", new[] { "keys" } }, { "crosshair", Cross.Split(' ') }, { "hybrid", (Recoil + " " + Cross).Split(' ') } };
+        { "recoil", Recoil.Split(' ') }, { "movement", new[] { "keys" } }, { "crosshair", Cross.Split(' ') }, { "hybrid", (Recoil + " " + Cross).Split(' ') }, { "cadence", "interval hold".Split(' ') } };
+    static readonly Dictionary<string, string[]> Optional = new Dictionary<string, string[]> { { "movement", new[] { "lmbHold", "cycle" } }, { "cadence", new[] { "trimDy", "jitterPct" } } };
     public static readonly string[] Classes = { "any", "ar", "mg", "smg", "pistol", "sniper", "shotgun" };
     static readonly string[] Texts = "id version name kind class hotkeyHint mechanism notes minEngine gameBuild verifiedAt author license".Split(' ');
     static readonly string[] Known = Texts.Concat("schema weapons requiresCalibration params changelog sha256".Split(' ')).ToArray();
@@ -130,13 +133,14 @@ class Catalog
     static void ReadParams(Script s, List<string> errors)
     {
         var p = s.Params;
-        var allowed = Fields[s.Kind].Concat(s.Kind == "movement" ? new[] { "lmbHold", "cycle" } : new string[0]).ToArray();
+        var allowed = Fields[s.Kind].Concat(Optional.ContainsKey(s.Kind) ? Optional[s.Kind] : new string[0]).ToArray();
         foreach (var k in p.Keys.Except(allowed)) errors.Add("campo desconhecido em params: " + k);
         foreach (var k in Fields[s.Kind].Where(k => !p.ContainsKey(k))) errors.Add("falta params." + k);
         if (errors.Count > 0) return;
         int n;
         foreach (var k in p.Keys)
-            if (Ranges.ContainsKey(k)) InRange(p[k], k, errors);
+            if (Ranges.ContainsKey(s.Kind + "." + k)) InRange(p[k], s.Kind + "." + k, errors);
+            else if (Ranges.ContainsKey(k)) InRange(p[k], k, errors);
             else if ((k == "rescore" || k == "enabled") && !(p[k] is bool)) errors.Add(k + " precisa ser true ou false");
             else if (k == "color" && !Regex.IsMatch(p[k] as string ?? "", @"\A#[0-9A-Fa-f]{6}\z")) errors.Add("color precisa ser #RRGGBB");
             else if (k == "amplitude" && !(p[k] is int && (int)p[k] >= 1 && (int)p[k] <= 2 || p[k] is decimal && (decimal)p[k] >= 0.5m && (decimal)p[k] <= 2m)) errors.Add("amplitude precisa ficar entre 0,5 e 2");
@@ -155,20 +159,22 @@ class Catalog
             var steps = p["steps"] as IList;
             if (steps == null) { errors.Add("steps precisa ser uma lista"); return; }
             if (steps.Count != s.N("shots")) errors.Add("steps precisa ter um passo por tiro (shots)");
-            int last = -1;
-            bool order = true, side = true, down = true, shape = true;
+            int last = -1, tick = s.N("tick");
+            bool order = true, room = true, side = true, down = true, shape = true;
             for (int i = 0; i < steps.Count; i++)
             {
                 var step = steps[i] as IList;
                 int t, dx, dy;
                 if (step == null || step.Count != 3 || !Int(step[0], out t) || !Int(step[1], out dx) || !Int(step[2], out dy)) { shape = false; break; }
                 if (i == 0 && t != 0) errors.Add("steps: o primeiro tempo precisa ser 0");
-                if (i > 0 && t <= last) order = false;
+                if (i > 0 && t <= last) order = false; else if (i > 0 && t - last < tick) room = false;
                 last = t;
                 side &= Math.Abs(dx) <= 12; down &= dy >= 0 && dy <= 15;
             }
             if (!shape) errors.Add("steps: cada passo é [t, dx, dy] em números inteiros");
             if (!order) errors.Add("steps: os tempos precisam crescer");
+            if (!room) errors.Add("steps: entre um tempo e outro cabe pelo menos um tick");
+            if (last >= s.N("shots") * s.N("gap")) errors.Add("steps: o último tempo passa do último tiro");
             if (!side) errors.Add("steps: dx precisa ficar entre -12 e 12");
             if (!down) errors.Add("steps: dy precisa ficar entre 0 e 15");
         }
@@ -192,7 +198,7 @@ class Catalog
         int n;
         var r = Ranges[name];
         if (Int(o, out n) && n >= r[0] && n <= r[1]) return true;
-        errors.Add(name + " precisa ser inteiro entre " + r[0] + " e " + r[1]);
+        errors.Add(name.Substring(name.IndexOf('.') + 1) + " precisa ser inteiro entre " + r[0] + " e " + r[1]);
         return false;
     }
 
@@ -503,23 +509,33 @@ class Catalog
                         return new[] { Press(Keys.D3, at, ShotCycle.KEY_HOLD), Press(Keys.D1, at + gap, ShotCycle.KEY_HOLD), Press(Keys.LButton, at + gap + intra, hold) }; }).ToArray());
                 else Record(p, PlayMode.Segurar, Math.Max(s.N("cycle"), (shots - 1) * gap + hold + intra), Enumerable.Range(0, shots).Select(i => Press(Keys.LButton, i * gap, hold)).ToArray());
                 break;
+            case "cadence":
+                CadenceApplier.Apply(new Cadence { Interval = s.N("interval"), Hold = s.N("hold"), TrimDy = s.Has("trimDy") ? s.N("trimDy") : 0, JitterPct = s.Has("jitterPct") ? s.N("jitterPct") : 0 }, p);
+                break;
             case "movement":
                 var keys = ((IList)s.Params["keys"]).Cast<Dictionary<string, object>>().Select(k => Press(KeyOf((string)k["k"]), Convert.ToInt32(k["atMs"]), Convert.ToInt32(k["holdMs"])));
                 if (s.Has("lmbHold")) keys = keys.Concat(new[] { Press(Keys.LButton, 0, s.N("lmbHold")) });
                 Record(p, s.Has("cycle") ? PlayMode.Automatico : PlayMode.Toque, s.Has("cycle") ? s.N("cycle") : 0, keys.ToArray());
                 break;
         }
-        if (s.Kind == "recoil" || s.Kind == "hybrid") // um passo por tiro, espalhado pelo intervalo até o próximo
+        if (s.Kind == "recoil" || s.Kind == "hybrid")
         {
+            // cada passo começa no seu t e se espalha, de tick em tick, até o próximo passo ou o próximo tiro
             double by = Convert.ToDouble(s.Params["amplitude"], CultureInfo.InvariantCulture), x = 0, y = 0;
-            int at = 0;
-            p.Traco.Add(new KeyPoint());
-            foreach (IList step in (IList)s.Params["steps"])
+            int gap = s.N("gap"), tick = s.N("tick");
+            var steps = ((IList)s.Params["steps"]).Cast<IList>().Select(v => v.Cast<object>().Select(o => Convert.ToInt32(o)).ToArray()).ToList();
+            for (int i = 0; i < steps.Count; i++)
             {
-                x += Convert.ToInt32(step[1]) * by; y += Convert.ToInt32(step[2]) * by; at += s.N("gap");
-                p.Traco.Add(new KeyPoint { T = at, X = x, Y = y });
+                int t = steps[i][0], end = (t / gap + 1) * gap;
+                if (steps[i][2] == 0) continue; // dy 0: passo sem evento
+                if (i + 1 < steps.Count) end = Math.Min(end, steps[i + 1][0]);
+                double dx = steps[i][1] * by, dy = steps[i][2] * by;
+                int slots = Math.Max(1, (end - t) / tick), parts = Math.Max(1, Math.Min(slots, (int)Math.Ceiling(Math.Max(Math.Abs(dx), dy) - 1e-9))); // 1 px ou mais por evento
+                for (int k = 0; k < parts; k++) p.Traco.Add(new KeyPoint { T = t + k * slots / parts * tick, X = x + dx * (k + 1) / parts, Y = y + dy * (k + 1) / parts });
+                x += dx; y += dy;
             }
-            p.Traco.Last().T = at / Trace.Tick * Trace.Tick; // arredondar para cima caberia mais um tiro
+            p.Traco.Add(new KeyPoint { T = s.N("shots") * gap, X = x, Y = y }); // só marca o fim
+            p.Degraus = true;
             p.Modo = PlayMode.Segurar; p.Disparo = FireMode.Cadencia; p.SegurarMs = s.N("hold"); p.CadenciaRpm = 60000.0 / s.N("gap");
             p.UmaVez = s.N("shots") > 1; // pente cheio: no fim do padrão, espera soltar
         }
@@ -553,6 +569,9 @@ class Catalog
         var text = new StringBuilder(string.Join("|", p.Fonte, p.Modo, p.Disparo, p.BotaoDisparo, p.Gatilho, p.CadenciaRpm.ToString("R", c), p.SegurarMs, p.SoltarMs, p.Tiros, p.Ciclos, p.IntervaloMs, p.UmaVez,
             p.Velocidade.ToString("R", c), p.MultX.ToString("R", c), p.MultY.ToString("R", c), p.CalX.ToString("R", c), p.CalY.ToString("R", c), p.GravX.ToString("R", c), p.GravY.ToString("R", c), p.Humanizar, p.Semente,
             p.CicloClasse, p.CicloClique, p.CicloT1, p.CicloT3, p.CicloT5, p.CicloMs, p.CicloRemira, p.CicloSemMira, p.CicloSlotA, p.CicloSlotB));
+        // só quando existem: o selo dos perfis de versões anteriores continua valendo
+        if (p.Disparo == FireMode.Pulsos) text.Append('|').Append(string.Join(",", p.PulsoIntervalo, p.PulsoSegurar, p.PulsoTrimDy, p.PulsoJitter));
+        if (p.Degraus) text.Append("|degraus");
         foreach (var k in p.Traco) text.Append('|').Append(k.T).Append(',').Append(k.X.ToString("0.###", c)).Append(',').Append(k.Y.ToString("0.###", c));
         foreach (var e in p.Eventos) text.Append('|').Append(e.T.ToString("0.###", c)).Append(',').Append(e.Key).Append(e.Down ? '+' : '-');
         return Hash(text.ToString());
@@ -579,12 +598,15 @@ class Catalog
         else
         {
             long x = 0, y = 0;
-            foreach (var i in Plan.Build(p, 1))
+            bool pulse = p.Disparo == FireMode.Pulsos;
+            foreach (var i in Plan.Build(p, pulse ? 5 : 1))
             {
                 x += i.Dx; y += i.Dy;
+                if (p.Degraus && (i.Dx != 0 || i.Dy != 0)) line(i.Ms, "move (" + i.Dx + ", " + i.Dy + ") px");
                 if (i.Key != Keys.None) line(i.Ms, (i.Down ? "aperta " : "solta  ") + Config.KeyMap.First(k => k.Value == i.Key).Key + (x != 0 || y != 0 ? "   mira (" + x + ", " + y + ") px" : ""));
             }
-            line(p.Traco.Last().T, "fim" + (x != 0 || y != 0 ? "   mira (" + x + ", " + y + ") px" : ""));
+            if (pulse) t.Append("\r\nRepete a cada " + p.PulsoIntervalo + " ms" + (p.PulsoJitter > 0 ? ", com variação de " + p.PulsoJitter + "%" : "") + ", enquanto o botão estiver apertado. O primeiro aperto é o do seu dedo.\r\n");
+            else line(p.Traco.Last().T, "fim" + (x != 0 || y != 0 ? "   mira (" + x + ", " + y + ") px" : ""));
         }
         return t.ToString();
     }

@@ -33,11 +33,14 @@ class AimSettings
     [Category(Test), DisplayName("Ciclos do teste")] public int CiclosTeste { get; set; }
     [Category(Test), DisplayName("Limite de desvio (px)")] public double LimiteDesvio { get; set; }
     [Browsable(false)] public string PerfilAtivo { get; set; }
+    [Browsable(false)] public int[] Municao { get; set; } // x, y, largura e altura na tela; null = não marcado
+    [Browsable(false)] public int[] Alvo { get; set; }
+    [Browsable(false)] public int Pente { get; set; }
 
     public AimSettings()
     {
         Iniciar = Pausar = Panico = Gravar = Calibrar = TrocarPerfil = AlternarHud = Config.None;
-        Titulo = PerfilAtivo = ""; RetomarSozinho = HudVisivel = true; DistanciaPx = 500; CiclosTeste = 1000; LimiteDesvio = 3;
+        Titulo = PerfilAtivo = ""; RetomarSozinho = HudVisivel = true; DistanciaPx = 500; CiclosTeste = 1000; LimiteDesvio = 3; Pente = 30;
     }
 
     // F6 a F10; se uma macro já usa a tecla, vai com Ctrl
@@ -76,8 +79,11 @@ class AimSettings
         if (!(DistanciaPx >= 1 && DistanciaPx <= 100000)) DistanciaPx = 500;
         if (!(LimiteDesvio > 0)) LimiteDesvio = 3;
         CiclosTeste = Math.Max(1, Math.Min(10000, CiclosTeste));
+        Pente = Math.Max(0, Math.Min(200, Pente)); Municao = Area(Municao); Alvo = Area(Alvo);
         return this;
     }
+
+    static int[] Area(int[] a) { return a != null && a.Length == 4 && a[2] > 3 && a[3] > 3 && a[2] <= 600 && a[3] <= 600 ? a : null; }
 
     public static IEnumerable<PropertyDescriptor> Shortcuts()
     {
@@ -106,7 +112,11 @@ class AimForm : Form
     readonly ComboBox list = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 220, Margin = new Padding(3, 6, 3, 3) };
     readonly PropertyGrid profileGrid = Props(), settingsGrid = Props();
     readonly TraceCanvas canvas = new TraceCanvas { Dock = DockStyle.Fill };
-    readonly Label status = new Label { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(4, 8, 0, 6) };
+    readonly Label status = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new Padding(4, 4, 0, 0) }; // até 3 linhas; o texto inteiro fica em full
+    readonly TextBox full = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Height = 130, BorderStyle = BorderStyle.FixedSingle, Visible = false, AccessibleName = "Atalhos e última mensagem" };
+    readonly Button more;
+    readonly CalibratorForm calibrator;
+    Profile playing;
     readonly Button record, led;
     const string Recenter = "voltar ao centro"; // Ctrl+Shift+tecla de ajuste
     readonly Dictionary<int, string> hotkeys = new Dictionary<int, string>(); // id -> atalho registrado
@@ -132,27 +142,36 @@ class AimForm : Form
         cycle.Problem = () => Foreground.Game(settings.Titulo) == IntPtr.Zero ? "o jogo não está em foco" : Foreground.PointerLocked() ? null : "o ponteiro não está travado";
         Input.LeftDown = cycle.Fire;
         look = new CrosshairForm(() => profile, () => { ShowCrosshair(); saveLook.Stop(); saveLook.Start(); }, () => MoveCrosshair(0, 0), settings, () => SettingsChanged());
+        calibrator = new CalibratorForm(this, settings, SaveSettings, cycle.Problem);
+        Armed.Sources.Add(Arms);
         saveLook.Tick += (s, e) => FlushLook();
 
         SuspendLayout();
         Text = "Mousero: mira"; StartPosition = FormStartPosition.CenterScreen; Font = new Font("Consolas", 9f);
         AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(1120, 760); MinimumSize = new Size(900, 600);
+        ClientSize = new Size(1120, 760); MinimumSize = new Size(640, 400);
         record = Btn("● Gravar", ToggleRecording);
         led = Btn("", ToggleCrosshair);
         var bar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
         bar.Controls.AddRange(new Control[] { list, Btn("+ Novo", () => AddProfile(new Profile())), Btn("+ Luneta", () => AddProfile(new Profile { Nome = "Luneta", MiraLigada = true })), Btn("Duplicar", DuplicateProfile), Btn("Remover", RemoveProfile),
-            Btn("Importar", Import), Btn("Exportar", Export), record, Btn("Recomprimir", Recompress), Btn("Testar desvio", TestDrift), led, Btn("Configurar mira na tela", OpenCrosshair) });
+            Btn("Importar", Import), Btn("Exportar", Export), record, Btn("Recomprimir", Recompress), Btn("Testar desvio", TestDrift), Btn("Medir cadência", () => { calibrator.Icon = Icon; calibrator.Open(); }), led, Btn("Configurar mira na tela", OpenCrosshair) });
         var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
         left.RowStyles.Add(new RowStyle(SizeType.Percent, 58)); left.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
         left.Controls.Add(profileGrid); left.Controls.Add(settingsGrid);
         var middle = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
         middle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42)); middle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
         middle.Controls.Add(left, 0, 0); middle.Controls.Add(canvas, 1, 0);
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(8) };
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.Controls.Add(bar); layout.Controls.Add(middle); layout.Controls.Add(status);
-        Controls.Add(layout);
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(8) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); // sem isto um texto comprido alargaria a página
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54)); layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        more = Btn("Ver tudo ▾", () => { full.Visible = !full.Visible; more.Text = full.Visible ? "Recolher ▴" : "Ver tudo ▾"; });
+        var foot = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        foot.Controls.Add(status, 0, 0); foot.Controls.Add(more, 1, 0);
+        layout.Controls.Add(bar); layout.Controls.Add(middle); layout.Controls.Add(foot); layout.Controls.Add(full);
+        var page = new Panel { Dock = DockStyle.Fill, AutoScroll = true, AutoScrollMinSize = new Size(560, 520) }; // menor que isso, rola
+        page.Controls.Add(layout);
+        Controls.Add(page);
         Matrix.Apply(this);
         ResumeLayout(true);
         foreach (var g in new[] { profileGrid, settingsGrid }) Theme(g);
@@ -168,7 +187,7 @@ class AimForm : Form
         if (Native.MouseAcceleration()) Say("\"Aprimorar precisão do ponteiro\" está ligado no Windows: desligue para o traço sair igual ao gravado.");
         else ShowConflicts();
 
-        CreateHandle(); // os atalhos precisam da janela criada, mesmo escondida
+        if (!IsHandleCreated) CreateHandle(); // os atalhos precisam da janela criada, mesmo escondida
         timer.Tick += (s, e) => Tick();
         timer.Start();
     }
@@ -198,7 +217,7 @@ class AimForm : Form
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Matrix.DarkTitle(Handle); }
 
-    public void Open() { Show(); WindowState = FormWindowState.Normal; Activate(); }
+    public void Open() { if (!Visible) Matrix.Fit(this, Screen.FromPoint(Cursor.Position).WorkingArea); Show(); WindowState = FormWindowState.Normal; Activate(); }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
@@ -216,11 +235,20 @@ class AimForm : Form
         crosshair.Dispose();
         saveLook.Dispose();
         look.Shutdown();
+        calibrator.Shutdown();
         hud.Dispose();
         Dispose();
     }
 
-    void Say(string text) { message = text; messageUntil = DateTime.Now.AddSeconds(6); status.Text = text; }
+    void Say(string text) { message = text; messageUntil = DateTime.Now.AddSeconds(6); status.Text = text; ShowFull(); }
+
+    static string Short(string name, string key) { return key == Config.None ? "" : name + ": " + key + "   "; }
+
+    void ShowFull()
+    {
+        full.Text = (message == "" ? "" : message.Replace("\n", "\r\n") + "\r\n\r\n")
+            + string.Join("\r\n", AimSettings.Shortcuts().Where(p => (string)p.GetValue(settings) != Config.None).Select(p => p.DisplayName + ": " + p.GetValue(settings)));
+    }
 
     void Guarded(string what, Action action)
     {
@@ -261,7 +289,8 @@ class AimForm : Form
         var mine = UsedKeys().ToList();
         var twice = mine.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key).Concat(mine.Intersect(macroKeys())).Distinct().ToList();
         if (twice.Count > 0) Say("Atalho repetido: " + string.Join(", ", twice) + ". Escolha outro.");
-        else status.Text = string.Join("   ", AimSettings.Shortcuts().Where(p => (string)p.GetValue(settings) != Config.None).Select(p => p.DisplayName + ": " + p.GetValue(settings)));
+        else status.Text = Short("Iniciar", settings.Iniciar) + Short("Pânico", settings.Panico) + Short("Gravar", settings.Gravar) + Short("Ciclo", settings.CicloLigar) + Short("Mira na tela", settings.MiraNaTela);
+        ShowFull();
     }
 
     static Keys BaseKey(string shortcut) { Keys k; return Config.KeyMap.TryGetValue(shortcut.Substring(shortcut.IndexOf('+', Math.Min(1, shortcut.Length - 1)) + 1), out k) ? k : Keys.None; }
@@ -369,8 +398,9 @@ class AimForm : Form
     void Act(string name)
     {
         if (name == Config.None || KeyDialog.Active || settings.OnlyInGame(name) && !gameKeys) return;
+        if (calibrator.Busy && name != settings.Panico) { Toast("Medindo a cadência" + (settings.Panico == Config.None ? "" : ": " + settings.Panico + " cancela") + "."); return; }
         if (name == settings.Panico) { panic(); Say("PARADO"); }
-        else if (name == settings.CicloLigar) { if (!cycle.On && Broken()) return; cycle.On = !cycle.On; Toast("Ciclo de disparo " + (cycle.On ? "LIGADO" : "DESLIGADO")); }
+        else if (name == settings.CicloLigar) ToggleCycle();
         else if (name == settings.CicloRemira) { if (Locked()) return; profile.CicloRemira = !profile.CicloRemira; CycleChanged("Re-mira " + (profile.CicloRemira ? "LIGADA" : "DESLIGADA")); }
         else if (name == settings.Classe1) SetClass(ShotClass.Ferrolho);
         else if (name == settings.Classe2) SetClass(ShotClass.SemiAutomatica);
@@ -419,7 +449,42 @@ class AimForm : Form
 
     static string ClassName(ShotClass c) { return c == ShotClass.Ferrolho ? "ferrolho" : c == ShotClass.SemiAutomatica ? "semiautomática" : "qualquer arma"; }
 
-    void Toast(string text) { Say(text); toastUntil = messageUntil; }
+    public void Toast(string text) { Say(text); toastUntil = messageUntil; }
+    void ToggleCycle()
+    {
+        if (cycle.On) { cycle.On = false; Toast("Ciclo de disparo DESLIGADO"); }
+        else if (!Broken()) Armed.Start(new Arm { Group = Armed.Cycle, Name = "O ciclo de disparo", Trigger = Keys.LButton }, Toast, () => { cycle.On = true; Toast("Ciclo de disparo LIGADO"); });
+    }
+
+    static Keys FireTrigger(Profile p) { return p.Disparo != FireMode.Nenhum && p.Modo == PlayMode.Segurar ? Config.KeyMap[p.Gatilho] : Keys.None; } // só mover a mira não dá tiro duplo
+
+    IEnumerable<Arm> Arms()
+    {
+        if (cycle.On) yield return new Arm { Group = Armed.Cycle, Name = "o ciclo de disparo", Trigger = Keys.LButton, Off = () => cycle.On = false };
+        if (player.Busy && playing != null) yield return new Arm { Group = Armed.Playing, Name = "o perfil \"" + playing.Nome + "\"", Trigger = FireTrigger(playing), Off = player.Stop };
+    }
+
+    // aviso para a macro que usa a mesma tecla, ou null
+    public string Fires(Keys k)
+    {
+        if (k == Keys.None) return null;
+        if (k == Keys.LButton && (cycle.On || Catalog.UsesCycle(profile))) return "mesmo botão do ciclo de disparo; ligue só um dos dois";
+        return !Catalog.UsesCycle(profile) && FireTrigger(profile) == k ? "mesmo botão do perfil " + profile.Nome + "; ligue só um dos dois" : null;
+    }
+
+    public string[] Names() { return store.Names(); }
+
+    // Perfil do catálogo ou de outro tipo vira cópia: o original continua igual. Devolve o nome gravado.
+    public string SaveCadence(Cadence c)
+    {
+        var p = Copy(profile);
+        bool copy = p.Fonte != null || p.Disparo != FireMode.Pulsos;
+        CadenceApplier.Apply(c, p);
+        if (copy) { p.Fonte = p.Selo = null; p.Nome += " (calibrado)"; AddProfile(p); }
+        else { StopPlaying(); profile = p; SaveProfile(); ShowProfile(); }
+        return profile.Nome;
+    }
+
     void SetClass(ShotClass c) { if (Locked()) return; profile.CicloClasse = c; CycleChanged("Classe: " + ClassName(c)); }
 
     void CycleChanged(string text)
@@ -503,8 +568,13 @@ class AimForm : Form
     {
         if (capture != null) { Say("Pare a gravação primeiro."); return; }
         if (Broken()) return;
-        player.AutoResume = settings.RetomarSozinho;
-        player.Start(Copy(profile));
+        var p = Copy(profile);
+        Armed.Start(new Arm { Group = Armed.Playing, Name = "O perfil \"" + p.Nome + "\"", Trigger = FireTrigger(p) }, Toast, () =>
+        {
+            player.AutoResume = settings.RetomarSozinho;
+            playing = p;
+            player.Start(p);
+        });
     }
 
     static Profile Copy(Profile p) { return Files.FromJson<Profile>(Files.ToJson(p)).Normalize(); }
@@ -513,6 +583,7 @@ class AimForm : Form
 
     public void StopPlaying()
     {
+        calibrator.Cancel();
         cycle.On = false;
         EndNudge();
         FlushLook();

@@ -11,11 +11,12 @@ using System.Windows.Forms;
 // Aba "Catálogo" da janela principal: procurar, ver, aplicar.
 class CatalogPanel : TableLayoutPanel
 {
-    static readonly Dictionary<string, string> KindNames = new Dictionary<string, string> { { "recoil", "Anti-recuo" }, { "cycle", "Ciclo" }, { "burst", "Rajada" }, { "movement", "Movimento" }, { "crosshair", "Mira" }, { "hybrid", "Híbrido" } };
+    static readonly Dictionary<string, string> KindNames = new Dictionary<string, string> { { "recoil", "Anti-recuo" }, { "cycle", "Ciclo" }, { "burst", "Rajada" }, { "movement", "Movimento" }, { "crosshair", "Mira" }, { "hybrid", "Híbrido" }, { "cadence", "Cadência" } };
     static readonly Dictionary<string, string> ClassNames = new Dictionary<string, string> { { "any", "Qualquer" }, { "ar", "Fuzil" }, { "mg", "Metralhadora" }, { "smg", "Submetralhadora" }, { "pistol", "Pistola" }, { "sniper", "Sniper" }, { "shotgun", "Escopeta" } };
     static readonly Dictionary<string, string> ParamNames = new Dictionary<string, string> {
         { "lmbHold", "Clique segurado (ms)" }, { "t1", "Até a primeira troca (ms)" }, { "t3", "Entre as trocas (ms)" }, { "t5", "Da arma até a mira (ms)" }, { "cycle", "Ciclo completo (ms)" }, { "slotA", "Troca para o espaço" }, { "slotB", "Volta para o espaço" },
         { "rescore", "Abre a mira de novo" }, { "shots", "Tiros" }, { "hold", "Clique segurado (ms)" }, { "gap", "Entre um e outro (ms)" }, { "intraGap", "Pausa (ms)" }, { "amplitude", "Força do movimento" },
+        { "interval", "De um clique ao outro (ms)" }, { "trimDy", "Ajuste vertical por clique" }, { "jitterPct", "Variação do intervalo (%)" },
         { "arm", "Comprimento (px)" }, { "gapPx", "Vão central (px)" }, { "thickness", "Espessura (px)" }, { "color", "Cor" }, { "opacity", "Opacidade (%)" }, { "dx", "Desvio X (px)" }, { "dy", "Desvio Y (px)" }, { "enabled", "Ligada" } };
     const string All = "Todos", Calibrate = "Exige calibração", Fits = "Compatível", InUse = "Em uso", Favorites = "Favoritos";
 
@@ -191,7 +192,7 @@ class CatalogPanel : TableLayoutPanel
         line("\r\n" + s.Mechanism);
         line("Como usar: " + Usage(s));
         if (p != null) line("Perfil: " + p.Nome + " (" + VersionOf(p) + ")");
-        if (s.NeedsCalibration) line("Exige calibração: crie uma cópia editável e ajuste os tempos.");
+        if (s.NeedsCalibration) line(s.Kind == "cadence" ? "Exige calibração: aplique e use Medir cadência, na janela Mira." : "Exige calibração: crie uma cópia editável e ajuste os tempos.");
         line("");
         foreach (var k in ParamNames.Keys.Where(s.Has)) line(ParamNames[k].PadRight(28, '.') + " " + (s.Params[k] is bool ? s.Yes(k) ? "sim" : "não" : Convert.ToString(s.Params[k])));
         if (s.Has("keys")) foreach (Dictionary<string, object> k in (System.Collections.IList)s.Params["keys"]) line(("Tecla " + k["k"]).PadRight(28, '.') + " em " + k["atMs"] + " ms, por " + k["holdMs"] + " ms");

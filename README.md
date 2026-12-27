@@ -17,7 +17,7 @@ Prefere sem instalar? Baixe o [Mousero.zip](https://github.com/JoaomFranklin/Mou
 ## Compilar
 
 `compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Instalador.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
-Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 50 s).
+Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 60 s). Para rodar por partes ao mesmo tempo: `--test macros`, `motor`, `tela`, `catalogo` ou `cadencia`.
 
 Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com `Instalador.exe` e `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro). O instalador já publicado passa a baixar essa.
 
@@ -35,8 +35,10 @@ Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.
 | `MiraNaTela.cs` | mira na tela: desenho, posição, auto-ocultar |
 | `ConfigMira.cs` | janela de configuração da mira na tela, com prévia |
 | `Ciclo.cs` | ciclo de disparo: tempos, travas e sequência |
+| `Armados.cs` | quem está armado e com que botão; bloqueio de conflito |
+| `Calibrador.cs` | contador de munição, medição de cadência e a janela dela |
 | `Catalogo.cs`, `PainelCatalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil; aba da janela |
-| `assets\catalog\catalog.seed.json` | os 16 scripts nativos, embutidos no exe |
+| `assets\catalog\catalog.seed.json` | os 27 scripts nativos, embutidos no exe |
 | `JanelaTecla.cs` | janela do "...": aperte a tecla |
 | `instalador\Instalador.cs`, `Versao.cs` | instalador e número da versão |
 | `Apoio.cs` | convite de doação por Pix: botão, janela e frequência |
@@ -59,7 +61,33 @@ Todo campo de tecla tem a lista e um botão **...** no canto. O **...** abre uma
 
 Atalhos padrão: F6 iniciar/parar, F7 pausar, F8 pânico, F9 gravar, F10 mira na tela, F11 ajustar a mira na tela, Ctrl+F10 calibrar. Se uma macro já usa a tecla, ela vira Ctrl+tecla. F1 a F5 são do [ciclo de disparo](#ciclo-de-disparo). Todos podem ser trocados, inclusive pelos botões laterais do mouse. Eles só ficam ativos com o navegador em foco, ou enquanto o Mousero toca ou grava.
 
-**Disparo**: Nenhum (você atira), Gravado (repete os botões e teclas gravados) ou Cadencia (clica no ritmo da arma).
+**Disparo**: Nenhum (você atira), Gravado (repete os botões e teclas gravados), Cadencia (clica no ritmo da arma) ou Pulsos (reclica no intervalo medido enquanto o gatilho estiver apertado).
+
+O rodapé mostra os atalhos principais; **Ver tudo** abre a lista completa e a última mensagem inteira.
+
+## Cadência
+
+O anti-recuo daqui é reclique: apertos curtos e repetidos, cada um recomeçando o recuo. No modo **Pulsos**, o seu aperto é o primeiro tiro e o Mousero repete os seguintes. Soltar o botão termina no fim do pulso em andamento; se o ponteiro destravar, para e solta o botão.
+
+| Ajuste | Faixa | Padrão |
+|---|---|---|
+| Intervalo entre cliques | 40 a 250 ms | da classe da arma |
+| Tempo segurado | 8 a 25 ms | 10 |
+| Ajuste vertical por clique (trimDy) | -6 a 6, positivo desce | 0 |
+| Variação do intervalo | 0 a 15% | 0 |
+
+### Medir cadência
+
+Botão **Medir cadência**, na janela **Mira**. Procura o menor intervalo em que todos os tiros são registrados, olhando o contador de munição na tela. Leva até 90 s por arma.
+
+1. Na sala de treino, escolha a arma (perfil), encha o pente e aponte para uma parede lisa.
+2. **Marcar contador de munição**: arraste bem justo em volta do número. Sem esse retângulo, só o trimDy é medido.
+3. Informe quantos tiros cabem no pente. A recarga usa a tecla R.
+4. Clique em **Começar** e volte ao jogo. Começa 1 s depois de o ponteiro travar. O atalho de pânico cancela.
+
+Cada intervalo só passa com 12 de 12 tiros em duas rodadas seguidas. O valor gravado é o menor aprovado mais 10%, com o menor tempo segurado que também acerta tudo. Com menos de 100% na conferência final, nada é gravado: o relatório mostra os valores só como sugestão. Um perfil do catálogo não é alterado: a medida vai para uma cópia, "(calibrado)".
+
+O trimDy é opcional: três rajadas de 10 tiros, comparando as marcas novas na parede com o centro da região do alvo.
 
 ## Mira na tela
 
@@ -113,7 +141,11 @@ Fora do jogo essas teclas voltam ao normal. Todas podem ser trocadas na janela *
 | Ciclo completo | 1100 | 650 | 1100 | conforme a arma |
 | Duração do clique | 30 | 30 | 30 | 25 a 45 |
 
-Exemplo para importar: [`exemplos/ciclo-de-disparo.json`](exemplos/ciclo-de-disparo.json). Desligue macros que também disparam no botão esquerdo: as duas agiriam juntas.
+Exemplo para importar: [`exemplos/ciclo-de-disparo.json`](exemplos/ciclo-de-disparo.json).
+
+### Conflito com macros
+
+Ciclo, cadência e macros com o mesmo gatilho não ligam juntos, porque sairia tiro duplo. A macro que usa o botão do ciclo aparece com ▲ na coluna do gatilho. Ao ligar o segundo, o Mousero bloqueia e diz qual já está ligado: na janela, o botão **Desligar o outro e iniciar** resolve; no jogo, aperte a mesma tecla de novo em até 6 s.
 
 ### Calibrar os tempos
 
@@ -127,7 +159,7 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 
 ## Catálogo de scripts
 
-Aba **Catálogo**, na janela principal. São 16 scripts prontos, que funcionam sem internet.
+Aba **Catálogo**, na janela principal. São 27 scripts prontos, que funcionam sem internet.
 
 ![Catálogo](docs/catalogo.png)
 
@@ -142,7 +174,8 @@ Aba **Catálogo**, na janela principal. São 16 scripts prontos, que funcionam s
 
 Os itens com "Calibrar: sim" dependem da arma e da sua sensibilidade. Crie a cópia editável e, numa sala de treino:
 
-- **Anti-recuo**: atire na parede. Se as marcas sobem, aumente o Multiplicador Y em 0,05; se descem, diminua. Fica o menor desvio em 5 pentes.
+- **Cadência**: aplique e use [Medir cadência](#medir-cadência). Não precisa de cópia.
+- **Anti-recuo** (traço): atire na parede. Se as marcas sobem, aumente o Multiplicador Y em 0,05; se descem, diminua. Fica o menor desvio em 5 pentes.
 - **Ciclos**: siga [Calibrar os tempos](#calibrar-os-tempos).
 - **Rajadas e movimento**: os tempos estão na gravação do perfil. Para mudá-los, grave a sua sequência na janela **Mira** ou publique o script com outros números.
 
@@ -159,10 +192,13 @@ Os itens com "Calibrar: sim" dependem da arma e da sua sensibilidade. Crie a có
 |---|---|
 | `cycle` | lmbHold, t1, slotA, t3, slotB, t5, cycle, rescore |
 | `burst` | shots, hold, gap, intraGap, cycle |
-| `recoil` | hold, gap, shots, tick, amplitude, steps: um `[t, dx, dy]` por tiro |
+| `cadence` | interval (40 a 250), hold (8 a 25); opcionais: trimDy (-6 a 6), jitterPct (0 a 15) |
+| `recoil` | hold, gap, shots, tick (7 a 16 ms), amplitude, steps: um `[t, dx, dy]` por tiro |
 | `movement` | keys: `k`, `holdMs`, `atMs`; opcionais: lmbHold, cycle (repete) |
 | `crosshair` | arm, gapPx, thickness, color, opacity, dx, dy, enabled |
 | `hybrid` | os de `recoil` mais os de `crosshair` |
+
+Em `steps`, `t` é o instante do passo em ms desde o primeiro tiro. O movimento começa nele e se espalha, de `tick` em `tick`, até o próximo passo ou o próximo tiro. Passo com `dy` 0 não emite nada, nem o `dx`. `cadence` e o novo `tick` pedem `minEngine` 2.5.0.
 
 O remoto só acrescenta: os nativos nunca somem, e entre versões do mesmo `id` vale a maior. Item com campo desconhecido, valor fora da faixa ou `sha256` errado fica oculto, com o motivo no `mousero.log`. Um arquivo mais antigo que o já baixado é recusado. O script é só dado: nada dele é executado.
 
@@ -203,6 +239,8 @@ Mudou a sensibilidade do jogo? Calibre de novo com a mesma distância: o traço 
 - [ ] Mira na tela com o Windows em 125% e 150%, e no segundo monitor
 - [ ] 20 cliques no jogo com a mira ligada: todos chegam
 - [ ] Ciclo de disparo no jogo: 20 acionamentos dão 20 tiros, sem tiro duplo e sem botão direito preso
+- [ ] Cadência no jogo: 20 pulsos dão 20 tiros no contador; soltar no meio não deixa o botão preso
+- [ ] Medir cadência com o contador marcado: termina em menos de 90 s e grava só com 100%
 - [ ] Soltar o botão direito no meio, 10 vezes: nunca fica preso; Alt+Tab no meio: nenhuma tecla fica apertada
 
 ## Apoie o projeto

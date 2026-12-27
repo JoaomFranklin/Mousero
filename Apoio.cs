@@ -20,7 +20,7 @@ class Support
         public bool SaiuBem { get; set; }
     }
 
-    const int Enough = 5; // TODO: calibrar — pontos para o momento valer um convite
+    const int Enough = 5; // pontos para o momento valer um convite
     readonly string file;
     readonly double opened = Clock.Now;
     readonly bool crashed;

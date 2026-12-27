@@ -15,7 +15,7 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        if (args.Contains("--test")) return SelfTest.Run();
+        if (args.Contains("--test")) return SelfTest.Run(args.SkipWhile(a => a != "--test").Skip(1).FirstOrDefault());
         if (args.Length == 2 && (args[0] == "--catalogo-selar" || args[0] == "--catalogo-validar")) { AttachConsole(-1); return Catalog.Command(args[0], args[1]); }
         bool first;
         using (new Mutex(true, "MacroMouse.SingleInstance", out first))
@@ -98,9 +98,14 @@ static class Input
     static volatile bool leftFinger, rightFinger;
     public static bool Physical(Keys k) { return k == Keys.LButton ? leftFinger : rightFinger; }
 
+    // No meio de um pulso, a soltura do dedo é anotada mas não segue para o jogo: quem solta é o próprio pulso, no fim.
+    public static Keys Shield { get { return (Keys)shield; } set { shield = (int)value; } }
+    static volatile int shield;
+
     static IntPtr OnMouse(int code, IntPtr msg, IntPtr data)
     {
         int m = (int)msg;
+        bool swallow = false;
         if (code >= 0 && m >= 0x201 && m <= 0x20C) // só botões; mover o mouse sai rápido
         {
             var d = (MouseData)Marshal.PtrToStructure(data, typeof(MouseData));
@@ -122,7 +127,10 @@ static class Input
                     case 0x207: case 0x208: Set(Keys.MButton, m == 0x207); break;
                     case 0x20B: case 0x20C: Set((d.Data >> 16) == 1 ? Keys.XButton1 : Keys.XButton2, m == 0x20B); break;
                 }
+            var up = m == 0x202 ? Keys.LButton : m == 0x205 ? Keys.RButton : m == 0x208 ? Keys.MButton : m != 0x20C ? Keys.None : (d.Data >> 16) == 1 ? Keys.XButton1 : Keys.XButton2;
+            swallow = d.Extra != Native.Mine && up != Keys.None && up == Shield;
         }
+        if (swallow) return new IntPtr(1);
         return CallNextHookEx(IntPtr.Zero, code, msg, data);
     }
 
@@ -412,6 +420,15 @@ static class Matrix
         DwmSetWindowAttribute(window, 36, ref green, 4);
     }
 
+    // cabe na área livre da tela, seja qual for o tamanho pedido
+    public static void Fit(Form f, Rectangle area)
+    {
+        f.MinimumSize = new Size(Math.Min(f.MinimumSize.Width, area.Width), Math.Min(f.MinimumSize.Height, area.Height));
+        f.Size = new Size(Math.Min(f.Width, area.Width), Math.Min(f.Height, area.Height));
+        f.StartPosition = FormStartPosition.Manual;
+        if (!area.Contains(f.Bounds)) f.Location = new Point(area.X + (area.Width - f.Width) / 2, area.Y + (area.Height - f.Height) / 2);
+    }
+
     public static void Apply(Control c)
     {
         c.BackColor = Panel;
@@ -524,6 +541,7 @@ class MainForm : Form
     readonly Button recordButton, layerShortcutButton;
     readonly ComboBox layerBox;
     readonly DataRow settings;
+    readonly Label mouseWarn = Warning(), seqWarn = Warning();
     readonly AimForm aim;
     readonly CatalogPanel catalog;
     readonly Support support;
@@ -603,11 +621,11 @@ class MainForm : Form
 
         var mouseBox = Box("Macro de mouse", mouseGrid,
             Btn("+ Nova", () => { Config.AddMacro(ds, Config.Mouse, "Nova macro"); mice.MoveLast(); }),
-            Btn("Remover", () => RemoveMacro(mice)));
+            Btn("Remover", () => RemoveMacro(mice)), mouseWarn);
         var seqBox = Box("Macros de passos", seqGrid,
             Btn("+ Nova", () => { Config.AddMacro(ds, Config.Sequence, "Nova macro"); seqs.MoveLast(); }),
             Btn("Duplicar", () => { if (Row(seqs) != null) { Config.Duplicate(ds, Row(seqs)); seqs.MoveLast(); } }),
-            Btn("Remover", () => RemoveMacro(seqs)));
+            Btn("Remover", () => RemoveMacro(seqs)), seqWarn);
         stepBox = Box("Passos", stepGrid, recordButton, Btn("+ Passo", AddStep),
             Btn("Remover", () => { if (steps.Current != null) steps.RemoveCurrent(); }),
             Btn("▲", () => MoveStep(-1)), Btn("▼", () => MoveStep(1)));
@@ -627,6 +645,7 @@ class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.Controls.Add(general); layout.Controls.Add(mouseBox); layout.Controls.Add(bottom); layout.Controls.Add(footer);
         aim = new AimForm(Path.GetDirectoryName(path), MacroKeys, StopAll) { Icon = logo };
+        Armed.Sources.Add(Arms);
         catalog = new CatalogPanel(Path.Combine(Path.GetDirectoryName(path), "catalog"), aim) { Dock = DockStyle.Fill, Visible = false };
         var tabs = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 4, 0, 0) };
         Button macrosTab = null, catalogTab = null;
@@ -642,6 +661,7 @@ class MainForm : Form
         Controls.Add(tabs);
         Controls.Add(new MatrixRain { Dock = DockStyle.Top, Height = 96 });
         Matrix.Apply(this);
+        mouseWarn.ForeColor = seqWarn.ForeColor = Color.Gold;
         macrosTab.BackColor = Matrix.Line;
         ResumeLayout(true);
 
@@ -686,6 +706,7 @@ class MainForm : Form
     // ---- montagem da janela ----
 
     static Label Caption(string text) { return new Label { Text = text, AutoSize = true, Margin = new Padding(6, 10, 0, 0) }; }
+    static Label Warning() { return new Label { AutoSize = true, Margin = new Padding(6, 10, 0, 0), Visible = false }; }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -714,7 +735,7 @@ class MainForm : Form
             e.Paint(e.ClipBounds, DataGridViewPaintParts.All & ~DataGridViewPaintParts.ContentForeground);
             var box = e.CellBounds;
             int dots = key ? KeyButton(g) : 0, arrow = TextRenderer.MeasureText("▾", g.Font).Width;
-            TextRenderer.DrawText(e.Graphics, Convert.ToString(e.FormattedValue), g.Font, new Rectangle(box.Left, box.Top, box.Width - dots - arrow, box.Height),
+            TextRenderer.DrawText(e.Graphics, g.Rows[e.RowIndex].Cells[e.ColumnIndex].Tag + Convert.ToString(e.FormattedValue), g.Font, new Rectangle(box.Left, box.Top, box.Width - dots - arrow, box.Height),
                 e.State.HasFlag(DataGridViewElementStates.Selected) ? e.CellStyle.SelectionForeColor : e.CellStyle.ForeColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(e.Graphics, "▾", g.Font, new Rectangle(box.Right - dots - arrow, box.Top, arrow, box.Height),
                 Matrix.Bright, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
@@ -834,6 +855,13 @@ class MainForm : Form
                 if (problem != null) e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = Matrix.Alert;
                 cell.ToolTipText = problem ?? "";
             }
+            else if (g.Columns[e.ColumnIndex].DataPropertyName == "Gatilho")
+            {
+                var problem = TriggerProblem(m);
+                if (problem != null) e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = Color.Gold;
+                cell.ToolTipText = problem ?? "";
+                cell.Tag = problem != null ? "▲ " : null; // desenhado junto do texto
+            }
         };
         g.CellMouseDown += (s, e) =>
         {
@@ -856,6 +884,37 @@ class MainForm : Form
         var other = ds.Tables["macro"].Rows.Cast<DataRow>().FirstOrDefault(r => r != m
             && (mine == Config.AllLayers || (string)r["Camada"] == Config.AllLayers || (string)r["Camada"] == mine) && ((string)r["Ligar"] == key || (string)r["Desligar"] == key));
         return other == null ? null : "Mesmo atalho da macro \"" + other["Nome"] + "\"";
+    }
+
+    // tecla que dispara a macro; None = roda sozinha depois de ligada
+    static Keys TriggerOf(DataRow m)
+    {
+        var fire = (string)m["Gatilho"];
+        if (fire == Config.None && (string)m["Tipo"] == Config.Sequence && (string)m["Modo"] != Config.Toggle) fire = (string)m["Ligar"];
+        Keys k;
+        return Config.KeyMap.TryGetValue(fire, out k) ? k : Keys.None;
+    }
+
+    IEnumerable<Arm> Arms()
+    {
+        return ds.Tables["macro"].Rows.Cast<DataRow>().Where(m => armed.Contains((int)m["id"]))
+            .Select(m => new Arm { Group = Armed.Macros, Name = "a macro \"" + m["Nome"] + "\"", Trigger = TriggerOf(m), Off = () => Switch(m, false) });
+    }
+
+    string TriggerProblem(DataRow m)
+    {
+        if (aim == null) return null;
+        var fire = (string)m["Gatilho"];
+        if (fire != Config.None && aim.UsedKeys().Contains(fire)) return "Mesma tecla de um atalho da janela Mira";
+        var k = TriggerOf(m);
+        return aim.Fires(k) ?? (k == Keys.LButton ? "O ciclo de disparo usa o mesmo botão: só um dos dois liga por vez" : null);
+    }
+
+    void ShowWarning(Label label, BindingSource source)
+    {
+        var names = source.Cast<DataRowView>().Where(v => aim.Fires(TriggerOf(v.Row)) != null).Select(v => (string)v["Nome"]).ToList();
+        label.Visible = names.Count > 0;
+        if (names.Count > 0) label.Text = "▲ " + string.Join(", ", names) + ": " + aim.Fires(TriggerOf(source.Cast<DataRowView>().First(v => (string)v["Nome"] == names[0]).Row));
     }
 
     void UpdateTexts()
@@ -984,7 +1043,7 @@ class MainForm : Form
 
     void Poll()
     {
-        if (quitSignal.WaitOne(0)) { quitting = true; foreach (var d in OwnedForms.Where(d => d.Modal)) d.Close(); BeginInvoke((Action)Close); return; }
+        if (quitSignal.WaitOne(0)) { quitting = true; foreach (var d in Application.OpenForms.Cast<Form>().Where(d => d.Modal).ToList()) d.Close(); BeginInvoke((Action)Close); return; }
         if (KeyDialog.Active) return; // a tecla apertada é a resposta da janela, não um comando
         bool editing = recordingTo == null && ContainsFocus && (ActiveControl is TextBoxBase || ActiveControl is ComboBox || mouseGrid.IsCurrentCellInEditMode || seqGrid.IsCurrentCellInEditMode || stepGrid.IsCurrentCellInEditMode);
         var pressed = new HashSet<string>();
@@ -1006,8 +1065,8 @@ class MainForm : Form
             if (!programOk) foreach (var r in running.Values.Where(r => r.Alive)) r.Stop();
         }
 
-        var state = string.Join(",", ds.Tables["macro"].Rows.Cast<DataRow>().Select(IsOn)) + settings["Camada"];
-        if (state != lastState) { lastState = state; mouseGrid.InvalidateColumn(0); seqGrid.InvalidateColumn(0); }
+        var state = string.Join(",", ds.Tables["macro"].Rows.Cast<DataRow>().Select(m => IsOn(m) + " " + m["Nome"] + aim.Fires(TriggerOf(m)))) + settings["Camada"];
+        if (state != lastState) { lastState = state; mouseGrid.Invalidate(); seqGrid.Invalidate(); ShowWarning(mouseWarn, mice); ShowWarning(seqWarn, seqs); }
         bool any = armed.Count > 0 || running.Values.Any(r => r.Alive);
         if (any || aim.Playing) support.MacroWorking();
         if (any != (tray.Icon == active))
@@ -1019,7 +1078,7 @@ class MainForm : Form
 
     ICollection<string> MacroKeys()
     {
-        return new HashSet<string>(ds.Tables["macro"].Rows.Cast<DataRow>().SelectMany(m => new[] { (string)m["Ligar"], (string)m["Desligar"] })
+        return new HashSet<string>(ds.Tables["macro"].Rows.Cast<DataRow>().SelectMany(m => new[] { (string)m["Ligar"], (string)m["Desligar"], (string)m["Gatilho"] })
             .Concat(Config.Layers.Select(l => (string)settings["Atalho" + l])).Where(k => k != Config.None));
     }
 
@@ -1120,7 +1179,7 @@ class MainForm : Form
                 : m["Nome"] + ": pronta. Use " + m["Ligar"] + " com outra janela em foco.");
         else if (!on) { armed.Remove(id); StopRunner(id); }
         else if ((string)m["Tipo"] == Config.Mouse && (string)m["Gatilho"] == Config.None) StartRunner(m, Keys.None);
-        else if (Ready(m)) armed.Add(id);
+        else if (Ready(m)) Armed.Start(new Arm { Group = Armed.Macros, Name = "A macro \"" + m["Nome"] + "\"", Trigger = TriggerOf(m) }, aim.Toast, () => { if (m.RowState != DataRowState.Detached && m.RowState != DataRowState.Deleted) armed.Add(id); });
     }
 
     bool Ready(DataRow m)
@@ -1134,6 +1193,8 @@ class MainForm : Form
     bool StartRunner(DataRow m, Keys trigger)
     {
         if (!Ready(m)) return false;
+        var rival = Armed.Against(Armed.Macros, TriggerOf(m)).FirstOrDefault(); // o gatilho mudou depois de ligar, ou a macro não tem liga/desliga
+        if (rival != null) { aim.Toast(m["Nome"] + " não disparou: " + rival.Name + " já usa " + Armed.KeyName(rival.Trigger) + "."); return false; }
         bool once = (string)m["Tipo"] == Config.Sequence && (string)m["Modo"] == Config.Once;
         var steps = Config.Steps(m);
         if (once && steps[0].Key == trigger && steps[0].Action == Config.Click)
@@ -1173,12 +1234,14 @@ static class SelfTest
 
     static InputEvent Ev(Keys k, bool down, long ms) { return new InputEvent { Key = k, Down = down, Ms = ms }; }
 
-    public static int Run()
+    public static int Run(string part) // macros, motor, tela, catalogo ou cadencia; null = tudo
     {
         Native.PreciseTimer();
         var dir = Path.Combine(Path.GetTempPath(), "MacroMouseTest" + Guid.NewGuid());
         try
         {
+            Directory.CreateDirectory(dir);
+            if (part != null && part != "macros") { AimTest.Run(dir, part); Console.WriteLine("OK"); return 0; }
             var file = Path.Combine(dir, "c.xml");
             string warning;
             var ds = Config.Load(file, out warning);
@@ -1252,7 +1315,7 @@ static class SelfTest
             File.WriteAllText(file, "lixo");
             Config.Load(file, out warning);
             Assert(warning != null && File.Exists(file + ".invalida"), "config corrompida vira cópia");
-            AimTest.Run(dir);
+            if (part == null) AimTest.Run(dir, null);
             Console.WriteLine("OK");
             return 0;
         }

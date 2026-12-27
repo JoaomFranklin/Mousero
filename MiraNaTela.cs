@@ -39,7 +39,7 @@ class Crosshair : NativeWindow, IDisposable
     [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int sx, int sy, int op);
 
     // memória fixa, reaproveitada em todo desenho
-    class Surface : IDisposable
+    public class Surface : IDisposable
     {
         public readonly IntPtr Dc, Bits;
         readonly IntPtr bitmap, old;
@@ -56,9 +56,17 @@ class Crosshair : NativeWindow, IDisposable
         public void Dispose() { SelectObject(Dc, old); DeleteObject(bitmap); DeleteDC(Dc); }
     }
 
+    // CAPTUREBLT fica de fora: o cursor piscaria a cada cópia
+    public static bool Copy(Surface to, Rectangle from)
+    {
+        var screen = GetDC(IntPtr.Zero);
+        try { return BitBlt(to.Dc, 0, 0, from.Width, from.Height, screen, from.X, from.Y, 0xCC0020); }
+        finally { ReleaseDC(IntPtr.Zero, screen); }
+    }
+
     public const int Side = 96; // cabe a maior mira; 97 quando a área do jogo é ímpar
     public const int SampleAt = 11; // fora do traço em qualquer ajuste: a amostra nunca lê a própria mira
-    const int Dark = 24;        // TODO: calibrar — canal mais claro que ainda conta como preto da luneta
+    const int Dark = 24;        // calibrado a olho: canal mais claro que ainda conta como preto da luneta
 
     readonly Func<IntPtr> findGame;
     readonly Surface canvas = new Surface(Side + 1, Side + 1), sample = new Surface(3, 1);

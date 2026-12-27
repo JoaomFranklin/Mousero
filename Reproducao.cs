@@ -13,6 +13,7 @@ class Player
     public Action<int, int> Move = Native.Move;
     public Action<Keys, bool> Key = Native.Send;
     public Func<Keys, bool> IsDown = Input.IsDown;
+    public Action<Keys> Shield = k => Input.Shield = k; // botão cuja soltura pelo dedo não chega ao jogo
     public Func<string> Window = () => null; // motivo para não tocar, ou null
     public Func<bool> Locked = Foreground.PointerLocked;
     public bool AutoResume = true;
@@ -79,6 +80,7 @@ class Player
                 string why = Problem();
                 if (why == null) { reason = ""; if (PlayOnce(p, trigger)) return; }
                 else reason = why;
+                Set(PlayState.Armado);
                 while (IsDown(trigger)) if (stop.WaitOne(2)) return; // só recomeça com um novo aperto
             }
         }
@@ -97,19 +99,22 @@ class Player
         var held = new HashSet<Keys>();
         int before = cycles;
         long sentX = 0, sentY = 0;
+        bool pulse = p.Disparo == FireMode.Pulsos;
         try
         {
             Set(PlayState.Rodando);
-            var fires = p.Disparo == FireMode.Cadencia ? Config.KeyMap[p.BotaoDisparo] : Keys.None;
-            if (trigger != Keys.None && (fires == trigger || p.Disparo == FireMode.Gravado && p.Eventos.Any(e => e.Key == trigger)))
+            var fires = p.Disparo == FireMode.Cadencia || pulse ? Config.KeyMap[p.BotaoDisparo] : Keys.None;
+            bool finger = pulse && fires == trigger; // o aperto do dedo já é o primeiro clique: repetir daria tiro duplo
+            if (!pulse && trigger != Keys.None && (fires == trigger || p.Disparo == FireMode.Gravado && p.Eventos.Any(e => e.Key == trigger)))
                 Key(trigger, false); // o dedo já segura o botão: solta antes de clicar
             double begin = Clock.Now;
             foreach (var item in Plan.Build(p, 0))
             {
                 if (Clock.WaitUntil(begin + item.Ms, stop)) return true;
-                if (trigger != Keys.None && !IsDown(trigger)) return false;
+                if (trigger != Keys.None && !IsDown(trigger) && !(pulse && held.Count > 0)) return false; // pulso começado vai até o fim
                 double late = Clock.Now - begin - item.Ms;
                 string why = paused ? "pausado" : Problem();
+                if (why != null && pulse) { reason = why; return false; } // solta no finally e espera um novo aperto
                 if (why != null)
                 {
                     double from = Clock.Now;
@@ -131,8 +136,19 @@ class Player
 
                 if (item.Key != Keys.None)
                 {
-                    if (item.Down) held.Add(item.Key); else held.Remove(item.Key);
-                    Key(item.Key, item.Down);
+                    if (pulse && item.Down) Shield(item.Key);
+                    if (finger)
+                    {
+                        finger = false;
+                        held.Add(item.Key);
+                        if (!IsDown(trigger)) return false; // clique curtíssimo: o finally solta, caso a soltura do dedo tenha sido retida
+                    }
+                    else
+                    {
+                        if (item.Down) held.Add(item.Key); else held.Remove(item.Key);
+                        Key(item.Key, item.Down);
+                    }
+                    if (pulse && !item.Down) Shield(Keys.None);
                 }
                 else if (item.Dx != 0 || item.Dy != 0) { Move(item.Dx, item.Dy); sentX += item.Dx; sentY += item.Dy; }
                 cycles = before + item.Cycle;
@@ -140,6 +156,6 @@ class Player
             }
             return false;
         }
-        finally { foreach (var k in held) Key(k, false); } // nunca deixa botão preso
+        finally { foreach (var k in held) Key(k, false); if (pulse) Shield(Keys.None); } // nunca deixa botão preso
     }
 }

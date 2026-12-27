@@ -35,7 +35,16 @@ static class AimTest
         return raw;
     }
 
-    public static void Run(string dir)
+    // part: null = tudo; as partes não dependem uma da outra e podem rodar ao mesmo tempo
+    public static void Run(string dir, string part)
+    {
+        if (part == null || part == "motor") { Motor(dir); Store(dir); }
+        if (part == null || part == "tela") { OnScreen(dir); Shots(); }
+        if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
+        if (part == null || part == "cadencia") { Conflict(); Pulses(); Ammo(); Calibrate(); }
+    }
+
+    static void Motor(string dir)
     {
         var raw = Sample();
         var p = new Profile();
@@ -94,12 +103,6 @@ static class AimTest
 
         Playback(p);
         Recalibration(p);
-        Store(dir);
-        OnScreen(dir);
-        Shots();
-        CatalogRules(dir);
-        CatalogSync(dir);
-        CatalogPlay(dir);
     }
 
     static void Playback(Profile p)
@@ -315,9 +318,30 @@ static class AimTest
         Assert(s.Classe1 == "Ctrl+F1" && s.Classe2 == "F2" && s.CicloRemira == "Ctrl+F4" && s.CicloLigar == Config.None && s.OnlyInGame("F2"), "atalhos do ciclo desviam dos usados");
     }
 
+    // tipos que o motor aceita e a semente não usa mais: ficam só aqui, para continuarem testados
+    static string Extra(string id, string kind, string cls, string weapon, string par)
+    {
+        return "{\"schema\":1,\"id\":\"" + id + "\",\"version\":\"1.0.0\",\"name\":\"" + id + "\",\"kind\":\"" + kind + "\",\"class\":\"" + cls + "\",\"weapons\":[\"" + weapon + "\"],\"requiresCalibration\":true,\"hotkeyHint\":\"F6\",\"mechanism\":\"x\",\"notes\":\"x\",\"minEngine\":\"2.4.0\",\"gameBuild\":\"x\",\"verifiedAt\":\"2026-12-20\",\"author\":\"x\",\"license\":\"CC0-1.0\",\"changelog\":[],\"params\":" + par + "}";
+    }
+
+    const int Native_ = 27, Extras = 6;
+
+    static string TestSeed()
+    {
+        Func<int, int, Func<int, int>, string> steps = (n, gap, dy) => string.Join(",", Enumerable.Range(0, n).Select(i => "[" + i * gap + "," + (i % 2) + "," + dy(i) + "]"));
+        var all = new[] {
+            Extra("recoil-ar-ak", "recoil", "ar", "AK-47", "{\"hold\":30,\"gap\":105,\"shots\":30,\"tick\":7,\"amplitude\":1.0,\"steps\":[" + steps(30, 105, i => 3 + i / 6) + "]}"),
+            Extra("recoil-smg-tight", "recoil", "smg", "UZI", "{\"hold\":28,\"gap\":90,\"shots\":18,\"tick\":7,\"amplitude\":0.7,\"steps\":[" + steps(18, 90, i => 4) + "]}"),
+            Extra("rapid-fire-pistol", "burst", "pistol", "Beretta", "{\"shots\":6,\"hold\":30,\"gap\":65,\"intraGap\":90,\"cycle\":700}"),
+            Extra("drop-shot", "movement", "any", "*", "{\"lmbHold\":30,\"keys\":[{\"k\":\"Ctrl\",\"holdMs\":260,\"atMs\":25}]}"),
+            Extra("bunny-hop", "movement", "any", "*", "{\"cycle\":620,\"keys\":[{\"k\":\"Space\",\"holdMs\":60,\"atMs\":0}]}"),
+            Extra("tres-passos", "recoil", "mg", "M60", "{\"hold\":30,\"gap\":100,\"shots\":3,\"tick\":10,\"amplitude\":1.0,\"steps\":[[0,0,3],[120,1,2],[240,5,0]]}") };
+        return Catalog.EmbeddedSeed().TrimEnd().Replace("\n]}", ",\n" + string.Join(",", all) + "]}");
+    }
+
     static string Item(string id, string version, Action<Dictionary<string, object>> change)
     {
-        var file = (Dictionary<string, object>)Files.FromJson<object>(Catalog.EmbeddedSeed());
+        var file = (Dictionary<string, object>)Files.FromJson<object>(TestSeed());
         var e = ((System.Collections.IList)file["entries"]).Cast<Dictionary<string, object>>().First(x => (string)x["id"] == id);
         e["version"] = version;
         if (change != null) change(e);
@@ -330,7 +354,10 @@ static class AimTest
     {
         var problems = new List<string>(); DateTime when;
         var all = Catalog.Parse(Catalog.EmbeddedSeed(), false, problems, out when);
-        Assert(all.Count == 16 && problems.Count == 0, "16 itens nativos válidos: " + string.Join(" / ", problems));
+        Assert(all.Count == Native_ && problems.Count == 0 && all.All(s => s.MinEngine == new Version(2, 5, 0)), "itens nativos válidos: " + all.Count + string.Join(" / ", problems));
+        foreach (var s in all.Where(s => s.Kind == "cadence"))
+            Assert(s.NeedsCalibration && s.N("hold") == 10 && s.N("trimDy") == 0 && s.N("interval") == new Dictionary<string, int> { { "ar", 88 }, { "smg", 58 }, { "pistol", 135 }, { "mg", 95 } }[s.Class], s.Id + ": valores de partida");
+        Assert(Catalog.Parse(TestSeed(), false, problems, out when).Count == Native_ + Extras && problems.Count == 0, "itens só de teste válidos: " + string.Join(" / ", problems));
         Func<string, Action<Dictionary<string, object>>, string> why = (id, change) =>
         {
             var errors = new List<string>();
@@ -343,6 +370,14 @@ static class AimTest
         Func<int, int, object, Action<Dictionary<string, object>>> step = (i, j, v) => e => ((System.Collections.IList)((System.Collections.IList)par(e)["steps"])[i])[j] = v;
         string a = why("recoil-ar-ak", step(2, 0, 4)), b = why("recoil-ar-ak", step(0, 0, 1)), c = why("recoil-ar-ak", step(3, 2, -1));
         Assert(a.Contains("crescer") && b.Contains("primeiro tempo") && c.Contains("dy") && a != b && b != c, "três erros distintos nos passos: " + a + b + c);
+        Assert(why("recoil-ar-ak", e => par(e)["tick"] = 6).Contains("tick") && why("recoil-ar-ak", e => par(e)["tick"] = 17).Contains("tick") && why("recoil-ar-ak", e => par(e)["tick"] = 16) == "", "tick de 7 a 16");
+        Assert(why("tres-passos", step(1, 0, 5)).Contains("um tick") && why("tres-passos", step(2, 0, 300)).Contains("último tiro"), "t espaçado e dentro do tempo dos tiros");
+        foreach (var x in new[] { "interval|40|250", "hold|8|25", "trimDy|-6|6", "jitterPct|0|15" })
+        {
+            var q = x.Split('|'); int lo = int.Parse(q[1]), hi = int.Parse(q[2]);
+            Assert(why("k2", e => par(e)[q[0]] = lo) == "" && why("k2", e => par(e)[q[0]] = hi) == "" && why("k2", e => par(e)[q[0]] = lo - 1).StartsWith(q[0]) && why("k2", e => par(e)[q[0]] = hi + 1).StartsWith(q[0]), "cadência: faixa de " + q[0]);
+        }
+        Assert(why("k2", e => { par(e).Remove("trimDy"); par(e).Remove("jitterPct"); }) == "" && why("k2", e => par(e).Remove("hold")).Contains("hold") && why("rapid-fire-pistol", e => par(e)["hold"] = 14).Contains("hold"), "cadência: dois campos opcionais; hold dos outros tipos não mudou");
         var star = new System.Collections.ArrayList { "*" };
         Assert(why("recoil-ar-ak", e => e["weapons"] = star).Contains("*") && why("drop-shot", null) == "", "curinga só em class any");
         Assert(why("recoil-ar-ak", e => par(e)["amplitude"] = "1").Contains("amplitude") && why("drop-shot", e => ((Dictionary<string, object>)((System.Collections.IList)par(e)["keys"])[0])["k"] = "Esc").Contains("Esc"), "tipo errado e Esc são recusados");
@@ -391,15 +426,15 @@ static class AimTest
             }) { IsBackground = true }.Start();
 
             var folder = Path.Combine(dir, "catalogo");
-            var c = new Catalog(folder, Catalog.EmbeddedSeed()) { Waits = new[] { 1, 1, 1 } };
-            c.Sync(); Assert(hits == 0 && c.Items().Count == 16, "sem endereço: zero requisições e 16 itens");
+            var c = new Catalog(folder, TestSeed()) { Waits = new[] { 1, 1, 1 } };
+            c.Sync(); Assert(hits == 0 && c.Items().Count == Native_ + Extras, "sem endereço: zero requisições e só os nativos");
             c.State.Url = "http://exemplo.com/x.json"; Assert(c.Sync().Contains("https"), "http de fora é recusado");
             c.State.Url = url;
             body = Catalog.Seal(Pack("2026-02-02", Item("drop-shot", "1.1.0", null), Item("bunny-hop", "1.0.0", null), Item("drop-shot", "3.0.0", e => { e["id"] = "futuro"; e["minEngine"] = "9.0.0"; })));
             string said = c.Sync();
-            Assert(c.Items().Count == 17 && c.Find("drop-shot").Version.Minor == 1 && c.Find("drop-shot").Remote && !c.Find("bunny-hop").Remote, "remoto mais novo vence, nativo fica: " + said);
+            Assert(c.Items().Count == Native_ + Extras + 1 && c.Find("drop-shot").Version.Minor == 1 && c.Find("drop-shot").Remote && !c.Find("bunny-hop").Remote, "remoto mais novo vence, nativo fica: " + said);
             Assert(c.Previous("drop-shot", new Version(1, 1, 0)).Version.Minor == 0 && !c.Find("futuro").Compatible, "a versão nativa continua para voltar; motor antigo não aplica");
-            hits = 0; said = c.Sync(); Assert(asked == tag && hits == 1 && c.Items().Count == 17 && said.Contains("já estava"), "304 mantém o que havia");
+            hits = 0; said = c.Sync(); Assert(asked == tag && hits == 1 && c.Items().Count == Native_ + Extras + 1 && said.Contains("já estava"), "304 mantém o que havia");
             var good = File.ReadAllText(Path.Combine(folder, "remoto.json"));
             tag = "\"b\""; body = Catalog.Seal(Pack("2026-01-01", Item("drop-shot", "9.0.0", null)));
             Assert(c.Sync().Contains("mais antigo") && c.Find("drop-shot").Version.Major == 1, "manifesto mais antigo é recusado");
@@ -407,14 +442,14 @@ static class AimTest
             hits = 0; code = 500; Assert(c.Sync().Contains("Não consegui") && hits == 4, "quatro tentativas e desiste: " + hits);
             Assert(File.ReadAllText(Path.Combine(folder, "remoto.json")) == good, "falha não toca no que havia");
             c.SaveState();
-            var again = new Catalog(folder, Catalog.EmbeddedSeed()); Assert(again.Items().Count == 17 && again.Fresh, "abre sem rede com o que já baixou");
-            again.State.Url = ""; again.Load(); Assert(again.Items().Count == 16, "tirar o endereço volta só ao nativo");
+            var again = new Catalog(folder, TestSeed()); Assert(again.Items().Count == Native_ + Extras + 1 && again.Fresh, "abre sem rede com o que já baixou");
+            again.State.Url = ""; again.Load(); Assert(again.Items().Count == Native_ + Extras, "tirar o endereço volta só ao nativo");
             File.WriteAllText(Path.Combine(folder, "remoto.json"), "lixo"); File.WriteAllText(Path.Combine(folder, "state.json"), "{lixo");
-            Assert(new Catalog(folder, Catalog.EmbeddedSeed()).Items().Count == 16, "arquivos estragados não impedem de abrir");
+            Assert(new Catalog(folder, TestSeed()).Items().Count == Native_ + Extras, "arquivos estragados não impedem de abrir");
             server.Stop();
         }
-        var damaged = new Catalog(Path.Combine(dir, "semente"), Catalog.EmbeddedSeed().Replace("\"t1\":80,\"slotA\":3,\"t3\":45", "\"t1\":69,\"slotA\":3,\"t3\":45"));
-        Assert(damaged.Items().Count == 15 && damaged.Find("pump-cancel-12") == null, "item inválido na semente fica oculto");
+        var damaged = new Catalog(Path.Combine(dir, "semente"), TestSeed().Replace("\"t1\":95,\"slotA\":3,\"t3\":45", "\"t1\":69,\"slotA\":3,\"t3\":45"));
+        Assert(damaged.Items().Count == Native_ + Extras - 1 && damaged.Find("reload-cancel") == null, "item inválido na semente fica oculto");
     }
 
     // Cada item nativo vira perfil e roda no motor de verdade; só a saída é trocada por uma lista.
@@ -422,7 +457,7 @@ static class AimTest
     {
         DateTime when; var log = new List<string>(); var at = new List<double>(); int mx = 0, my = 0;
         var store = new ProfileStore(Path.Combine(dir, "cat-perfis"));
-        var all = Catalog.Parse(Catalog.EmbeddedSeed(), false, new List<string>(), out when);
+        var all = Catalog.Parse(TestSeed(), false, new List<string>(), out when);
         Func<string, Profile> load = id => { var b = Catalog.Build(all.First(s => s.Id == id), new Profile { MiraDx = 5 }); store.Save(b); var p = store.Load(b.Nome); Assert(!Catalog.Broken(p), id + ": selo confere depois de salvar"); return p; };
         foreach (var s in all) { load(s.Id); Assert(Catalog.DryRun(s).Length > 80, s.Id + ": linha do tempo"); }
         var bad = load("recoil-ar-ak"); bad.Traco[3].Y += 1; Assert(Catalog.Broken(bad), "perfil mexido fora do programa é corrompido");
@@ -445,15 +480,20 @@ static class AimTest
         Func<int, string> shots = n => string.Join(" ", Enumerable.Repeat(L, n));
         run("reload-cancel", 1300, shots(3) + " " + swap);
         run("fast-melee", 800, "D3+ D3- " + L + " D1+ D1-");
-        run("pump-burst-12", 1000, swap + " " + L + " " + swap + " " + L);
+        run("pump-double-12", 1000, swap + " " + L + " " + swap + " " + L);
         run("drop-shot", 400, "LButton+ ControlKey+ LButton- ControlKey-");
         run("bunny-hop", 1400, "Space+ Space- Space+ Space- Space+ Space-");
         run("rapid-fire-pistol", 600, "LButton- " + shots(6));
-        run("recoil-mg-tap", 700, "LButton- " + shots(5));
+        run("mg-tap", 700, "LButton- " + shots(5));
         run("recoil-smg-tight", 1800, "LButton- " + shots(18));
-        Assert(my == (int)Math.Round(0.7 * (2 + 2 + 3 * 3 + 4 * 4 + 5 * 9)) || Math.Abs(my - 0.7 * 74) <= 1, "SMG: desce o padrão inteiro uma vez, " + my);
-        run("recoil-pistol-deagle", 300, "LButton- " + shots(3)); // segurado, repete o mesmo tiro a cada 140 ms
-        Assert(Plan.Build(load("recoil-ar-ak"), 1).Count(i => i.Key == Keys.LButton && i.Down) == 30 && Plan.Build(load("recoil-mg-sustained"), 1).Count(i => i.Key == Keys.LButton && i.Down) == 60, "um tiro por passo");
+        Assert(Math.Abs(my - 0.7 * 72) <= 1, "SMG: desce o padrão inteiro uma vez, " + my);
+        Assert(Plan.Build(load("recoil-ar-ak"), 1).Count(i => i.Key == Keys.LButton && i.Down) == 30, "um tiro por passo");
+
+        // 3 passos em 0, 120 e 240: cada um sai no próprio t, de tick em tick; dy 0 não emite nada
+        var three = Plan.Build(load("tres-passos"), 1).ToList();
+        string moves = string.Join(" ", three.Where(i => i.Dx != 0 || i.Dy != 0).Select(i => i.Ms + ":" + i.Dx + "," + i.Dy));
+        Assert(moves == "0:0,1 30:0,1 60:0,1 120:0,1 160:1,1" || moves == "0:0,1 30:0,1 60:0,1 120:1,1 160:0,1", "passos nos instantes de t: " + moves);
+        Assert(three.Where(i => i.Down).Select(i => (int)Math.Round(i.Ms)).SequenceEqual(new[] { 0, 100, 200 }) && Math.Abs(three.Last().Ms - 300) < 1e-6, "os tiros seguem a cada gap");
         var cross = load("crosshair-x-sniper"); Assert(cross.MiraLigada && cross.MiraVao == 4 && cross.MiraDx == 0, "mira do catálogo");
         Assert(load("bolt-cancel").MiraDx == 5, "os outros mantêm a mira da pessoa");
 
@@ -466,6 +506,122 @@ static class AimTest
             c.On = true; Thread.Sleep(20); l = sl = true; c.Fire(); Thread.Sleep(10); l = sl = false; Thread.Sleep(aim ? 700 : 350); c.On = false;
             Assert(string.Join(" ", log) == swap + (aim ? " RButton- RButton+" : ""), id + ": " + string.Join(" ", log));
         }
+    }
+
+    static void Conflict()
+    {
+        bool cycle = true, own = false, answer = false; int started = 0; string said = "", asked = "";
+        var ask = Armed.Ask; var window = Armed.OwnWindow;
+        try
+        {
+            Armed.Sources.Clear();
+            Armed.Sources.Add(() => cycle ? new[] { new Arm { Group = Armed.Cycle, Name = "o ciclo de disparo", Trigger = Keys.LButton, Off = () => cycle = false } } : new Arm[0]);
+            Armed.Ask = t => { asked = t; return answer; }; Armed.OwnWindow = () => own;
+            Action<Keys> start = k => Armed.Start(new Arm { Group = Armed.Macros, Name = "A macro \"x\"", Trigger = k }, t => said = t, () => started++);
+            start(Keys.XButton1); start(Keys.None); Assert(started == 2 && cycle, "outro botão não conflita");
+            start(Keys.LButton); Assert(started == 2 && cycle && said.Contains("ciclo de disparo") && said.Contains("Mouse esquerdo") && said.Contains("x"), "no jogo: bloqueia e diz o conflito");
+            start(Keys.LButton); Assert(started == 3 && !cycle, "mesma tecla de novo desliga o outro e inicia");
+            cycle = own = true; start(Keys.LButton); Assert(started == 3 && cycle && asked.Contains("ciclo de disparo"), "na janela: cancelar não liga");
+            answer = true; start(Keys.LButton); Assert(started == 4 && !cycle, "na janela: o botão desliga o outro e inicia");
+            cycle = true; Assert(Armed.Against(Armed.Cycle, Keys.LButton).Count == 0, "o ciclo não conflita consigo");
+        }
+        finally { Armed.Sources.Clear(); Armed.Ask = ask; Armed.OwnWindow = window; }
+    }
+
+    static void Pulses()
+    {
+        var p = new Profile(); CadenceApplier.Apply(new Cadence { Interval = 60, Hold = 20, TrimDy = 2, JitterPct = 0 }, p);
+        bool finger = false; string problem = null; var log = new List<string>(); var at = new List<double>(); var shield = Keys.None; bool bare = false;
+        Action<string> add = x => { lock (log) { log.Add(x); at.Add(Clock.Now); } };
+        Func<string> all = () => { lock (log) return string.Join(" ", log); };
+        var pl = new Player { Locked = () => true, Window = () => problem, IsDown = k => finger, Shield = k => shield = k, Move = (x, y) => add("dy" + y), Key = (k, d) => { if (d && shield != k) bare = true; add(d ? "+" : "-"); } };
+        pl.Start(p); Thread.Sleep(30); Assert(all() == "", "cadência espera o dedo");
+        finger = true; Thread.Sleep(60 * 20 + 10); finger = false; Thread.Sleep(60); // solta logo depois de um aperto
+        var got = all();
+        int downs = log.Count(x => x == "+"), ups = log.Count(x => x == "-"), first = log.IndexOf("+");
+        Assert(got.StartsWith("dy2 - + dy2 -") && downs == 20 && ups == 21 && log.Last() == "-" && !bare && shield == Keys.None, "20 pulsos depois do clique do dedo, sem tiro duplo, protegidos: " + got);
+        var held = new List<double>(); var gaps = new List<double>();
+        for (int i = first; i < log.Count; i += 3) { held.Add(at[i + 2] - at[i]); if (i > first) gaps.Add(at[i] - at[i - 3]); }
+        Assert(held.All(h => h > 18 && h < 24) && gaps.All(g => g > 56 && g < 64), "nenhum pulso cortado, nem o da soltura: " + held.Min().ToString("0.0") + " a " + held.Max().ToString("0.0") + " ms; intervalo " + gaps.Min().ToString("0.0") + " a " + gaps.Max().ToString("0.0"));
+        log.Clear(); at.Clear(); finger = true; Thread.Sleep(150); problem = "o ponteiro não está travado"; Thread.Sleep(80); int n = log.Count; problem = null; Thread.Sleep(150);
+        Assert(log.Count == n && log.Last() == "-" && pl.State == PlayState.Armado, "ponteiro solto encerra, solta o botão e só volta num novo aperto");
+        finger = false; Thread.Sleep(20); finger = true; Thread.Sleep(100); pl.Stop(); Assert(log.Last() == "-" && shield == Keys.None, "parar não deixa botão preso");
+        p.PulsoJitter = 15; p.Semente = 3; p.Modo = PlayMode.Toque;
+        var d2 = Plan.Build(p, 400).Where(i => i.Down).Select(i => i.Ms).ToList(); var g2 = d2.Skip(1).Select((t, i) => t - d2[i]).ToList();
+        Assert(g2.All(g => g >= 51 - 1e-6 && g <= 69 + 1e-6) && g2.Max() - g2.Min() > 12 && Math.Abs(g2.Average() - 60) < 1.5, "variação de 15% em torno do intervalo");
+    }
+
+    static readonly string[] Segments = { "1110111", "0010010", "1011101", "1011011", "0111010", "1101011", "1101111", "1010010", "1111111", "1111011" };
+
+    // número de 7 segmentos com brilho e fundo à escolha
+    static int[] Digits(int n, int ink, int back)
+    {
+        var px = Enumerable.Repeat(back * 0x10101, 40 * 24).ToArray();
+        for (int d = 0; d < 2; d++)
+        {
+            string s = Segments[d == 0 ? n / 10 % 10 : n % 10]; int left = 4 + d * 18;
+            Action<int, int, int, int> bar = (x, y, w, h) => { for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) px[j * 40 + left + i] = ink * 0x10101; };
+            if (s[0] == '1') bar(1, 2, 10, 2); if (s[1] == '1') bar(0, 3, 2, 9); if (s[2] == '1') bar(10, 3, 2, 9); if (s[3] == '1') bar(1, 11, 10, 2);
+            if (s[4] == '1') bar(0, 12, 2, 9); if (s[5] == '1') bar(10, 12, 2, 9); if (s[6] == '1') bar(1, 20, 10, 2);
+        }
+        return px;
+    }
+
+    static void Ammo()
+    {
+        var w = new AmmoWatcher(); Action<int[]> two = f => { w.Look(f); w.Look(f); };
+        two(Digits(30, 255, 60)); for (int n = 29; n >= 0; n--) two(Digits(n, 255, 60));
+        Assert(w.Count == 30, "munição: 30 tiros, 30 mudanças: " + w.Count);
+        w.Look(Digits(8, 255, 60)); two(Digits(0, 255, 60)); Assert(w.Count == 30, "munição: um quadro só não conta");
+        for (int i = 0; i < 40; i++) two(Digits(0, 255 - i % 9 * 12, 60 + i % 5 * 8)); Assert(w.Count == 30, "munição: brilho e fundo mudando não contam");
+        var spark = Digits(0, 255, 60); spark[0] = spark[1] = 0xFFFFFF; two(spark); Assert(w.Count == 30, "munição: área pequena não conta");
+        two(Digits(0, 60, 60)); two(Digits(0, 255, 60)); Assert(w.Count == 30, "munição: número que apaga e volta não conta");
+    }
+
+    // Arma de mentira em relógio de mentira: registra só com o intervalo e o hold mínimos, e o contador anda como na tela.
+    static CadenceResult Simulate(int rof, double minHold, int magazine, int loses, Action<CadenceCalibrator> change)
+    {
+        double now = 0, frame = 0, last = -1e9, down = 0, reload = -1, longest = 0; int ammo = magazine, taps = 0; bool pressed = false;
+        var w = new AmmoWatcher();
+        var c = new CadenceCalibrator { Magazine = magazine, Now = () => now, Shots = () => w.Count };
+        c.Wait = t => { while (frame <= t) { now = Math.Max(now, frame); if (reload >= 0 && now >= reload) { ammo = magazine; reload = -1; } w.Look(Digits(ammo, 255, 60)); frame += AmmoWatcher.Frame; } now = Math.Max(now, t); return false; };
+        c.Key = (k, d) =>
+        {
+            if (k == Keys.R) { if (d) reload = now + 2100; return; }
+            Assert(d != pressed, "calibrador alterna aperta e solta"); pressed = d;
+            if (d) { down = now; return; }
+            longest = Math.Max(longest, now - down); taps++;
+            if (now - down >= minHold - 1e-6 && down - last >= rof - 1e-6 && ammo > 0 && !(loses > 0 && taps % loses == 0)) { ammo--; last = down; }
+        };
+        c.Wait(200);
+        if (change != null) change(c);
+        var r = c.Run(new Cadence());
+        Assert(!pressed && longest <= CadenceCalibrator.MaxHold + 1e-6, "calibrador solta o botão");
+        return r;
+    }
+
+    static void Calibrate()
+    {
+        foreach (var t in new[] { new[] { 72, 12, 30 }, new[] { 40, 8, 40 }, new[] { 135, 16, 7 }, new[] { 96, 20, 99 } })
+        {
+            var r = Simulate(t[0], t[1], t[2], 0, null);
+            Console.WriteLine("calibrador: arma de " + t[0] + " ms, hold " + t[1] + ", pente " + t[2] + " -> " + (r.Found == null ? "nada" : r.Found.Interval + " ms, hold " + r.Found.Hold) + ", " + r.Rate.ToString("P0") + ", " + r.Seconds.ToString("0.0") + " s " + r.Problem);
+            Assert(r.Save && r.Confidence == 1 && r.Found.Interval >= t[0] * 1.1 - 1 && r.Found.Interval <= (t[0] + 5) * 1.1 + 1 && r.Found.Hold == t[1] && r.Seconds < 90, "calibrador acha a cadência");
+        }
+        var bad = Simulate(72, 12, 30, 40, null); Assert(!bad.Save && bad.Report().Contains("NÃO GRAVADO"), "um tiro perdido na conferência: não grava com " + bad.Confidence);
+        var never = Simulate(400, 12, 30, 0, null); Assert(!never.Save && never.Problem.Contains("250"), "arma lenta demais: diz o motivo");
+        var slow = Simulate(249, 24, 3, 0, null); Assert(!slow.Save && slow.Problem.Contains("90") && slow.Seconds < 91, "para nos 90 s");
+        int calls = 0; var lost = Simulate(72, 12, 30, 0, c => c.Problem = () => ++calls > 30 ? "o ponteiro não está travado" : null); Assert(!lost.Save && lost.Problem.Contains("ponteiro"), "ponteiro solto encerra a medição");
+        var quit = Simulate(72, 12, 30, 0, c => { var wait = c.Wait; int k = 0; c.Wait = x => wait(x) | ++k > 50; }); Assert(!quit.Save && quit.Problem == "cancelado.", "cancelar no meio do pulso");
+
+        // marcas 4 px acima do centro: o ajuste desce 4; com 20 px, para no limite
+        foreach (int up in new[] { 4, 20, -3 })
+        {
+            int shot = 0;
+            var r = Simulate(72, 12, 30, 0, c => { c.Shots = null; c.WallWidth = 100; c.Wall = () => { var px = new int[100 * 100]; if (shot++ % 2 == 1) for (int y = -1; y <= 0; y++) for (int x = 40; x < 60; x++) px[(50 - up + y) * 100 + x] = 0xFFFFFF; return px; }; });
+            Assert(r.Save && r.Trimmed && !r.Measured && r.Found.TrimDy == Math.Min(6, up) && r.Found.Interval == 88, "só trimDy: " + (r.Found == null ? r.Problem : r.Found.TrimDy.ToString()));
+        }
+        Assert(!Simulate(72, 12, 30, 0, c => { c.Shots = null; c.WallWidth = 10; c.Wall = () => new int[100]; }).Save, "sem marca na parede não grava");
     }
 
     static void Donation(string dir)
