@@ -201,6 +201,13 @@ static class T
         { "shots", "Tiros|" }, { "hold", "Manter o clique|ms" }, { "gap", "Entre um e outro|ms" }, { "intraGap", "Pausa|ms" }, { "amplitude", "Força do movimento|×" }, { "interval", "De um clique ao outro|ms" }, { "trimDy", "Ajuste vertical|px" }, { "jitterPct", "Variação|%" },
         { "arm", "Comprimento|px" }, { "gapPx", "Vão central|px" }, { "thickness", "Espessura|px" }, { "color", "Cor|" }, { "opacity", "Opacidade|%" }, { "dx", "Horizontal|px" }, { "dy", "Vertical|px" }, { "enabled", "Mira ligada|" } };
 
+    // estes dois são sequências prontas: os mesmos campos marcam outra coisa
+    public static string ParamName(Script s, string field, string usual)
+    {
+        if (s.Id == "fast-melee") return field == "t1" ? "Até o golpe" : field == "t3" ? "Do golpe até a arma" : usual;
+        return s.Id == "reload-cancel" && field == "t1" ? "Entre os tiros" : usual;
+    }
+
     // passos de uso: {tecla} vira tecla desenhada
     public static string[] UseCycle(string key, bool aim) { return aim ? new[] { "No jogo, aperte {" + key + "} para ligar.", "Segure {Mouse direito}", "Atire com {Mouse esquerdo}" } : new[] { "No jogo, aperte {" + key + "} para ligar.", "Atire com {Mouse esquerdo}" }; }
     public static string[] UseLook(string key) { return new[] { "No jogo, aperte {" + key + "} para ligar ou desligar." }; }
@@ -215,12 +222,12 @@ static class T
     static readonly Dictionary<string, string> scripts = new Dictionary<string, string> {
         { "aug-a3", "AUG-A3|" + Again + "|" }, { "pindad-ss2", "Pindad SS2|" + Again + "|" }, { "k2", "K2|" + Again + "|" }, { "m4a1", "M4A1|" + Again + "|" }, { "ak-47", "AK-47|" + Again + "|" }, { "mp7", "MP7A1|" + Again + "|" }, { "kriss", "Kriss|" + Again + "|" }, { "mp5k", "MP5K|" + Again + "|" },
         { "quick-scope-svd", "Quick Scope Dragunov|" + Scope + "|" + LetGo }, { "quick-scope-awm", "Quick Scope AWM|" + Scope + "|" + LetGo }, { "quick-scope-tpg", "Quick Scope TPG-1|" + Scope + "|" + LetGo }, { "quick-scope-bolt", "Quick Scope (ferrolho)|" + Scope + "|" + LetGo },
-        { "bolt-cancel", "Cancelamento de ferrolho|Atira sem a mira, troca de arma e volta, para encurtar a espera do ferrolho.|Os tempos que mais mudam são até a primeira troca e da arma até a mira." },
+        { "bolt-cancel", "Cancelamento de ferrolho|Atira sem a mira, troca de arma e volta, para encurtar a espera do ferrolho.|Os tempos que mais mudam são até a primeira troca e entre as trocas." },
         { "pump-cancel-12", "Cancelamento de bombeamento M870|" + Pump + "|O tempo até a primeira troca costuma ficar entre 70 e 110 ms." }, { "pump-cancel-spas", "Cancelamento de bombeamento SPAS-12|" + Pump + "|Começa com os tempos da M870. Até a primeira troca, use entre 70 e 110 ms." },
         { "pump-double-12", "Dois tiros com cancelamento (12)|Dá dois tiros, trocando de arma antes de cada um.|Se o segundo tiro não sair, aumente o tempo antes dele." },
         { "mg-sustained", "Metralhadora sustentada (M60)|" + Again + "|" }, { "mg-tap", "Rajada de 5 (Minimi)|Dá cinco tiros, faz uma pausa e repete enquanto você segura o botão.|Se faltar tiro, aumente o tempo entre um e outro." },
         { "deagle-tap", "Desert Eagle|" + Again + "|" }, { "pistol-tap", "Tiro rápido de pistola|" + Again + "|" },
-        { "fast-melee", "Golpe rápido|Depois do seu clique, troca para a faca e volta para a arma principal.|" }, { "reload-cancel", "Cancelamento de recarga|Troca de arma e volta, para sair da animação de recarga.|O tempo até a primeira troca precisa ser menor que a trava da recarga da arma." },
+        { "fast-melee", "Golpe rápido|Troca para a faca, dá um golpe e volta para a arma principal.|" }, { "reload-cancel", "Cancelamento de recarga|Dá três tiros, troca para a faca e volta para a arma principal, para sair da animação de recarga.|O tempo entre os tiros precisa ser menor que a trava da recarga da arma." },
         { "crosshair-x-sniper", "Mira X para luneta|Desenha um X fino e vermelho no centro da tela.|" },
         { "generic-ar", "Fuzil (genérico)|" + Again + "|" + Generic }, { "generic-smg", "Submetralhadora (genérico)|" + Again + "|" + Generic }, { "generic-pistol", "Pistola (genérico)|" + Again + "|" + Generic }, { "generic-mg", "Metralhadora (genérico)|" + Again + "|" + Generic } };
     static string Of(Script s, int part, string own) { string t; return !s.Remote && scripts.TryGetValue(s.Id, out t) ? t.Split('|')[part] : own; }

@@ -433,7 +433,7 @@ class CatalogArea : AreaPane
         if (s.NeedsCalibration) care(s.Kind == "cadence" ? T.MeasureFirst : T.AdjustFirst, Theme.Dim);
 
         page.Group(T.TimesOf);
-        var specs = T.Params.Where(x => s.Has(x.Key)).Select(x => { var t = x.Value.Split('|'); var v = s.Params[x.Key]; return new[] { t[0], v is bool ? (bool)v ? T.Yes : T.No : Convert.ToString(v, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + (t[1] == "" ? "" : " " + t[1]) }; }).ToList();
+        var specs = T.Params.Where(x => s.Has(x.Key) && !(x.Key == "t5" && !s.Yes("rescore"))).Select(x => { var t = x.Value.Split('|'); var v = s.Params[x.Key]; return new[] { T.ParamName(s, x.Key, t[0]), v is bool ? (bool)v ? T.Yes : T.No : Convert.ToString(v, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + (t[1] == "" ? "" : " " + t[1]) }; }).ToList();
         if (s.Has("keys")) foreach (Dictionary<string, object> k in (System.Collections.IList)s.Params["keys"]) specs.Add(new[] { T.TheKey(k["k"] as string == "Space" ? "Espaço" : k["k"] as string), T.KeyAt(Convert.ToString(k["atMs"]), Convert.ToString(k["holdMs"])) });
         page.Add(new SpecList(specs), 4);
 
