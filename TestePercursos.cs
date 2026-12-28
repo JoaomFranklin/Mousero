@@ -364,7 +364,7 @@ static class Journeys
         var over = new RawTrace(); for (int i = 0; i < 20; i++) { over.T.Add(i * 10); over.Dx.Add(3); over.Dy.Add(0); }
         w.Host.Aim.KeepRecording(over); bool replaced = w.Host.Aim.Current.Traco.Last().X > 50; Undo.Back(); Wait();
         Is(replaced && w.Host.Aim.Current.Nome == "Rodando" && w.Host.Aim.Current.Traco.Count == 11 && w.Host.Aim.Current.Traco.Last().Y == 40, "gravar por cima se desfaz");
-        w.Go(Area.Moves); Wait(); Modal(() => Press(Keys.F2), f => Is(f.Text == T.RenameTitle, "F2 renomeia em Movimentos, mesmo sendo atalho no jogo"));
+        w.Activate(); w.Go(Area.Moves); w.AreaOf(Area.Moves).Focus_.Focus(); Wait(); Modal(() => Press(Keys.F2), f => Is(f.Text == T.RenameTitle, "F2 renomeia em Movimentos, mesmo sendo atalho no jogo"));
 
         // jogo em uso: nada muda, e o pedido trocado é citado
         w.Desk.InGame = () => true; var items = w.Desk.Items(); string current = w.Host.Aim.Current.Nome;
