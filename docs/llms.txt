@@ -25,6 +25,7 @@
 
 - [Apresentação e perguntas frequentes](https://joaomfranklin.github.io/Mousero/): o que é, recursos, download
 - [Guia de primeiros passos](https://joaomfranklin.github.io/Mousero/guia/): criar a primeira macro e resolver problemas
+- [Gravador de macro](https://joaomfranklin.github.io/Mousero/gravador-de-macro/): gravar teclas, cliques e movimento relativo
 - [Manual completo](https://raw.githubusercontent.com/JoaomFranklin/Mousero/main/README.md): todos os recursos, ajustes, limites e compilação
 - [English overview](https://joaomfranklin.github.io/Mousero/en/)
 - [Licença](https://raw.githubusercontent.com/JoaomFranklin/Mousero/main/LICENSE)
