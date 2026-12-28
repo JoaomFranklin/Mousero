@@ -33,9 +33,9 @@ class KeyDialog : Dialog
             Draw.Box(g, ClientRectangle, Theme.Back, Problem != "" ? Theme.Error : Theme.Edge);
             var center = TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak;
             int y = Theme.S(16);
-            TextRenderer.DrawText(g, T.PressKey, Theme.Item, new Rectangle(0, y, Width, Theme.S(28)), Theme.Text, center);
-            if (Mouse) TextRenderer.DrawText(g, T.OrMouse, Theme.Body, new Rectangle(0, y + Theme.S(28), Width, Theme.S(22)), Theme.Dim, center);
-            if (Problem != "") { TextRenderer.DrawText(g, Problem, Theme.Small, new Rectangle(Theme.S(8), y + Theme.S(62), Width - Theme.S(16), Theme.S(36)), Theme.Error, center); return; }
+            Draw.Text(g, T.PressKey, Theme.Item, Theme.Text, new Rectangle(0, y, Width, Theme.S(28)), center);
+            if (Mouse) Draw.Text(g, T.OrMouse, Theme.Body, Theme.Dim, new Rectangle(0, y + Theme.S(28), Width, Theme.S(22)), center);
+            if (Problem != "") { Draw.Text(g, Problem, Theme.Small, Theme.Error, new Rectangle(Theme.S(8), y + Theme.S(62), Width - Theme.S(16), Theme.S(36)), center); return; }
             int label = Draw.Width(T.Now, Theme.Body), keys = Current == Config.None ? Draw.Width(T.NoKey, Theme.Body) : Draw.KeysWidth(Current), x = (Width - label - keys - Theme.S(8)) / 2, middle = y + Theme.S(72);
             Draw.Text(g, T.Now, Theme.Body, Theme.Dim, new Rectangle(x, middle - Theme.S(12), label + 2, Theme.S(24)));
             x += label + Theme.S(8);
@@ -43,7 +43,7 @@ class KeyDialog : Dialog
         }
     }
 
-    KeyDialog(string field, ICollection<string> allowed, string current) : base(field, 440, 200)
+    public KeyDialog(string field, ICollection<string> allowed, string current) : base(field, 440, 200)
     {
         this.allowed = allowed;
         names = allowed.Where(k => k != Config.None && k != "Esc").ToArray();

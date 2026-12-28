@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
@@ -75,11 +76,30 @@ static class Draw
 
     static readonly Graphics ruler = Graphics.FromImage(new Bitmap(1, 1)); // sem um Graphics, MeasureText ignora NoPadding e devolve largura a mais
 
+    // o teste lê aqui o que cada controle escreveu (Text) ou desenhou; Room é o espaço dado ao texto
+    public class Ink { public string Text; public Rectangle At, Room; public bool Frame; }
+    public static List<Ink> Seen;
+
+    public static void Note(string text, Font font, Rectangle room, TextFormatFlags flags)
+    {
+        if (Seen == null || string.IsNullOrEmpty(text)) return;
+        var s = TextRenderer.MeasureText(ruler, text, font, new Size((flags & TextFormatFlags.WordBreak) != 0 ? room.Width : int.MaxValue, int.MaxValue), flags & ~TextFormatFlags.EndEllipsis);
+        int x = (flags & TextFormatFlags.Right) != 0 ? room.Right - s.Width : (flags & TextFormatFlags.HorizontalCenter) != 0 ? room.X + (room.Width - s.Width) / 2 : room.X;
+        Seen.Add(new Ink { Text = text, At = new Rectangle(x, (flags & TextFormatFlags.VerticalCenter) != 0 ? room.Y + (room.Height - s.Height) / 2 : room.Y, s.Width, s.Height), Room = room });
+    }
+    public static void Note(Rectangle at, bool frame) { if (Seen != null) Seen.Add(new Ink { At = at, Frame = frame }); }
+
     public static int Width(string text, Font font) { return TextRenderer.MeasureText(ruler, text, font, Size.Empty, Plain).Width; }
 
     public static void Text(Graphics g, string text, Font font, Color color, Rectangle at, bool right = false)
     {
-        TextRenderer.DrawText(g, text, font, at, color, Plain | TextFormatFlags.EndEllipsis | (right ? TextFormatFlags.Right : 0));
+        Text(g, text, font, color, at, Plain | TextFormatFlags.EndEllipsis | (right ? TextFormatFlags.Right : 0));
+    }
+
+    public static void Text(Graphics g, string text, Font font, Color color, Rectangle at, TextFormatFlags flags)
+    {
+        Note(text, font, at, flags);
+        TextRenderer.DrawText(g, text, font, at, color, flags);
     }
 
     public static int Height(string text, Font font, int width)
@@ -90,6 +110,7 @@ static class Draw
     // canto de 2 px
     public static void Box(Graphics g, Rectangle r, Color fill, Color edge)
     {
+        Note(r, true);
         int d = 2 * Theme.S(2);
         var old = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -113,6 +134,7 @@ static class Draw
     public static void Icon(Graphics g, Icon_ icon, Point center, Color color)
     {
         if (icon == Icon_.None) return;
+        Note(new Rectangle(center.X - Theme.S(5), center.Y - Theme.S(5), Theme.S(10), Theme.S(10)), false);
         var state = g.Save();
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TranslateTransform(center.X, center.Y);
@@ -143,6 +165,7 @@ static class Draw
     {
         int side = Theme.S(8);
         var r = new Rectangle(x, middle - side / 2, side, side);
+        if (mark != Mark.None) Note(r, false);
         if (mark == Mark.Full) Fill(g, color, r);
         else if (mark == Mark.Empty) using (var p = new Pen(color)) g.DrawRectangle(p, r.X, r.Y, side - 1, side - 1);
     }

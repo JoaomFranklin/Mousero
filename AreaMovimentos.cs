@@ -46,8 +46,8 @@ class TraceView : Control
         if (Empty)
         {
             int y = Height / 2 - Theme.S(24);
-            TextRenderer.DrawText(g, T.NoMovement, Theme.Group, new Rectangle(0, y, Width, Theme.S(24)), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, Hint, Theme.Body, new Rectangle(Theme.S(8), y + Theme.S(28), Width - Theme.S(16), Theme.S(24)), Theme.Dim, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            Draw.Text(g, T.NoMovement, Theme.Group, Theme.Text, new Rectangle(0, y, Width, Theme.S(24)), TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+            Draw.Text(g, Hint, Theme.Body, Theme.Dim, new Rectangle(Theme.S(8), y + Theme.S(28), Width - Theme.S(16), Theme.S(24)), TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             return;
         }
         var all = planned.Concat(recorded).Concat(new[] { PointF.Empty }).ToArray();
@@ -63,19 +63,19 @@ class TraceView : Control
 
         using (var line = new Pen(Theme.Line)) using (var zero = new Pen(Theme.Edge)) using (var path = new Pen(Theme.Signal, Theme.S(2)) { LineJoin = LineJoin.Round })
         {
-            var flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
             for (int i = (int)Math.Ceiling((axis - ox) / scale / unit); ox + i * unit * scale < Width; i++)
             {
                 int x = (int)(ox + i * unit * scale);
                 g.DrawLine(i == 0 ? zero : line, x, Theme.S(10), x, Height - foot);
                 var text = (i * unit).ToString("0.##");
-                TextRenderer.DrawText(g, text, Theme.Small, new Point(x - TextRenderer.MeasureText(g, text, Theme.Small, Size.Empty, flags).Width / 2, Height - foot + Theme.S(2)), Theme.Dim, flags);
+                int size = Draw.Width(text, Theme.Small);
+                Draw.Text(g, text, Theme.Small, Theme.Dim, new Rectangle(x - size / 2, Height - foot + Theme.S(2), size, Theme.S(16)));
             }
             for (int i = (int)Math.Ceiling((Theme.S(10) - oy) / scale / unit); oy + i * unit * scale < Height - foot; i++)
             {
                 int y = (int)(oy + i * unit * scale);
                 g.DrawLine(i == 0 ? zero : line, axis, y, Width, y);
-                TextRenderer.DrawText(g, (i * unit).ToString("0.##"), Theme.Small, new Point(Theme.S(12), y - Theme.S(8)), Theme.Dim, flags);
+                Draw.Text(g, (i * unit).ToString("0.##"), Theme.Small, Theme.Dim, new Rectangle(Theme.S(12), y - Theme.S(8), axis - Theme.S(12), Theme.S(16)));
             }
             g.SmoothingMode = SmoothingMode.AntiAlias;
             if (planned.Length > 1) g.DrawLines(path, planned.Select(at).ToArray());

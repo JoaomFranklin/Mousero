@@ -82,7 +82,7 @@ class Txt : Label, IMeasure
     protected override void OnPaint(PaintEventArgs e)
     {
         if (!Wrap) { Draw.Text(e.Graphics, Text, Font, ForeColor, ClientRectangle, TextAlign == ContentAlignment.MiddleRight); return; }
-        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, ForeColor, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+        Draw.Text(e.Graphics, Text, Font, ForeColor, ClientRectangle, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
     }
 }
 
@@ -169,6 +169,7 @@ class Toggle : CheckBox, IRing, IField
 
     public static void Paint_(Graphics g, Rectangle r, bool on, bool enabled, bool hot)
     {
+        Draw.Note(r, false);
         var c = !enabled ? Theme.Off : on ? Theme.Signal : hot ? Theme.Text : Theme.Dim;
         using (var p = new Pen(c)) g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
         int pad = Theme.S(3), side = r.Height - 2 * pad;
@@ -181,13 +182,13 @@ class Field : Pane, IRing, IField
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr w, int m, IntPtr a, string text);
     public readonly TextBox Box = new TextBox { BorderStyle = BorderStyle.None };
-    readonly string hint;
+    public readonly string Hint;
     readonly Icon_ icon;
     bool invalid, usable = true, hot;
 
     public Field(string name, string hint = "", Icon_ icon = Icon_.None)
     {
-        this.hint = hint; this.icon = icon;
+        Hint = hint; this.icon = icon;
         BackColor = Theme.Back; Height = Theme.S(Theme.Control); Cursor = Cursors.IBeam;
         Box.BackColor = Theme.Back; Box.ForeColor = Theme.Text; Box.Font = Theme.Body; Box.AccessibleName = name;
         Controls.Add(Box);
@@ -572,7 +573,7 @@ static class Menus
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) { if (e.Item.Selected && e.Item.Enabled) Draw.Fill(e.Graphics, Theme.Pick, new Rectangle(1, 0, e.Item.Width - 2, e.Item.Height)); }
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { Draw.Line(e.Graphics, Theme.Line, 1, e.Item.Height / 2, e.Item.Width - 2, e.Item.Height / 2); }
-        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = !e.Item.Enabled ? Theme.Off : e.Text == e.Item.Text ? e.Item.ForeColor : Theme.Dim; base.OnRenderItemText(e); }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = !e.Item.Enabled ? Theme.Off : e.Text == e.Item.Text ? e.Item.ForeColor : Theme.Dim; Draw.Note(e.Text, e.TextFont, e.TextRectangle, e.TextFormat); base.OnRenderItemText(e); }
     }
 
     public static ToolStripItem Item(string text, Action click, string key = null, bool enabled = true, string help = null)
