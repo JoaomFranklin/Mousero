@@ -6,7 +6,7 @@ para jogos de navegador com ponteiro travado (Pointer Lock).
 </p>
 
 <p align="center">
-<a href="https://github.com/JoaomFranklin/Mousero/releases/latest/download/Atualizador.Mouser.exe"><img src="docs/baixar.svg" height="52" alt="Baixar o Mousero"></a>
+<a href="https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador.exe"><img src="docs/baixar.svg" height="52" alt="Baixar o Mousero"></a>
 <a href="https://github.com/JoaomFranklin/Mousero/releases/latest/download/Mousero.zip"><img src="docs/baixar-zip.svg" height="52" alt="Versão sem instalar"></a>
 </p>
 
@@ -54,16 +54,14 @@ X, cruz ou T por cima do jogo, com cor, tamanho e posição por perfil.
 <td width="33%" align="center" valign="top">
 <a href="#catálogo-de-scripts"><img src="docs/icones/catalogo.svg" width="72" alt=""></a><br>
 <b><a href="#catálogo-de-scripts">Catálogo</a></b><br>
-35 modelos prontos, sem internet. Um clique liga; Duplicar cria a sua cópia para editar.
+35 scripts prontos, sem internet. Um clique liga, outro desliga.
 </td>
 </tr>
 </table>
 
 ## <img src="docs/icones/baixar.svg" width="32" align="top" alt="" hspace="6">Instalar
 
-[Baixe o `Atualizador.Mouser.exe`](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Atualizador.Mouser.exe) e abra. Ele baixa a versão mais nova, instala e cria o ícone na área de trabalho. Para atualizar, abra o mesmo arquivo de novo ou use **Atualizar Mousero** no menu Iniciar.
-
-Já tem o `Instalador.exe`, o nome antigo? Ele continua funcionando e atualiza para a versão mais nova do mesmo jeito.
+[Baixe o `Instalador.exe`](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador.exe) e abra. Ele baixa a versão mais nova, instala e cria o ícone na área de trabalho. Para atualizar, abra o mesmo arquivo de novo ou use **Atualizar Mousero** no menu Iniciar.
 
 Se o Windows mostrar um aviso azul (o programa não tem assinatura digital paga), clique em **Mais informações** e em **Executar assim mesmo**. Baixe só daqui: cópias de outros lugares podem ter sido alteradas.
 
@@ -98,7 +96,7 @@ Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (
 
 ## <img src="docs/icones/movimentos.svg" width="32" align="top" alt="" hspace="6">Movimentos
 
-1. No jogo, com o ponteiro travado, aperte **Gravar**, faça o movimento e os cliques que quer repetir e aperte **Gravar** de novo.
+1. No jogo, com o ponteiro travado, aperte **Gravar**, atire compensando o recuo e aperte **Gravar** de novo.
 2. Escolha o modo: Uma vez, Rajada, Automático ou Segurar (padrão: move enquanto você segura o botão).
 3. No jogo, aperte **Iniciar e parar**. O aviso no jogo mostra o estado ou o motivo de não ter começado.
 
@@ -108,13 +106,13 @@ Atalhos padrão: F6 iniciar e parar, F7 pausar, F8 parar tudo, F9 gravar, F10 mi
 
 ## <img src="docs/icones/cadencia.svg" width="32" align="top" alt="" hspace="6">Cadência
 
-São cliques consecutivos: enquanto você segura o botão, o Mousero solta e aperta de novo no intervalo definido, um clique por tiro. Só isso: ele não lê o recuo da arma, não corrige a mira e não reduz o espalhamento dos tiros. No disparo **Cliques repetidos**, o seu aperto é o primeiro tiro e o Mousero repete os seguintes. Soltar o botão termina no fim do pulso em andamento; se o ponteiro destravar, para e solta o botão.
+O anti-recuo daqui é reclique: apertos curtos e repetidos, cada um recomeçando o recuo. No disparo **Cliques repetidos**, o seu aperto é o primeiro tiro e o Mousero repete os seguintes. Soltar o botão termina no fim do pulso em andamento; se o ponteiro destravar, para e solta o botão.
 
 | Ajuste | Faixa | Padrão |
 |---|---|---|
 | De um clique ao outro | 40 a 250 ms | da classe da arma |
 | Manter o clique | 8 a 25 ms | 10 |
-| Ajuste vertical | -6 a 6 px por clique, positivo desce | 0: só clica |
+| Ajuste vertical | -6 a 6, positivo desce | 0 |
 | Variação | 0 a 15% | 0 |
 
 ### Medir cadência
@@ -128,7 +126,7 @@ Botão **Medir cadência**, em Movimentos, Uso, Mais opções. Procura o menor i
 
 Cada intervalo só passa com 12 de 12 tiros em duas rodadas seguidas. O valor gravado é o menor aprovado mais 10%, com o menor tempo segurado que também acerta tudo. Com menos de 100% na conferência final, nada é gravado: o relatório mostra os valores só como sugestão. Um perfil do catálogo não é alterado: a medida vai para uma cópia, "(calibrado)".
 
-O ajuste vertical é opcional, começa em 0 e nenhum modelo do catálogo usa. Com outro valor, o Mousero move o mouse essa distância fixa a cada clique. Para medir: três rajadas de 10 tiros, comparando as marcas novas na parede com o centro da região do alvo.
+O ajuste vertical é opcional: três rajadas de 10 tiros, comparando as marcas novas na parede com o centro da região do alvo.
 
 ## <img src="docs/icones/mira.svg" width="32" align="top" alt="" hspace="6">Mira fixa
 
@@ -200,48 +198,25 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 
 ## <img src="docs/icones/catalogo.svg" width="32" align="top" alt="" hspace="6">Catálogo de scripts
 
-São 35 modelos prontos, que funcionam sem internet. O catálogo é uma biblioteca: nada do que você faz altera um modelo.
+São 35 scripts prontos, que funcionam sem internet.
 
 ![Catálogo](docs/catalogo.png)
 
 1. Procure por nome, arma ou tipo e selecione.
-2. Para usar como está, ligue a chave na linha: o modelo passa a valer no perfil em uso. Os da internet mostram **Baixar e usar**: um clique baixa e liga. No jogo ele começa sozinho; **Como usar** diz o que segurar. A mira fixa que você já usa é mantida.
+2. A chave na linha, ou **Aplicar**, põe o script no perfil em uso e já liga. Os da internet mostram **Baixar e usar**: um clique baixa, aplica e liga. No jogo ele começa sozinho; **Como usar** diz o que segurar. A mira fixa que você já usa é mantida.
 3. A mesma chave desliga, com um clique, e o perfil volta a ser o que era. **Desligar tudo** faz isso com todos. Ctrl+Z desfaz os dois, até fechar o programa.
-4. Para personalizar, clique em **Duplicar** (Ctrl+D). O ícone ao lado explica o que acontece.
+4. Enquanto o script está ligado, o perfil não pode ser alterado. **Ajustar tempos** cria uma cópia editável, já ligada, no lugar dele.
 
-### Duplicar
+Cada script diz quanto o mecanismo está confirmado: por mais de uma fonte, por uma só, ou ainda sem fonte.
 
-**Duplicar** cria um perfil seu em **Movimentos**, com os valores do modelo e o nome "(cópia)". Ele nasce desligado e não troca o perfil em uso; **Abrir a cópia** leva até ele. Dali em diante é um perfil como os outros: renomeie, edite, ligue em **Ligado** ou exclua.
+No menu de três pontos: **Ver a sequência** mostra tempo, ação e posição, sem mexer em nada; **Manter nesta versão** impede a atualização automática; **Voltar versão** desfaz a última; **Remover** tira o script. Com o jogo na frente e o ponteiro travado, nada muda: o pedido espera você sair. Um perfil alterado fora do programa aparece como *Alterado fora do programa* e não roda até você usar **Refazer**.
 
-- Pode duplicar o mesmo modelo quantas vezes quiser: cada cópia tem nome próprio e não muda as outras.
-- A cópia não tem vínculo com o catálogo. Quando o modelo recebe versão nova, a cópia fica como está; para ter os valores novos, duplique de novo.
-- Excluir a cópia não mexe no catálogo. Ctrl+Z traz de volta, até fechar o programa.
-- Menos na mira, a cópia leva a mira fixa que você já usa.
+### Calibrar um script
 
-Um perfil com o modelo ligado não pode ser alterado. **Duplicar para editar**, em Movimentos, troca o modelo por uma cópia já ligada.
+Os itens com "Precisa de ajuste" dependem da arma e da sua sensibilidade. Crie a cópia e, numa sala de treino:
 
-### Estados
-
-| Estado | Quer dizer |
-|---|---|
-| Pronto para usar | não tem tempos que mudem de arma para arma |
-| Pronto · tempos padrão | funciona como está, com os tempos padrão da classe ou da sequência. Não foram medidos na sua arma e podem ser ajustados numa cópia |
-| Ligado, Ligado em outro perfil | está valendo, neste perfil ou em outro |
-| Atualização disponível | o modelo ligado tem versão nova no catálogo |
-| Alterado fora do programa | o arquivo do perfil foi mexido por fora; não roda até **Refazer** |
-| Exige versão mais nova | precisa de um Mousero mais novo |
-
-Nenhum dos 35 modelos exige ajuste para ligar.
-
-Cada modelo diz quanto o mecanismo está confirmado: por mais de uma fonte, por uma só, ou ainda sem fonte.
-
-No menu de três pontos: **Ver a sequência** mostra tempo, ação e posição, sem mexer em nada; **Manter nesta versão** impede a atualização automática; **Voltar versão** desfaz a última; **Remover** desliga o modelo ou tira o que foi baixado; os 35 nativos nunca saem. Com o jogo na frente e o ponteiro travado, nada muda: o pedido espera você sair.
-
-### Ajustar os tempos
-
-Só se quiser, ou se alguma ação falhar no jogo. Duplique o modelo, abra a cópia e, numa sala de treino:
-
-- **Cadência**: use [Medir cadência](#medir-cadência). O que muda é o tempo entre os cliques.
+- **Cadência**: aplique e use [Medir cadência](#medir-cadência). Não precisa de cópia.
+- **Anti-recuo** (traço): atire na parede. Se as marcas sobem, aumente Ampliar na vertical em 0,05; se descem, diminua. Fica o menor desvio em 5 pentes.
 - **Ciclos**: siga [Calibrar os tempos](#calibrar-os-tempos).
 - **Rajadas e movimento**: na cópia, os tempos de cada tecla ficam em Movimentos, Uso, **Tempos**.
 
@@ -262,7 +237,7 @@ Só se quiser, ou se alguma ação falhar no jogo. Duplique o modelo, abra a có
 | `cycle` | lmbHold, t1, slotA, t3, slotB, t5, cycle, rescore |
 | `burst` | shots, hold, gap, intraGap, cycle |
 | `cadence` | interval (40 a 250), hold (8 a 25); opcionais: trimDy (-6 a 6), jitterPct (0 a 15) |
-| `recoil` (na tela, Cliques com movimento; nenhum nativo usa) | hold, gap, shots, tick (7 a 16 ms), amplitude, steps: um `[t, dx, dy]` por tiro |
+| `recoil` | hold, gap, shots, tick (7 a 16 ms), amplitude, steps: um `[t, dx, dy]` por tiro |
 | `movement` | keys: `k`, `holdMs`, `atMs`; opcionais: lmbHold, cycle (repete) |
 | `crosshair` | arm, gapPx, thickness, color, opacity, dx, dy, enabled |
 | `hybrid` | os de `recoil` mais os de `crosshair` |
@@ -290,11 +265,11 @@ Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço an
 
 ## <img src="docs/icones/codigo.svg" width="32" align="top" alt="" hspace="6">Compilar
 
-`compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Atualizador Mouser.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
+`compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Instalador.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
 Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 60 s). Para rodar por partes ao mesmo tempo: `--test macros`, `motor`, `tela`, `catalogo` ou `cadencia`.
 Interface: `Mousero.exe --test interface` abre as cinco áreas em três tamanhos e quatro escalas e lista só as falhas de layout; `--test percursos` usa a janela por teclado e botões.
 
-Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com três arquivos: `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro), `Atualizador Mouser.exe` (o GitHub troca o espaço por ponto) e uma cópia dele chamada `Instalador.exe`, para os links antigos. Quem já instalou depende só do nome `Mousero.zip`, do `Mousero.exe` dentro dele e da etiqueta `vX.Y.Z`: não mude nenhum dos três.
+Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com `Instalador.exe` e `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro). O instalador já publicado passa a baixar essa.
 
 <details>
 <summary><b>O que cada arquivo faz e onde ficam os dados</b></summary>
@@ -320,7 +295,7 @@ Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.
 | `Catalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil |
 | `assets\catalog\catalog.seed.json` | os 35 scripts nativos, embutidos no exe |
 | `JanelaTecla.cs` | escolher tecla: apertar ou buscar na lista |
-| `instalador\Instalador.cs`, `Versao.cs` | código do `Atualizador Mouser.exe` e número da versão |
+| `instalador\Instalador.cs`, `Versao.cs` | instalador e número da versão |
 | `Apoio.cs` | convite de doação por Pix: janela e frequência |
 | `Infra.cs` | gravação segura de arquivos, log, estatística de jitter |
 | `MacroMouse.cs` | início do programa, leitura do teclado, configuração e execução das macros |
