@@ -115,7 +115,7 @@ Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (
 
 1. No jogo, com o ponteiro travado, aperte **Gravar**, faça o movimento e os cliques que quer repetir e aperte **Gravar** de novo.
 2. Escolha o modo: Uma vez, Rajada, Automático ou Segurar (padrão: move enquanto você segura o botão).
-3. No jogo, aperte **Iniciar e parar**. O aviso no jogo mostra o estado ou o motivo de não ter começado.
+3. No jogo, aperte **Iniciar e parar**. Um aviso rápido no jogo confirma o início ou diz por que não começou.
 
 Atalhos padrão: F6 iniciar e parar, F7 pausar, F8 parar tudo, F9 gravar, F10 mira fixa, F11 ajustar a posição da mira, Ctrl+F10 medir a sensibilidade. Se uma macro já usa a tecla, ela vira Ctrl+tecla. F1 a F5 são do [ciclo de disparo](#ciclo-de-disparo). Eles só agem com o navegador na frente, ou enquanto o Mousero reproduz ou grava.
 

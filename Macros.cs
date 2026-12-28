@@ -165,6 +165,7 @@ class MacroHost
         var to = RecordingTo;
         RecordingTo = null;
         Together(() => { foreach (var s in result) Config.AddStep(Ds, to["id"], Config.KeyMap.First(k => k.Value == s.Key).Key, s.Action, s.Hold, s.Wait); });
+        Aim.Flash(T.StepsRecorded(result.Count));
     }
 
     // ---- estado para a tela ----
@@ -237,7 +238,7 @@ class MacroHost
         if (RecordingTo != null) { if (pressed.Contains("F12")) StopRecording(); return; }
         ApplyModifiers(pressed);
         Aim.Pressed(pressed);
-        foreach (var layer in Config.Layers) if (pressed.Contains((string)Settings["Atalho" + layer])) Settings["Camada"] = layer;
+        foreach (var layer in Config.Layers) if (pressed.Contains((string)Settings["Atalho" + layer])) { Settings["Camada"] = layer; Aim.Flash(T.InUse(T.SetName(layer))); }
         foreach (var m in Rows.ToList())
             if (!InLayer(m)) { pressing.Remove((int)m["id"]); StopRunner((int)m["id"]); }
             else if ((string)m["Tipo"] == Config.Mouse) PollMouse(m, pressed); else PollSequence(m, pressed);
@@ -356,17 +357,23 @@ class MacroHost
         if (!Alive(m)) return;
         int id = (int)m["id"];
         var missing = Missing(m);
-        if (on && missing != null) Said(Tone.Error, T.CannotTurnOn((string)m["Nome"], missing));
+        if (on && missing != null) Refuse(m, missing);
         else if (Direct(m)) Said(Tone.Info, T.DirectSequence((string)m["Nome"], (string)m["Ligar"]));
-        else if (!on) { armed.Remove(id); StopRunner(id); }
-        else if ((string)m["Tipo"] == Config.Mouse && (string)m["Gatilho"] == Config.None) StartRunner(m, Keys.None);
-        else Armed.Start(new Arm { Group = Armed.Macros, Name = T.TheMacro((string)m["Nome"]), Trigger = TriggerOf(m) }, Aim.Toast, () => { if (Alive(m)) { Input.TakeReplaced(TriggerOf(m)); armed.Add(id); } });
+        else if (!on) { armed.Remove(id); StopRunner(id); Aim.Flash(T.MacroIs((string)m["Nome"], false)); }
+        else if ((string)m["Tipo"] == Config.Mouse && (string)m["Gatilho"] == Config.None) { if (StartRunner(m, Keys.None)) Aim.Flash(T.MacroIs((string)m["Nome"], true)); }
+        else Armed.Start(new Arm { Group = Armed.Macros, Name = T.TheMacro((string)m["Nome"]), Trigger = TriggerOf(m) }, Aim.Toast, () => { if (Alive(m)) { Input.TakeReplaced(TriggerOf(m)); armed.Add(id); Aim.Flash(T.MacroIs((string)m["Nome"], true)); } });
+    }
+
+    void Refuse(DataRow m, string why)
+    {
+        var text = T.CannotTurnOn((string)m["Nome"], why);
+        Said(Tone.Error, text); Aim.Flash(text, Tone.Error);
     }
 
     bool StartRunner(DataRow m, Keys trigger)
     {
         var error = Config.Check(m);
-        if (error != null) { Said(Tone.Error, T.CannotTurnOn((string)m["Nome"], Missing(m) ?? error)); return false; }
+        if (error != null) { Refuse(m, Missing(m) ?? error); return false; }
         var rival = Armed.Against(Armed.Macros, TriggerOf(m)).FirstOrDefault(); // o gatilho mudou depois de ligar, ou a macro não tem liga/desliga
         if (rival != null) { Aim.Toast(T.DidNotFire((string)m["Nome"], rival.Name, Armed.KeyName(rival.Trigger))); return false; }
         bool once = (string)m["Tipo"] == Config.Sequence && (string)m["Modo"] != Config.WhileHeld && (string)m["Modo"] != Config.Toggle;

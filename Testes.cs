@@ -39,7 +39,7 @@ static class AimTest
     public static void Run(string dir, string part)
     {
         if (part == null || part == "motor") { Motor(dir); Store(dir); }
-        if (part == null || part == "tela") { OnScreen(dir); Shots(); }
+        if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
         if (part == null || part == "cadencia") { Conflict(); Pulses(); Ammo(); Calibrate(); }
     }
@@ -248,6 +248,43 @@ static class AimTest
         Assert(s.MiraNaTela == "Ctrl+F10" && s.AjustarMira == Config.None && s.Calibrar == "F9", "atalhos da mira desviam das macros");
         Donation(dir);
         Assert(Foreground.Contains("Meu JOGO".ToCharArray(), 8, "jogo") && !Foreground.Contains("Meu JOGO".ToCharArray(), 7, "jogo") && Foreground.Contains(new char[0], 0, ""), "título contém");
+    }
+
+    // aviso no jogo: nada na tela até algo mudar, e some sozinho
+    static void Notices(string dir)
+    {
+        const string play = "Mouse lateral 1", next = "Mouse lateral 2", notices = "Mouse meio", record = "Mouse direito"; // botões não viram atalho do Windows
+        Directory.CreateDirectory(dir); string settings = Path.Combine(dir, "mira.json");
+        File.WriteAllText(settings, Files.ToJson(new AimSettings { Iniciar = play, TrocarPerfil = next, AlternarHud = notices, Gravar = record }.Normalize()));
+        var window = Armed.OwnWindow; bool own = false; Armed.OwnWindow = () => own;
+        var host = new MacroHost(Path.Combine(dir, "config.xml")); var aim = host.Aim;
+        try
+        {
+            string problem = null; aim.Ready = () => false; aim.OwnArea = () => true;
+            aim.Player.Window = () => problem; aim.Player.Locked = () => true; aim.Player.Move = (x, y) => { }; aim.Player.Key = (k, d) => { };
+            Action<int> pump = ms => { var until = DateTime.Now.AddMilliseconds(ms); do { Application.DoEvents(); Thread.Sleep(10); } while (DateTime.Now < until); };
+            Action<string> press = k => { aim.Pressed(new[] { k }); pump(250); };
+            Action<string, string> says = (part, what) => Assert(part == null ? aim.Notice == null : (aim.Notice ?? "").Contains(part), what + ": " + aim.Notice);
+            pump(300); says(null, "nada na tela enquanto está tudo normal");
+
+            press(play); says("não começou: " + T.NoMovement, "diz por que o perfil não começou");
+            aim.Current.Modo = PlayMode.Automatico; aim.Current.Disparo = FireMode.Cadencia;
+            press(play); says("iniciado", "perfil iniciado pela tecla"); Assert(aim.Player.Busy, "perfil tocando");
+            pump(2600); says(null, "o aviso some com o perfil ainda tocando");
+            problem = "sem foco"; pump(200); says(null, "pausa automática não vira aviso");
+            press(play); says("parado", "perfil parado pela tecla"); Assert(!aim.Notice.Contains("sem foco"), "parar não repete motivo velho"); problem = null;
+            press(next); says("em uso", "perfil trocado"); press(record); says(T.RecordingOn, "gravação começou"); press(record); Assert(aim.Notice != null && aim.Notice != T.RecordingOn, "gravação terminou");
+
+            var m = host.Add(Config.Sequence); host.Set(m, "Nome", "Teste"); host.Set(m, "Modo", Config.Toggle);
+            host.Switch(m, true); says("não ligou", "macro recusada diz o motivo");
+            host.Set(m, "Ligar", "Num 5"); host.Switch(m, true); says("“Teste” ligada", "macro ligada"); host.Switch(m, false); says("“Teste” desligada", "macro desligada");
+            host.Settings["Atalho2"] = "Num 9"; Input.Set(Keys.NumPad9, true); host.Poll(); Input.Set(Keys.NumPad9, false); says("Conjunto 2 em uso", "conjunto trocado");
+
+            press(notices); says(T.NoticeIs(false), "a tecla confirma que desligou"); Assert(!Files.FromJson<AimSettings>(File.ReadAllText(settings)).HudVisivel, "a escolha fica gravada no mesmo campo");
+            pump(2600); host.Switch(m, true); says(null, "desligado: mudança normal não aparece"); host.Set(m, "Ligar", Config.None); host.Switch(m, true); says("não ligou", "desligado: recusa aparece");
+            press(notices); says(T.NoticeIs(true), "a tecla confirma que ligou"); own = true; pump(2600); host.Switch(m, true); own = false; says(null, "com a janela em uso não há aviso");
+        }
+        finally { host.Shutdown(); Input.Replace = null; Armed.Sources.Clear(); Armed.OwnWindow = window; }
     }
 
     static void Shots()
