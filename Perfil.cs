@@ -279,6 +279,8 @@ class ProfileStore
 
     public RawTrace LoadRaw(string name) { return File.Exists(RawPath(name)) ? Files.FromJson<RawTrace>(File.ReadAllText(RawPath(name))) : null; }
 
+    public void PutRaw(string name, RawTrace raw) { Files.WriteAtomic(RawPath(name), Files.ToJson(raw)); }
+
     public void CopyRaw(string from, string to) { if (File.Exists(RawPath(from))) File.Copy(RawPath(from), RawPath(to), true); }
 
     public void Rename(string old, Profile p)

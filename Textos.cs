@@ -42,7 +42,7 @@ static class T
     public const string Running = "executando", OnHe = "ligado", Stopped = "parado", PausedByYou = "pausado por você", OnShe = "Ligada", OffShe = "Desligada", GameNotFront = "jogo fora da frente", PointerFree = "ponteiro solto no jogo";
     public static string Waiting(string why) { return "em espera: " + why; }
     public static string OtherSet(string set) { return "conjunto " + set; }
-    public static string StateName(MacroState s) { return new[] { "Desligada", "Ligada", "Executando", "Em espera", "Com erro" }[(int)s]; }
+    public static string StateName(MacroState s) { return new[] { "Desligada", "Ligada", "Executando", "Em espera", "Incompleta" }[(int)s]; }
 
     // ---- macros ----
     public const string Repeat = "Clique repetido", Sequence = "Sequência", RepeatHelp = "Aperta a mesma tecla várias vezes enquanto você segura outra.", SequenceHelp = "Aperta várias teclas em ordem.",
@@ -156,6 +156,7 @@ static class T
     public static string TheProfile(string n) { return "O perfil " + Q(n); }
     public static string theProfile(string n) { return "o perfil " + Q(n); }
     public static string OpenProfile(string n) { return "Não consegui abrir " + Q(n); }
+    public static string RecordedOver(string name) { return "Gravação nova no lugar da anterior em " + Q(name) + "."; }
     public static string Recorded(int points) { return "Gravado: " + Many(points, "ponto", "pontos") + "."; }
     public static string Redone(int points) { return "Refeito a partir da gravação: " + Many(points, "ponto", "pontos") + "."; }
     public static string Measured(bool horizontal, double factor) { return "Sensibilidade " + (horizontal ? "horizontal" : "vertical") + ": " + factor.ToString("0.####", Br) + " px."; }
@@ -294,8 +295,8 @@ static class T
     // ---- opções ----
     public const string ProgramGroup = "Programa", StartHidden = "Abrir minimizado", StartHiddenHelp = "Começa perto do relógio, sem abrir a janela.", RainHelp = "A chuva de caracteres no topo da janela.", InGame = "No jogo", Notice = "Avisos no jogo", NoticeHelp = "Por alguns segundos, o que você ligou ou trocou. Desligado, só o que falhar.",
         NoticeKey = "Tecla dos avisos", NoticeKeyHelp = "Liga ou desliga os avisos durante o jogo.", Resume = "Retomar sozinho", ResumeHelp = "Continua quando o jogo volta para a frente.", GamePage = "Página do jogo", GamePageHelp = "Só age na aba do navegador com este título. Vazio: qualquer aba.", AnyTab = "Qualquer aba",
-        StopAllHelp = "Para macros, movimentos e o ciclo na hora.", OnlineCatalog = "Catálogo na internet", OnlineHelp = "Endereço https de uma lista de scripts. Vazio, o programa usa só os que já vieram com ele.", OnlineAddress = "Endereço do catálogo na internet", FetchScripts = "Buscar scripts", Fetching = "Buscando scripts...",
-        OnlineOff = "Sem endereço: o catálogo usa só os scripts que vieram com o programa.", About = "Sobre", AllShortcuts = "Todos os atalhos", Function = "Função", Key = "Tecla", AreaTitle = "Área", General = "Geral";
+        StopAllHelp = "Para macros, movimentos e o ciclo na hora.", OnlineCatalog = "Catálogo na internet", OnlineHelp = "Endereço https de uma lista de modelos. Vazio, o programa usa só os que já vieram com ele.", OnlineAddress = "Endereço do catálogo na internet", FetchScripts = "Buscar scripts", Fetching = "Buscando scripts...",
+        OnlineOff = "Sem endereço: o catálogo usa só os modelos que vieram com o programa.", About = "Sobre", AllShortcuts = "Todos os atalhos", Function = "Função", Key = "Tecla", AreaTitle = "Área", General = "Geral";
     public static string RepeatedCount(int n) { return n == 0 ? "" : Many(n, "repetido", "repetidos"); }
 
     // ---- apoio ----
