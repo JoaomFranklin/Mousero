@@ -279,7 +279,7 @@ class MainWindow : Form
     {
         int pad = strip.Width < Theme.S(Theme.Narrow) ? 9 : 12, x = Theme.S(16) + brand.NeededWidth + Theme.S(pad == 9 ? 16 : 27);
         brand.SetBounds(Theme.S(16), 0, brand.NeededWidth, strip.Height - 1);
-        foreach (var t in tabs) { t.Pad = pad; t.SetBounds(x, 0, t.NeededWidth, strip.Height); x = t.Right; }
+        foreach (var t in tabs) { t.Pad = pad; t.SetBounds(x, 0, t.NeededWidth, strip.Height - 1); x = t.Right; }
         x += Theme.S(48);
         rain.SetBounds(x, 0, Math.Max(0, strip.Width - x), strip.Height - 1);
     }

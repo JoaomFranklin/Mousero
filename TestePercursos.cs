@@ -366,6 +366,10 @@ static class Journeys
         Is(replaced && w.Host.Aim.Current.Nome == "Rodando" && w.Host.Aim.Current.Traco.Count == 11 && w.Host.Aim.Current.Traco.Last().Y == 40, "gravar por cima se desfaz");
         w.Activate(); w.Go(Area.Moves); w.AreaOf(Area.Moves).Focus_.Focus(); Wait(); Modal(() => Press(Keys.F2), f => Is(f.Text == T.RenameTitle, "F2 renomeia em Movimentos, mesmo sendo atalho no jogo"));
 
+        // ir para o jogo com Alt+Tab não perde a cor digitada
+        w.Go(Area.Look); Wait(); var code = Named<TextBox>(w.AreaOf(Area.Look), T.ColorCode); code.Focus(); code.Text = "#12AB34"; Send(code.Handle, 8, IntPtr.Zero, IntPtr.Zero); Wait();
+        Is(w.Host.Aim.Current.MiraCorHex == "#12AB34", "cor digitada vale ao sair da janela: " + w.Host.Aim.Current.MiraCorHex);
+
         // jogo em uso: nada muda, e o pedido trocado é citado
         w.Desk.InGame = () => true; var items = w.Desk.Items(); string current = w.Host.Aim.Current.Nome;
         w.Desk.Apply(items.First(i => i.Id == "t77")); w.Desk.Apply(items.First(i => i.Id == "k2")); Wait();
