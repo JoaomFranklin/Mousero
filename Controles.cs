@@ -515,7 +515,7 @@ class Table : DataGridView, ICut
         return c;
     }
 
-    static int Room(int text, bool right) { return text + Theme.S(right ? 20 : 12) + 1; }
+    static int Room(int text, bool right) { return text + Theme.S(right ? 20 : 14) + 1; }
     public void FitKeys(int col, IEnumerable<string> keys) { Columns[col].MinimumWidth = keys.Where(k => k != Config.None).Select(k => Room(Draw.KeysWidth(k), false)).Concat(new[] { Room(Draw.Width(Columns[col].HeaderText, Theme.Small), false) }).Max(); }
 
     public int Chosen
@@ -638,7 +638,7 @@ class Line_ : Pane, IMeasure
 
     public Line_(string text, Control field, int label, string unit = "", string help = null)
     {
-        this.field = field; this.label = label; this.help = help; want = field.Width; if (field is Bar) field.BackColor = BackColor; BackColor = Theme.Surface; Room = 4;
+        this.field = field; this.label = label; this.help = help; want = field.Width; BackColor = Theme.Surface; if (field is Bar) field.BackColor = BackColor; Room = 4;
         name = new Txt(text, null, Theme.Dim) { Wrap = false }; this.unit = new Txt(unit, null, Theme.Dim) { Wrap = false }; note = new Txt("", Theme.Small, Theme.Dim);
         Controls.Add(name); Controls.Add(field); Controls.Add(this.unit); Controls.Add(note);
         if (Draw.Width(text, Theme.Body) > Theme.S(label - 8)) Tip.Set(name, text);
@@ -835,8 +835,7 @@ class Stack : Pane
 
     protected override void OnLayout(LayoutEventArgs e)
     {
-        base.OnLayout(e);
-        if (busy || slots == null || Width < 20) return;
+        if (busy || slots == null || Width < 20) { base.OnLayout(e); return; }
         busy = true;
         int side = Theme.S(pad), width = Width - side - Math.Max(side, SystemInformation.VerticalScrollBarWidth + Theme.S(4)), y = side; // espaço da barra sempre reservado: ela não empurra nada
         int off = AutoScrollPosition.Y;
@@ -854,8 +853,9 @@ class Stack : Pane
         }
         if (AutoScroll) AutoScrollMinSize = new Size(0, y + side); // definir o tamanho liga a rolagem
         if (off < 0 && y + side + off < Height) { AutoScrollPosition = new Point(0, Math.Max(0, y + side - Height)); if (AutoScrollPosition.Y != off) { busy = false; OnLayout(e); } } // encolheu: não sobra vazio embaixo
+        base.OnLayout(e); // só agora: com as larguras antigas ele abriria uma barra horizontal em cima da última linha
         busy = false;
-        foreach (var s in slots) if (s.C.Visible) Trim(s.C);
+        foreach (var s in slots) Trim(s.C);
     }
 }
 
@@ -899,7 +899,7 @@ class Banner : Pane, IMeasure
 
     // o texto quebra em duas linhas antes de encurtar
     int TextLeft { get { return Theme.S(14) + (tone == Tone.Warn ? Theme.S(24) : 0); } }
-    public int HeightFor(int width) { return Math.Max(Theme.S(46), text.HeightFor(width - TextLeft - Theme.S(12) - (Button.Text == "" ? 0 : Button.Width) - (close.Visible ? close.Width + Theme.S(12) : 0)) + Theme.S(12)); }
+    public int HeightFor(int width) { return Math.Max(Theme.S(46), text.HeightFor(width - TextLeft - Theme.S(12) - (Button.Text == "" ? 0 : Button.Width + Theme.S(4)) - (close.Visible ? close.Width + Theme.S(12) : 0)) + Theme.S(12)); }
 
     protected override void OnLayout(LayoutEventArgs e)
     {
@@ -908,9 +908,9 @@ class Banner : Pane, IMeasure
         int x = TextLeft, right = Width - Theme.S(4);
         if (close.Visible) { close.SetBounds(right - close.Width, (Height - close.Height) / 2, close.Width, close.Height); right = close.Left - Theme.S(8); } else right -= Theme.S(8);
         if (action.Visible) { action.Location = new Point(right - action.Width, (Height - action.Height) / 2); right = action.Left - Theme.S(12); }
-        if (inline.Visible) right -= inline.Width;
+        if (inline.Visible) right -= inline.Width + Theme.S(4);
         foreach (var t in new[] { text, time, extra }) { int w = Math.Max(0, Math.Min(t.NeededWidth, right - x)); t.Wrap = t == text && t.NeededWidth > w; int h = t.Wrap ? Math.Min(Height, t.HeightFor(w)) : Height; t.SetBounds(x, (Height - h) / 2, t.Text == "" ? 0 : w, h); if (t.Text != "") x += w + Theme.S(12); }
-        if (inline.Visible) inline.Location = new Point(Math.Min(x - Theme.S(8), Math.Max(0, right - inline.Width)), (Height - inline.Height) / 2);
+        if (inline.Visible) inline.Location = new Point(Math.Min(x - Theme.S(8), right + Theme.S(4)), (Height - inline.Height) / 2);
         Tip.Set(text, text.NeededWidth > text.Width ? text.Text : null);
     }
 

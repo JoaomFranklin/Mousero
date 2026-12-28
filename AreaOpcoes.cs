@@ -48,7 +48,7 @@ class OptionsArea : AreaPane
         right.Controls.Add(all = new Txt(T.AllShortcuts, Theme.Group) { Wrap = false });
         right.Controls.Add(repeated = new Txt("", Theme.Small, Theme.Error) { Wrap = false, TextAlign = ContentAlignment.MiddleRight });
         right.Controls.Add(table = new Table(T.AllShortcuts));
-        table.Add(T.Function, 52); table.Add(T.Key, 28); table.Add(T.AreaTitle, 20, false, 0, Enum.GetValues(typeof(Area)).Cast<Area>().Select(T.AreaName).Concat(new[] { T.General }).ToArray());
+        table.Add(T.Function, 60); table.Add(T.Key, 24); table.Add(T.AreaTitle, 16, false, 0, Enum.GetValues(typeof(Area)).Cast<Area>().Select(T.AreaName).Concat(new[] { T.General }).ToArray());
         table.Paint_ = (row, col) =>
         {
             if (row >= uses.Count) return null;

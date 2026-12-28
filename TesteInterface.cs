@@ -71,6 +71,9 @@ static class InterfaceTest
                         }
                     }
                 }
+                // com um modelo ligado, a faixa de cima ganha um botão e o detalhe, um aviso
+                w.Desk.Ask = text => true; w.Desk.Flip(w.Desk.Items().First(s => s.Id == "quick-scope-cheytac"));
+                foreach (var size in sizes.Concat(between)) { w.Size = new Size(Theme.S(size.Width), Theme.S(size.Height)); w.Go(Area.Catalog); w.AreaOf(Area.Catalog).View("quick-scope-cheytac"); Look(w, "Catalogo-ligado-" + size.Width, end, size.Width < 1200 ? folder : null); }
                 Popups(w, end, folder);
                 LongNames(w, end, folder);
                 w.Finish();
@@ -135,7 +138,23 @@ static class InterfaceTest
         }
     }
 
-    public static void Shot(Form w, string file) { using (var b = new Bitmap(w.Width, w.Height)) { w.DrawToBitmap(b, new Rectangle(Point.Empty, w.Size)); b.Save(file, ImageFormat.Png); } }
+    // DrawToBitmap ignora o recorte (Region) dos controles: aqui se apaga o que a janela não mostra
+    public static void Shot(Form w, string file)
+    {
+        using (var b = new Bitmap(w.Width, w.Height))
+        {
+            w.DrawToBitmap(b, new Rectangle(Point.Empty, w.Size));
+            var corner = w.PointToScreen(Point.Empty); corner.Offset(-w.Left, -w.Top);
+            using (var g = Graphics.FromImage(b))
+                foreach (var c in All(w).Where(c => c.Region != null))
+                {
+                    var box = w.RectangleToClient(c.Parent.RectangleToScreen(Rectangle.Intersect(c.Bounds, c.Parent.ClientRectangle))); box.Offset(corner);
+                    var shown = Rectangle.Round(c.Region.GetBounds(g)); shown.Offset(w.PointToClient(c.PointToScreen(Point.Empty))); shown.Offset(corner);
+                    using (var hidden = new Region(box)) using (var back = new SolidBrush(c.Parent.BackColor)) { hidden.Exclude(shown); g.FillRegion(back, hidden); }
+                }
+            b.Save(file, ImageFormat.Png);
+        }
+    }
 
     static string Name(Control c) { return c.GetType().Name + " \"" + (string.IsNullOrEmpty(c.Text) ? c.AccessibleName : c.Text) + "\""; }
 
@@ -169,11 +188,17 @@ static class InterfaceTest
     static readonly Bitmap paper = new Bitmap(1, 1);
     static string[] mine = new string[0]; // nomes dados pela pessoa: esses podem encurtar
 
+    static bool Mine(string text) { return mine.Any(n => text.Contains(n)); }
+
     static List<Draw.Ink> Painted(Control c)
     {
         var seen = Draw.Seen = new List<Draw.Ink>();
         try { using (var g = Graphics.FromImage(paper)) brush.On(c, g); } finally { Draw.Seen = null; }
-        foreach (var i in seen.Where(i => i.Text != null)) i.At.Inflate(0, -Theme.S(2)); // a letra não ocupa a altura toda da linha
+        foreach (var i in seen.Where(i => i.Text != null))
+        {
+            i.At.Inflate(0, -Theme.S(2)); // a letra não ocupa a altura toda da linha
+            if (Mine(i.Text)) i.At = Rectangle.Intersect(i.At, new Rectangle(i.Room.X, i.At.Y, i.Room.Width, i.At.Height));
+        }
         return seen;
     }
 
@@ -187,14 +212,15 @@ static class InterfaceTest
             foreach (var t in texts)
             {
                 string name = "\"" + t.Text + "\" em " + c.GetType().Name;
-                bool free = mine.Any(n => t.Text.Contains(n));
-                var at = free ? Rectangle.Intersect(t.At, new Rectangle(t.Room.X, t.At.Y, t.Room.Width, t.At.Height)) : t.At;
-                if (!free && t.At.Width > t.Room.Width) Bad("texto cortado: " + name, where + " (" + t.At.Width + " em " + t.Room.Width + ")");
+                var at = t.At;
+                if (t.At.Width > t.Room.Width) Bad("texto cortado: " + name, where + " (" + t.At.Width + " em " + t.Room.Width + ")");
                 if (t.At.Height > t.Room.Height) Bad("texto mais alto que o espaço: " + name, where);
                 foreach (var o in seen.Where(o => o != t && o.At.IntersectsWith(at) && !(o.Frame && o.At.Contains(Rectangle.Inflate(at, Theme.S(2), 0)))))
                     if (o.Text == null || texts.IndexOf(o) > texts.IndexOf(t)) Bad((o.Text != null ? "texto \"" + o.Text + "\"" : o.Frame ? "borda" : "desenho") + " em cima do texto: " + name, where);
                 foreach (var o in over.Where(o => o.Bounds.IntersectsWith(at))) Bad("controle em cima do texto: " + name + " e " + Name(o), where);
-                Edges(c, at, name, where);
+                if (!(c is Txt) || !((Txt)c).Wrap) { Edges(c, at, name, where); continue; }
+                var lines = ((Txt)c).Cuts.ToList(); // parágrafo pode parar entre duas linhas, nunca no meio de uma
+                for (int i = 1; i < lines.Count; i++) if (lines[i] - lines[i - 1] > 2 * Theme.S(2)) Edges(c, Rectangle.Intersect(at, Rectangle.FromLTRB(at.X, lines[i - 1] + Theme.S(2), at.Right, lines[i] - Theme.S(2))), name, where);
             }
             if (c is Table) Heads((Table)c, seen, where);
             if (c is KeyField || c is Btn || c is Choice || c is Toggle || c is Field) Edges(c, c.ClientRectangle, Name(c), where);
@@ -204,6 +230,7 @@ static class InterfaceTest
         {
             var r = c is Toggle ? ((Toggle)c).Track : c.ClientRectangle;
             r.Offset(c.Location); r.Inflate(Theme.S(3), Theme.S(3));
+            if (parent.HorizontalScroll.Visible) Bad("barra de rolagem horizontal: " + Name(parent), where);
             if (!parent.ClientRectangle.Contains(r) && !parent.AutoScroll) Bad("contorno de foco cortado: " + Name(c) + " em " + Name(parent), where);
             foreach (var o in Shown(parent).Where(o => o != c && Real(o).IntersectsWith(r))) Bad("contorno de foco em cima do vizinho: " + Name(c) + " e " + Name(o), where);
         }
@@ -214,15 +241,17 @@ static class InterfaceTest
     static void Edges(Control c, Rectangle at, string name, string where)
     {
         var left = at;
+        string cut = null, near = null;
         for (var p = c; p != null && !(p is Form); p = p.Parent)
         {
             left.Intersect(p.ClientRectangle);
             if (p.Region != null) using (var g = p.CreateGraphics()) left.Intersect(Rectangle.Round(p.Region.GetBounds(g)));
             if (left.Width <= 0 || left.Height <= 0) return;
-            if (left != at) { Bad("cortado pela borda: " + name + " em " + p.GetType().Name, where); return; }
-            if (p != c && p is Pane && ((Pane)p).Frame && !Rectangle.Inflate(p.ClientRectangle, -Theme.S(4), -Theme.S(4)).Contains(at)) { Bad("encostado na moldura: " + name, where); return; }
-            at.Offset(p.Location); left = at;
+            if (left != at && cut == null) cut = "cortado pela borda: " + name + " em " + p.GetType().Name;
+            if (p != c && p is Pane && ((Pane)p).Frame && !Rectangle.Inflate(p.ClientRectangle, -Theme.S(4), -Theme.S(4)).Contains(at)) near = "encostado na moldura: " + name;
+            at.Offset(p.Location); left.Offset(p.Location);
         }
+        if (cut != null || near != null) Bad(cut ?? near, where); // só o que ainda aparece depois de todos os recortes
     }
 
     // cabeçalho começa onde começa o texto das células
@@ -253,7 +282,7 @@ static class InterfaceTest
             var r = Real(c); var room = parent.ClientRectangle;
             if (r.Left < 0 || r.Right > room.Width || !scroll && (r.Top < 0 || r.Bottom > room.Height)) Bad("fora do contêiner: " + Name(c) + " " + r + " em " + Name(parent) + " " + room.Size, where);
             var t = c as Txt;
-            if (t != null && (t.Wrap ? t.HeightFor(t.Width) > t.Height + 1 : t.NeededWidth > t.Width && t.Text != "")) Bad("texto maior que o controle: " + Name(c) + " " + c.Size, where);
+            if (t != null && (t.Wrap ? t.HeightFor(t.Width) > t.Height + 1 : t.NeededWidth > t.Width && t.Text != "" && !Mine(t.Text))) Bad("texto maior que o controle: " + Name(c) + " " + c.Size, where);
             if (c is Btn && ((Btn)c).NeededWidth > c.Width || c is TabBtn && ((TabBtn)c).NeededWidth > c.Width) Bad("texto maior que o botão: " + Name(c), where);
             if (c is KeyField && c.Text != Config.None && Draw.KeysWidth(c.Text) + Theme.S(5) > c.Width) Bad("tecla maior que o campo: " + Name(c), where);
             if (c.TabStop && (c is Btn || c is TextBox || c is Choice || c is Toggle || c is KeyField || c is Slider || c is Table || c is ListBox) && string.IsNullOrEmpty(c.AccessibleName) && string.IsNullOrEmpty(c is Btn ? c.Text : "")) Bad("sem nome acessível: " + c.GetType().Name + " em " + Name(parent), where);

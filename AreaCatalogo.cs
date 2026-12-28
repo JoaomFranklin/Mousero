@@ -448,8 +448,7 @@ class CatalogArea : AreaPane
         int at = rows.FindIndex(s => s.Id == chosenId);
         if (at >= 0 && table.Chosen != at) table.Chosen = at;
         loading = false;
-        int lit = desk.OnCount;
-        count.Text = T.Scripts(rows.Count) + (lit == 0 ? "" : " · " + T.OnNow(lit)); off.Visible = lit > 0;
+        off.Visible = desk.OnCount > 0;
         filters.Text = T.Filters((show == 0 ? 0 : 1) + (weapon == 0 ? 0 : 1) + (order == 0 ? 0 : 1));
         table.Visible = rows.Count > 0; empty.Visible = rows.Count == 0; detail.Visible = rows.Count > 0;
         table.Invalidate();
@@ -660,8 +659,12 @@ class CatalogArea : AreaPane
         foreach (var c_ in new Control[] { search, game, kind, filters }) { c_.Location = new Point(x, y); x = c_.Right + Theme.S(8); }
         int right = Width - Theme.S(16);
         if (off.Visible) { off.Location = new Point(right - off.Width, y); right = off.Left - Theme.S(12); }
-        int w = Math.Min(count.NeededWidth, Math.Max(0, right - x));
-        count.SetBounds(right - w, y, w, h);
+        // sem lugar para tudo, primeiro sai o que o botão Desligar tudo já diz, depois a contagem
+        int lit = desk.OnCount;
+        count.Text = T.Scripts(rows.Count) + (lit == 0 ? "" : " · " + T.OnNow(lit));
+        if (count.NeededWidth > right - x) count.Text = T.Scripts(rows.Count);
+        if (count.NeededWidth > right - x) count.Text = "";
+        count.SetBounds(right - count.NeededWidth, y, count.NeededWidth, h);
         var c = Content;
         int side = Theme.S(Narrow ? 340 : 404);
         listFrame.SetBounds(c.X, c.Y, detail.Visible || rows.Count > 0 ? c.Width - side - Theme.S(12) : c.Width, c.Height);
