@@ -226,7 +226,7 @@ class MainWindow : Form
             TrayArea(Area.Macros), TrayArea(Area.Moves), TrayArea(Area.Look), TrayArea(Area.Catalog), new ToolStripSeparator(),
             Menus.Item(T.StopAll, Host.StopAll), CanDonate ? new ToolStripSeparator() : null, CanDonate ? Menus.Item(T.Donate, () => ShowSupport(false)) : null, new ToolStripSeparator(),
             Menus.Item(T.Quit, () => { quitting = true; Close(); }));
-        tray = new NotifyIcon { Icon = idle, Text = T.TrayIdle, ContextMenuStrip = menu, Visible = true };
+        tray = new NotifyIcon { Icon = idle, Text = T.TrayIdle, ContextMenuStrip = menu, Visible = !Native.Isolated };
         tray.DoubleClick += (s, e) => Open();
 
         beat.Tick += (s, e) => Beat();
@@ -409,6 +409,8 @@ class MainWindow : Form
     // ---- janela ----
 
     // "Abrir minimizado": a primeira exibição é pulada, mas a janela já fica criada para o ícone e o fechamento funcionarem
+    protected override bool ShowWithoutActivation { get { return Native.Isolated; } }
+
     protected override void SetVisibleCore(bool value)
     {
         if (startHidden)

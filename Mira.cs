@@ -434,6 +434,7 @@ class AimHost : Control
 
     void Tick()
     {
+        if (Native.Isolated) return;
         bool target = Foreground.BrowserProblem(settings.Titulo) == null;
         bool wanted = !KeyDialog.Active && (target || player.Busy || capture != null || OwnArea());
         if (wanted && !active) { active = true; Register(); }

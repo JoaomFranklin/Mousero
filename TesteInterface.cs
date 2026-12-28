@@ -48,6 +48,7 @@ static class InterfaceTest
             using (var w = new MainWindow(path))
             {
                 w.MaximumSize = new Size(8000, 8000);
+                w.StartPosition = FormStartPosition.Manual; w.Location = new Point(-30000, 0); w.ShowInTaskbar = false; // fora da tela, sem tirar o foco de ninguém
                 w.Show(); Settle();
                 foreach (var size in new[] { new Size(900, 600), new Size(1180, 760), new Size(1280, 720), new Size(1366, 768), new Size(1920, 1080) })
                 {
