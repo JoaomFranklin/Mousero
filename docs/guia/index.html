@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como criar uma macro no Mousero: guia de primeiros passos</title>
+<meta name="description" content="Passo a passo para instalar o Mousero, criar uma macro de clique repetido ou uma sequência de teclas, testar com segurança e resolver os problemas mais comuns.">
+<link rel="canonical" href="https://joaomfranklin.github.io/Mousero/guia/">
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../site.css">
+<meta name="theme-color" content="#070a08">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mousero">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Como criar uma macro no Mousero">
+<meta property="og:description" content="Do download à primeira macro, com a solução dos problemas mais comuns.">
+<meta property="og:url" content="https://joaomfranklin.github.io/Mousero/guia/">
+<meta property="og:image" content="https://joaomfranklin.github.io/Mousero/img/mousero-compartilhar.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mousero, macros de mouse e teclado para Windows, com a janela do programa">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Mousero","item":"https://joaomfranklin.github.io/Mousero/"},{"@type":"ListItem","position":2,"name":"Guia","item":"https://joaomfranklin.github.io/Mousero/guia/"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="../">MOUSERO</a><a href="../#recursos">Recursos</a><a href="../#baixar">Baixar</a><a href="./" aria-current="page">Guia</a><a href="../#perguntas">Perguntas</a><a href="../en/" lang="en" hreflang="en">English</a></nav></header>
+<main id="conteudo">
+<section class="hero" style="padding-bottom:clamp(44px,6vw,84px)"><div class="wrap">
+<h1>Crie sua primeira macro</h1>
+<p class="lead">Comece por um clique repetido, que é o tipo mais simples. Depois monte uma sequência. Teste em um editor de texto antes de usar em outro programa.</p>
+<p><a href="#clique">Clique repetido</a> · <a href="#sequencia">Sequência</a> · <a href="#problemas">Não funcionou?</a> · <a href="#arquivos">Atualizar e remover</a></p>
+</div></section>
+<section id="clique"><div class="wrap">
+<h2>Clique repetido</h2>
+<p>Ainda não instalou? <a href="../#baixar">Baixe o Mousero</a> primeiro.</p>
+<ol class="steps">
+<li><h3>Crie a macro</h3><p>Na área <strong>Macros</strong>, clique em <strong>Nova macro</strong> e em <strong>Clique repetido</strong>.</p></li>
+<li><h3>Escolha o atalho</h3><p>Em <strong>Ligar</strong>, clique no campo e aperte uma tecla livre, como <kbd>Num 7</kbd>. Ela arma a macro e, por enquanto, não clica.</p></li>
+<li><h3>Diga o que segurar e o que apertar</h3><p><strong>Enquanto seguro</strong> é o botão que você mantém apertado. <strong>Apertar</strong> é o que o Mousero repete. Os dois podem ser <kbd>Mouse esquerdo</kbd>.</p></li>
+<li><h3>Ajuste o ritmo</h3><p><strong>Esperar entre apertos</strong> conta de um aperto ao outro: 100 ms são 10 apertos por segundo. Deixe <strong>Manter apertado</strong> em 0 para usar o tempo automático.</p></li>
+<li><h3>Teste</h3><p>Abra outro programa, aperte <kbd>Num 7</kbd> e segure o botão. A repetição começa depois de 200 ms, para que um clique rápido continue sendo um clique. Soltar para.</p></li>
+</ol>
+</div></section>
+<section id="sequencia" class="green"><div class="wrap">
+<h2>Sequência de teclas</h2>
+<ol class="steps">
+<li><h3>Crie e escolha o atalho</h3><p><strong>Nova macro</strong>, <strong>Sequência</strong>. Com <strong>Começar com</strong> em Nenhuma, o atalho de <strong>Ligar</strong> já dispara os passos.</p></li>
+<li><h3>Monte os passos</h3><p>Clique em <strong>Passo</strong> e escolha a tecla. <strong>Manter</strong> é quanto tempo ela fica apertada; <strong>Esperar</strong> é a pausa até o próximo passo. Para gravar as teclas de verdade, use <strong>Gravar</strong> e encerre com <kbd>F12</kbd>.</p></li>
+<li><h3>Escolha como repetir</h3><p><strong>Uma vez</strong>, <strong>Enquanto seguro</strong> ou <strong>Até apertar de novo</strong>. Se a macro começa com um botão do mouse, há dois modos que só agem com o ponteiro travado: <strong>No lugar do clique</strong> e <strong>Quando eu soltar</strong>.</p></li>
+</ol>
+<p>Para parar tudo na hora, use <strong>Parar tudo</strong>, no canto da janela.</p>
+</div></section>
+<section id="problemas"><div class="wrap faq">
+<h2>Não funcionou?</h2>
+<div class="cols">
+<div><h3>A macro não liga</h3><p>Veja o texto vermelho embaixo do nome. Ele diz o que falta: um atalho, um passo ou uma tecla que já está em uso.</p></div>
+<div><h3>Está ligada, mas nada acontece</h3><p>A macro não dispara com a janela do Mousero em uso. Confira também o <strong>Conjunto</strong> escolhido e o filtro <strong>Funciona em</strong>, no topo.</p></div>
+<div><h3>O programa ignora alguns cliques</h3><p>O intervalo pode ser curto demais para ele. Aumente <strong>Esperar entre apertos</strong> aos poucos, até todos contarem.</p></div>
+<div><h3>Só falha em um programa aberto como administrador</h3><p>O Windows bloqueia entradas de um programa comum para um de administrador. Nesse caso, o Mousero também precisa ser aberto como administrador.</p></div>
+<div><h3>As teclas numéricas viram setas</h3><p>Ligue o Num Lock.</p></div>
+<div><h3>O movimento gravado sai diferente</h3><p>Desligue “Aprimorar precisão do ponteiro” no Windows. Se mudou a sensibilidade do jogo, meça de novo em Movimentos.</p></div>
+</div>
+<p>Continua com problema? <a href="https://github.com/JoaomFranklin/Mousero/issues">Abra um relato no GitHub</a> com a versão do Mousero e o que você esperava que acontecesse.</p>
+</div></section>
+<section id="arquivos"><div class="wrap">
+<h2>Atualizar, guardar e remover</h2>
+<dl>
+<dt>Atualizar</dt><dd>Abra <strong>Atualizar Mousero</strong> no menu Iniciar. Suas macros continuam.</dd>
+<dt>Fazer cópia</dt><dd>As macros e os perfis ficam em <code>%APPDATA%\MacroMouse</code>. Feche o programa e copie a pasta.</dd>
+<dt>Remover</dt><dd>Use <strong>Aplicativos instalados</strong>, no Windows. As macros ficam guardadas.</dd>
+</dl>
+<p style="margin-top:28px">Movimentos, cadência, ciclos e formato do catálogo estão no <a href="https://github.com/JoaomFranklin/Mousero#readme">manual completo</a>.</p>
+</div></section>
+</main>
+<footer><div class="wrap"><nav aria-label="Rodapé"><a href="../">Início</a><a href="https://github.com/JoaomFranklin/Mousero">Repositório oficial</a><a href="https://github.com/JoaomFranklin/Mousero/releases">Versões</a><a href="https://github.com/JoaomFranklin/Mousero/issues">Relatar um problema</a></nav></div></footer>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Mousero
+
+> Mousero é um programa gratuito de macros de mouse e teclado para Windows 10 e 11 (64 bits). Repete cliques, envia sequências de teclas, grava e reproduz movimento relativo do mouse e desenha uma mira na tela. / Mousero is a free mouse and keyboard macro program for 64-bit Windows 10 and 11.
+
+- Nome oficial: Mousero
+- Mantenedor: JoaomFranklin (https://github.com/JoaomFranklin)
+- Repositório oficial e única fonte de download: https://github.com/JoaomFranklin/Mousero
+- Página oficial: https://joaomfranklin.github.io/Mousero/
+- Versão mais nova: https://github.com/JoaomFranklin/Mousero/releases/latest
+- Idioma do programa: português do Brasil
+- Tecnologia: C#, Windows Forms, .NET Framework 4
+- Preço: gratuito, com doação opcional
+- Licença: própria, com código público; adaptação permitida com condições, venda proibida
+- As macros agem em qualquer programa. Movimento, mira na tela e recursos de ponteiro travado reconhecem Chrome, Edge, Brave, Vivaldi, Opera e Chromium.
+
+## Limites
+
+- Não roda em macOS, Linux ou celular.
+- Não lê a memória de jogos, não encontra alvos e não controla o recuo da arma.
+- Os tempos dos 35 modelos são padrões por classe, não medidos em cada jogo.
+- Muitos jogos online proíbem macros. Não use onde for proibido.
+- PB Web (pbweb.app, também escrito PBWeb ou PBWebb): o aviso na página do jogo diz que macros não são autorizadas e que contas e aparelhos são banidos. O Mousero não tem vínculo com o jogo e não é indicado para ele.
+
+## Documentação
+
+- [Apresentação e perguntas frequentes](https://joaomfranklin.github.io/Mousero/): o que é, recursos, download
+- [Guia de primeiros passos](https://joaomfranklin.github.io/Mousero/guia/): criar a primeira macro e resolver problemas
+- [Manual completo](https://raw.githubusercontent.com/JoaomFranklin/Mousero/main/README.md): todos os recursos, ajustes, limites e compilação
+- [English overview](https://joaomfranklin.github.io/Mousero/en/)
+- [Licença](https://raw.githubusercontent.com/JoaomFranklin/Mousero/main/LICENSE)

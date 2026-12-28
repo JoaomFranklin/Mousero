@@ -1,8 +1,8 @@
-<h1 align="center"><img src="docs/topo.svg" width="100%" alt="Mousero"></h1>
+<h1 align="center"><img src="docs/topo.svg" width="100%" alt="Mousero: macros de mouse e teclado para Windows"></h1>
 
 <p align="center">
-Macros de mouse e teclado para Windows, com reprodução de movimento <b>relativo</b><br>
-para jogos de navegador com ponteiro travado (Pointer Lock).
+O <b>Mousero</b> é um programa gratuito de macros de mouse e teclado para Windows 10 e 11.<br>
+Repete cliques, aperta teclas em sequência e reproduz movimento <b>relativo</b>, que funciona em jogos de navegador com ponteiro travado (Pointer Lock).
 </p>
 
 <p align="center">
@@ -17,10 +17,10 @@ para jogos de navegador com ponteiro travado (Pointer Lock).
 </p>
 
 <p align="center">
-<a href="#instalar">Instalar</a> · <a href="#a-janela">A janela</a> · <a href="#limites">Limites</a> · <a href="#compilar">Compilar</a> · <a href="#apoie-o-projeto">Apoiar</a>
+<a href="https://joaomfranklin.github.io/Mousero/"><b>Site oficial</b></a> · <a href="#instalar">Instalar</a> · <a href="https://joaomfranklin.github.io/Mousero/guia/">Primeiros passos</a> · <a href="#manual">Manual</a> · <a href="#limites">Limites</a> · <a href="#perguntas-frequentes">Perguntas</a> · <a href="#compilar">Compilar</a> · <a href="#apoie-o-projeto">Apoiar</a> · <a href="README.en.md">English</a>
 </p>
 
-<img src="docs/macros.png" width="100%" alt="Área Macros: lista de macros à esquerda e os passos da sequência à direita">
+<img src="docs/img/mousero-editor-de-macros.png" width="100%" alt="Área Macros: lista de macros à esquerda e os passos da sequência à direita">
 
 <table>
 <tr>
@@ -59,6 +59,12 @@ X, cruz ou T por cima do jogo, com cor, tamanho e posição por perfil.
 </tr>
 </table>
 
+## Para quem é
+
+Para quem repete a mesma ação muitas vezes no mouse ou no teclado, em qualquer programa do Windows. Movimentos, mira na tela e ciclo de disparo foram feitos para jogos de tiro em navegador, porque gravam o quanto o mouse andou, e não a posição do cursor.
+
+**Jogos online:** muitos proíbem macros e podem banir a conta. Leia as regras e não use onde for proibido. O PB Web (também escrito PBWeb ou PBWebb), por exemplo, avisa na própria página que não autoriza macros e bane contas e aparelhos: o Mousero não tem vínculo com ele e não é indicado para ele.
+
 ## <img src="docs/icones/baixar.svg" width="32" align="top" alt="" hspace="6">Instalar
 
 [Baixe o `Instalador-Atualizador.Mousero.exe`](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador-Atualizador.Mousero.exe) e abra. Ele baixa a versão mais nova, instala e cria o ícone na área de trabalho. Para atualizar, abra o mesmo arquivo de novo ou use **Atualizar Mousero** no menu Iniciar.
@@ -70,6 +76,10 @@ Se o Windows mostrar um aviso azul (o programa não tem assinatura digital paga)
 Precisa de Windows 10 ou 11 de 64 bits. Não pede administrador: instala só para o seu usuário, em `%LOCALAPPDATA%\Programs\Mousero`. Para remover, use **Aplicativos instalados** no Windows; suas macros ficam guardadas.
 
 Prefere sem instalar? Baixe o [Mousero.zip](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Mousero.zip), extraia e abra o `Mousero.exe`.
+
+## Manual
+
+As cinco áreas do programa, com todos os ajustes e tempos.
 
 ## <img src="docs/icones/janela.svg" width="32" align="top" alt="" hspace="6">A janela
 
@@ -143,7 +153,7 @@ Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Só aparec
 - Com a mira ligada, F11 deixa de ser a tela cheia do navegador. Entre em tela cheia antes, ou troque o atalho.
 - Os ajustes ficam na área **Mira fixa**, com a prévia ao lado. **Copiar código** e **Colar código** levam a mira de um lugar para outro.
 
-![Mira fixa](docs/mira-fixa.png)
+![Área Mira fixa: prévia da cruz e controles de forma e cor](docs/img/mousero-mira-na-tela.png)
 
 | Ajuste | Faixa | Padrão |
 |---|---|---|
@@ -207,7 +217,7 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 
 São 35 modelos prontos, que funcionam sem internet. O catálogo é uma biblioteca: nada do que você faz altera um modelo.
 
-![Catálogo](docs/catalogo.png)
+![Catálogo de modelos: lista à esquerda, instruções e tempos à direita](docs/img/mousero-catalogo-de-modelos.png)
 
 1. Procure por nome, arma ou tipo e selecione.
 2. Para usar como está, ligue a chave na linha: o modelo passa a valer no perfil em uso. Os da internet mostram **Baixar e usar**: um clique baixa e liga. No jogo ele começa sozinho; **Como usar** diz o que segurar. A mira fixa que você já usa é mantida.
@@ -293,13 +303,25 @@ Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço an
 - Os botões laterais do mouse também chegam ao navegador.
 - Se o navegador rodar como administrador, o Mousero também precisa.
 
+## Perguntas frequentes
+
+**O Mousero mira sozinho ou controla o recuo?** Não. Ele repete cliques, teclas e movimentos definidos por você. Não lê a memória do jogo nem encontra alvos.
+
+**Em quais navegadores funciona?** As macros agem em qualquer programa. Movimentos, mira na tela e o que depende do ponteiro travado reconhecem Chrome, Edge, Brave, Vivaldi, Opera e Chromium.
+
+**Funciona no Mac, no Linux ou no celular?** Não, só no Windows.
+
+**Uma macro não dispara. E agora?** Veja [Não funcionou?](https://joaomfranklin.github.io/Mousero/guia/#problemas), no guia.
+
+Outras respostas estão no [site](https://joaomfranklin.github.io/Mousero/#perguntas).
+
 ## <img src="docs/icones/codigo.svg" width="32" align="top" alt="" hspace="6">Compilar
 
 `compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Instalador-Atualizador Mousero.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
 Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 60 s). Para rodar por partes ao mesmo tempo: `--test macros`, `motor`, `tela`, `catalogo` ou `cadencia`.
 Interface: `Mousero.exe --test interface` abre as cinco áreas em três tamanhos e quatro escalas e lista só as falhas de layout; `--test percursos` usa a janela por teclado e botões.
 
-Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com três arquivos: `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro), `Instalador-Atualizador Mousero.exe` (o GitHub troca o espaço por ponto) e uma cópia dele chamada `Instalador.exe`, para os links antigos. Quem já instalou depende só do nome `Mousero.zip`, do `Mousero.exe` dentro dele e da etiqueta `vX.Y.Z`: não mude nenhum dos três.
+Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com três arquivos: `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro), `Instalador-Atualizador Mousero.exe` (o GitHub troca o espaço por ponto) e uma cópia dele chamada `Instalador.exe`, para os links antigos. O site em `docs\` é publicado pelo GitHub Pages a cada envio à `main` e aponta sempre para a versão mais nova; ao mudar uma página, atualize a data dela em `docs\sitemap.xml`. Quem já instalou depende só do nome `Mousero.zip`, do `Mousero.exe` dentro dele e da etiqueta `vX.Y.Z`: não mude nenhum dos três.
 
 <details>
 <summary><b>O que cada arquivo faz e onde ficam os dados</b></summary>
@@ -373,4 +395,11 @@ O QR e o código são fixos: o programa confere os dois e, se forem trocados, a 
 
 ## <img src="docs/icones/licenca.svg" width="32" align="top" alt="" hspace="6">Licença
 
-Código aberto para ler, usar e adaptar, com uma condição: o QR Code e a chave Pix de doação não podem ser trocados nem removidos em cópias distribuídas. Veja [LICENSE](LICENSE).
+O código é público para ler, usar e adaptar de graça, com três condições: não trocar nem remover o QR Code e a chave Pix de doação em cópias distribuídas, manter esta licença e o link do repositório (dizendo que a cópia foi modificada) e não vender. O texto que vale é o de [LICENSE](LICENSE).
+
+## Links oficiais
+
+- Site: https://joaomfranklin.github.io/Mousero/
+- Repositório: https://github.com/JoaomFranklin/Mousero
+- Versões e códigos SHA-256: https://github.com/JoaomFranklin/Mousero/releases
+- Problemas e sugestões: https://github.com/JoaomFranklin/Mousero/issues
