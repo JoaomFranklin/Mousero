@@ -403,9 +403,11 @@ class CalibratorForm : Dialog
         timer.Tick += (s, e) => Progress();
     }
 
+    public void Fill() { ShowWeapons(); ShowAreas(); }
+
     public void Open()
     {
-        ShowWeapons(); ShowAreas();
+        Fill();
         Theme.Fit(this, Screen.FromPoint(Cursor.Position).WorkingArea);
         Show(); WindowState = FormWindowState.Normal; Activate();
     }

@@ -911,35 +911,43 @@ class Dialog : Form
     }
     protected readonly HashSet<Btn> Gone = new HashSet<Btn>();
 
+    protected override bool ShowWithoutActivation { get { return Native.Isolated; } }
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(Handle); }
     protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape && !e.Handled) { e.Handled = true; End(DialogResult.Cancel); } base.OnKeyDown(e); }
 
     // um texto só, como renomear; null = cancelou
     public static string Prompt(IWin32Window owner, string title, string label, string value, string verb)
     {
-        using (var d = new Dialog(title, 420, 128))
-        {
-            var box = new Field(label); box.Box.Text = value; box.Box.MaxLength = 60; box.Width = Theme.S(280);
-            d.Body.Add(new Line_(label, box, 72));
-            var yes = d.Button(verb, Look.Primary, () => { if (box.Box.Text.Trim() == "") box.Invalid = true; else d.DialogResult = DialogResult.OK; });
-            d.Button(T.Cancel, Look.Secondary, () => d.DialogResult = DialogResult.Cancel);
-            d.AcceptButton = yes; d.ActiveControl = box.Box; box.Box.SelectAll();
-            return d.ShowDialog(owner) == DialogResult.OK ? box.Box.Text.Trim() : null;
-        }
+        Field box;
+        using (var d = ForName(title, label, value, verb, out box)) return d.ShowDialog(owner) == DialogResult.OK ? box.Box.Text.Trim() : null;
+    }
+
+    public static Dialog ForName(string title, string label, string value, string verb, out Field field)
+    {
+        var d = new Dialog(title, 420, 128);
+        var box = field = new Field(label); box.Box.Text = value; box.Box.MaxLength = 60; box.Width = Theme.S(280);
+        d.Body.Add(new Line_(label, box, 72));
+        var yes = d.Button(verb, Look.Primary, () => { if (box.Box.Text.Trim() == "") box.Invalid = true; else d.DialogResult = DialogResult.OK; });
+        d.Button(T.Cancel, Look.Secondary, () => d.DialogResult = DialogResult.Cancel);
+        d.AcceptButton = yes; d.ActiveControl = box.Box; box.Box.SelectAll();
+        return d;
     }
 
     // true = a pessoa escolheu o verbo
     public static bool Ask(IWin32Window owner, string title, string text, string verb, string cancel = null)
     {
+        using (var d = ForQuestion(title, text, verb, cancel)) return d.ShowDialog(owner) == DialogResult.Yes;
+    }
+
+    public static Dialog ForQuestion(string title, string text, string verb, string cancel = null)
+    {
         int width = 440, room = Theme.S(width - 2 * Theme.Margin - 8);
-        using (var d = new Dialog(title, width, 60) { TopMost = true })
-        {
-            d.ClientSize = new Size(d.ClientSize.Width, Draw.Height(text, Theme.Body, room) + Theme.S(2 * Theme.Margin + Theme.Control + 24));
-            d.Body.Add(new Txt(text));
-            var yes = d.Button(verb, Look.Primary, () => d.DialogResult = DialogResult.Yes);
-            if (cancel != "") d.Button(cancel ?? T.Cancel, Look.Secondary, () => d.DialogResult = DialogResult.Cancel);
-            d.ActiveControl = yes; d.AcceptButton = yes;
-            return d.ShowDialog(owner) == DialogResult.Yes;
-        }
+        var d = new Dialog(title, width, 60) { TopMost = true };
+        d.ClientSize = new Size(d.ClientSize.Width, Draw.Height(text, Theme.Body, room) + Theme.S(2 * Theme.Margin + Theme.Control + 24));
+        d.Body.Add(new Txt(text));
+        var yes = d.Button(verb, Look.Primary, () => d.DialogResult = DialogResult.Yes);
+        if (cancel != "") d.Button(cancel ?? T.Cancel, Look.Secondary, () => d.DialogResult = DialogResult.Cancel);
+        d.ActiveControl = yes; d.AcceptButton = yes;
+        return d;
     }
 }

@@ -91,22 +91,24 @@ static class InterfaceTest
     {
         w.Size = new Size(Theme.S(900), Theme.S(600));
         var some = Config.KeyMap.Keys.Where(k => k != "Esc").ToList();
+        Field name;
         var forms = new Dictionary<string, Func<Form>> {
             { "Janela-conjuntos", () => new SetShortcuts(w.Host) }, { "Janela-programa", () => new WhereDialog(w.Host) },
             { "Janela-tecla", () => new KeyDialog(T.TurnOn, Config.Shortcuts, "Ctrl+F6") }, { "Janela-tecla-lista", () => new KeyDialog(T.WhileHolding, some, "Mouse esquerdo") },
-            { "Janela-cadencia", () => new CalibratorForm(w.Host.Aim, w.Host.Aim.Settings, () => { }, () => null) } };
+            { "Janela-cadencia", () => { var c = new CalibratorForm(w.Host.Aim, w.Host.Aim.Settings, () => { }, () => null); c.Fill(); return c; } },
+            { "Janela-nome", () => Dialog.ForName(T.RenameTitle, T.Name, "Troca rápida", T.Rename, out name) },
+            { "Janela-pergunta", () => Dialog.ForQuestion(T.ReplaceTitle, T.Replace("Fuzil", "Quick Scope Cheytac M200"), T.ReplaceVerb) },
+            { "Janela-conflito", () => Dialog.ForQuestion(T.ConflictTitle, T.Conflict("Fuzil", T.TheCycle, "Mouse esquerdo"), T.TurnOffOther) } };
+        if (w.CanDonate) forms["Janela-apoio"] = () => new SupportForm(Support.Qr(), Support.Code(), null, true);
         foreach (var f in forms)
             using (var d = f.Value())
             {
-                if (d is CalibratorForm) ((CalibratorForm)d).Open(); else d.Show(w);
+                d.StartPosition = FormStartPosition.Manual; d.Location = w.Location; d.ShowInTaskbar = false; // como a janela principal: fora da tela e sem foco, nunca ShowDialog
+                d.Show();
                 if (f.Key.EndsWith("lista")) d.Controls.Cast<Control>().SelectMany(c => c.Controls.Cast<Control>()).OfType<Btn>().First(b => b.Text == T.FromList).PerformClick();
                 Look(d, f.Key, end, folder);
                 if (d is CalibratorForm) ((CalibratorForm)d).Shutdown();
             }
-        if (w.CanDonate) Modal("Janela-apoio", end, folder, () => w.ShowSupport(false));
-        Modal("Janela-nome", end, folder, () => Dialog.Prompt(w, T.RenameTitle, T.Name, "Troca rápida", T.Rename));
-        Modal("Janela-pergunta", end, folder, () => Dialog.Ask(w, T.ReplaceTitle, T.Replace("Fuzil", "Quick Scope Cheytac M200"), T.ReplaceVerb));
-        Modal("Janela-conflito", end, folder, () => Dialog.Ask(w, T.ConflictTitle, T.Conflict("Fuzil", T.TheCycle, "Mouse esquerdo"), T.TurnOffOther));
 
         var menus = new Dictionary<string, ContextMenuStrip> { { "Menu-macro", Menus.Make(((MacrosArea)w.AreaOf(Area.Macros)).Actions()) }, { "Menu-perfil", Menus.Make(((MovesArea)w.AreaOf(Area.Moves)).Actions()) },
             { "Menu-nova", Menus.Make(Menus.Item(T.Repeat, () => { }, null, true, T.RepeatHelp), Menus.Item(T.Sequence, () => { }, null, true, T.SequenceHelp)) } };
@@ -117,24 +119,6 @@ static class InterfaceTest
                 foreach (var i in Painted(m.Value).Where(i => i.Text != null && (i.At.Width > i.Room.Width + 1 || i.At.Height > i.Room.Height + 1))) Bad("texto cortado: \"" + i.Text + "\" no menu", m.Key + end);
                 if (folder != null) using (var b = new Bitmap(m.Value.Width, m.Value.Height)) { m.Value.DrawToBitmap(b, m.Value.ClientRectangle); b.Save(Path.Combine(folder, m.Key + ".png"), ImageFormat.Png); }
             }
-    }
-
-    static void Modal(string name, string end, string folder, Action open)
-    {
-        var before = Application.OpenForms.Cast<Form>().ToList();
-        bool done = false;
-        using (var t = new Timer { Interval = 30 })
-        {
-            t.Tick += (s, e) =>
-            {
-                var f = Application.OpenForms.Cast<Form>().FirstOrDefault(x => !before.Contains(x));
-                if (f == null) return;
-                t.Stop(); done = true;
-                try { Look(f, name, end, folder); } finally { f.Close(); }
-            };
-            t.Start(); open();
-        }
-        if (!done) Bad("a janela não abriu", name + end);
     }
 
     // nome comprido encurta, mas não empurra nem cobre o resto
