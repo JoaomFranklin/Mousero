@@ -391,8 +391,8 @@ class CalibratorForm : Dialog
         weapon = new Choice(T.Weapon, 260, new string[0], i => aim.SelectProfile((string)weapon.Items[i]));
         Body.Add(new Line_(T.Weapon, weapon, 130), 16);
         Body.Add(new Line_(T.Magazine, new NumField(T.Magazine, 0, 200, 0, () => settings.Pente, v => { settings.Pente = (int)v; saveSettings(); }), 130, T.Shots, T.MagazineHelp));
-        ammo = Body.Add(new Line_(T.AmmoArea, new Bar(8, new Btn(T.Mark, Look.Secondary, () => Mark(true)), new Btn(T.Clear, Look.Secondary, () => { settings.Municao = null; saveSettings(); ShowAreas(); })) { Room = 0, Width = Theme.S(190) }, 130));
-        target = Body.Add(new Line_(T.WallArea, new Bar(8, new Btn(T.Mark, Look.Secondary, () => Mark(false))) { Room = 0, Width = Theme.S(100) }, 130));
+        ammo = Body.Add(new Line_(T.AmmoArea, new Bar(8, new Btn(T.Mark, Look.Secondary, () => Mark(true)), new Btn(T.Clear, Look.Secondary, () => { settings.Municao = null; saveSettings(); ShowAreas(); })) { Width = Theme.S(190) }, 130));
+        target = Body.Add(new Line_(T.WallArea, new Bar(8, new Btn(T.Mark, Look.Secondary, () => Mark(false))) { Width = Theme.S(100) }, 130));
         trim = new Toggle(T.MeasureTrim, null);
         Body.Add(new Line_(T.MeasureTrim, trim, 130, "", T.MeasureTrimHelp));
         Body.Add(progress, 16); Body.Add(state); Body.Add(report, 12);

@@ -48,7 +48,7 @@ class OptionsArea : AreaPane
         right.Controls.Add(all = new Txt(T.AllShortcuts, Theme.Group) { Wrap = false });
         right.Controls.Add(repeated = new Txt("", Theme.Small, Theme.Error) { Wrap = false, TextAlign = ContentAlignment.MiddleRight });
         right.Controls.Add(table = new Table(T.AllShortcuts));
-        table.Add(T.Function, 52); table.Add(T.Key, 28); table.Add(T.AreaTitle, 20);
+        table.Add(T.Function, 52); table.Add(T.Key, 28); table.Add(T.AreaTitle, 20, false, 0, Enum.GetValues(typeof(Area)).Cast<Area>().Select(T.AreaName).Concat(new[] { T.General }).ToArray());
         table.Paint_ = (row, col) =>
         {
             if (row >= uses.Count) return null;
@@ -64,7 +64,7 @@ class OptionsArea : AreaPane
 
     static void Commit(Field f, Action save)
     {
-        f.Box.Leave += (s, e) => save();
+        f.Box.LostFocus += (s, e) => save();
         f.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { save(); e.Handled = e.SuppressKeyPress = true; } };
     }
 
@@ -95,6 +95,7 @@ class OptionsArea : AreaPane
             var u = uses[i];
             table[0, i].Value = u.Function; table[1, i].Value = u.Key; table[2, i].Value = u.Area == Area.Options ? T.General : T.AreaName(u.Area);
         }
+        table.FitKeys(1, uses.Select(u => u.Key));
         repeated.Text = T.RepeatedCount(clashes.Select(u => u.Key).Distinct().Count());
         table.Invalidate();
         PerformLayout();
@@ -106,7 +107,7 @@ class OptionsArea : AreaPane
         if (table == null || Width < 50) return;
         PlaceTitle();
         var c = Content;
-        int w = (c.Width - Theme.S(12)) * 49 / 100;
+        int w = (c.Width - Theme.S(12)) * (Narrow ? 46 : 49) / 100;
         left.SetBounds(c.X, c.Y, w, c.Height); form.SetBounds(1, 1, w - 2, c.Height - 2);
         right.SetBounds(c.X + w + Theme.S(12), c.Y, c.Width - w - Theme.S(12), c.Height);
         int head = Theme.S(44), note = repeated.NeededWidth;

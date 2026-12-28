@@ -67,7 +67,7 @@ class Swatches : Pane, IMeasure
     }
     public Color Chosen { set { if (value == chosen) return; chosen = value; foreach (var s in all) s.Checked = s.Color.ToArgb() == value.ToArgb(); Invalidate(); } }
     public int HeightFor(int width) { return Theme.S(30); }
-    protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); if (all != null) for (int i = 0; i < all.Length; i++) all[i].Location = new Point(Theme.S(2) + i * Math.Min(Theme.S(32), (Width - Theme.S(30)) / 6), Theme.S(2)); }
+    protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); if (all != null) for (int i = 0; i < all.Length; i++) all[i].Location = new Point(Inner.X + Theme.S(2) + i * Math.Min(Theme.S(32), (Inner.Width - Theme.S(30)) / 6), Inner.Y + Theme.S(2)); }
     protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); foreach (var s in all.Where(s => s.Checked)) using (var p = new Pen(Theme.Text)) { var r = s.Bounds; r.Inflate(2, 2); e.Graphics.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1); } }
 }
 
@@ -117,7 +117,7 @@ class LookArea : AreaPane
         form.Add(new Line_(T.ReadyColors, swatches, 128));
         hex = new Field(T.ColorCode) { Width = Theme.S(100) }; hex.Box.Font = Theme.Mono; hex.Box.MaxLength = 7;
         hexLine = form.Add(new Line_(T.ColorCode, hex, 128));
-        hex.Box.Leave += (s, e) => TakeHex();
+        hex.Box.LostFocus += (s, e) => TakeHex();
         hex.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) TakeHex(); else if (e.KeyCode == Keys.Escape) { hex.Box.Text = Aim.Current.MiraCorHex; hexLine.Error = null; } else return; e.Handled = e.SuppressKeyPress = true; };
         Bar_(T.Opacity, 30, 100, "%", p => p.MiraOpacidade, (p, v) => p.MiraOpacidade = v);
         rgb = form.Begin(new Fold("rgb", T.RedGreenBlue));

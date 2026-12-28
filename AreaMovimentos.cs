@@ -69,13 +69,13 @@ class TraceView : Control
                 g.DrawLine(i == 0 ? zero : line, x, Theme.S(10), x, Height - foot);
                 var text = (i * unit).ToString("0.##");
                 int size = Draw.Width(text, Theme.Small);
-                Draw.Text(g, text, Theme.Small, Theme.Dim, new Rectangle(x - size / 2, Height - foot + Theme.S(2), size, Theme.S(16)));
+                if (x - size / 2 >= axis - Theme.S(4) && x + size / 2 <= Width - Theme.S(6)) Draw.Text(g, text, Theme.Small, Theme.Dim, new Rectangle(x - size / 2, Height - foot + Theme.S(2), size, Theme.S(16)));
             }
             for (int i = (int)Math.Ceiling((Theme.S(10) - oy) / scale / unit); oy + i * unit * scale < Height - foot; i++)
             {
                 int y = (int)(oy + i * unit * scale);
                 g.DrawLine(i == 0 ? zero : line, axis, y, Width, y);
-                Draw.Text(g, (i * unit).ToString("0.##"), Theme.Small, Theme.Dim, new Rectangle(Theme.S(12), y - Theme.S(8), axis - Theme.S(12), Theme.S(16)));
+                if (y + Theme.S(8) <= Height - foot) Draw.Text(g, (i * unit).ToString("0.##"), Theme.Small, Theme.Dim, new Rectangle(Theme.S(12), y - Theme.S(8), axis - Theme.S(12), Theme.S(16)));
             }
             g.SmoothingMode = SmoothingMode.AntiAlias;
             if (planned.Length > 1) g.DrawLines(path, planned.Select(at).ToArray());
@@ -164,7 +164,7 @@ class MovesArea : AreaPane
         aloneLine.Reload = () => alone.Show(Aim.Current.Ligado);
         binds.Add(new Bind { Line = aloneLine, Changed = () => false, Tab = u });
         u.Group(T.ShortcutsGroup);
-        Shortcut(u, "Iniciar", T.StartStop); Shortcut(u, "Pausar", T.Pause);
+        Shortcut(u, "Iniciar", T.StartStop); Shortcut(u, "Pausar", T.Pause); Shortcut(u, "Gravar", T.Record);
         u.Group(T.Playback);
         mode = Pick(u, T.Mode, T.PlayModes, p => (int)p.Modo, (p, v) => p.Modo = (PlayMode)v);
         Key(u, "Gatilho", T.WhileHolding, p => p.Gatilho, (p, v) => p.Gatilho = v, p => p.Modo == PlayMode.Segurar ? null : T.OnlyMode(PlayMode.Segurar));
@@ -181,7 +181,7 @@ class MovesArea : AreaPane
 
         timesTitle = u.Group(T.TimesTitle);
         times = new Table(T.TimesTitle) { EditMode = DataGridViewEditMode.EditOnF2 };
-        times.Add(T.KeyOrButton, 48).ReadOnly = true; times.Add(T.StartsAt, 28, true); times.Add(T.HoldMs, 28, true);
+        times.Add(T.KeyOrButton, 48).ReadOnly = true; times.Add(T.StartsAt, 28, true); times.Add(T.HoldMs, 28, true); times.FitKeys(0, new[] { "Mouse esquerdo" });
         times.Paint_ = (row, col) => row >= presses.Count ? null : col == 0 ? new Table.Cell { Keys = Armed.KeyName(presses[row].Down.Key) } : new Table.Cell { Text = Convert.ToString(times[col, row].Value), Font = Theme.Mono, Color = Locked ? Theme.Off : Theme.Text };
         times.CellEndEdit += TimeEdited; times.KeyDown += TimeKey;
         times.CellClick += (s, e) => { if (e.RowIndex >= 0 && e.ColumnIndex > 0 && !Locked) times.BeginEdit(true); };
