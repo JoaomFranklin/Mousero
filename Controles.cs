@@ -11,6 +11,7 @@ using System.Windows.Forms;
 
 interface IRing { }                                    // recebe o contorno de foco
 interface IMeasure { int HeightFor(int width); }       // altura depende da largura
+interface ICut { IEnumerable<int> Cuts { get; } }       // alturas em que a rolagem pode parar sem fatiar uma linha
 interface IField { bool Usable { set; } bool Invalid { set; } }
 
 // O contorno de foco fica 2 px para fora do controle, então quem desenha é o painel em volta.
@@ -54,19 +55,11 @@ class Pane : Panel
         }
     }
 
-    // focar não pode dar pulos numa página que já mostra o controle
-    protected override Point ScrollToControl(Control c)
-    {
-        if (!AutoScroll) return base.ScrollToControl(c);
-        var r = RectangleToClient(c.Parent == null ? c.Bounds : c.Parent.RectangleToScreen(c.Bounds));
-        return r.Top >= 0 && r.Bottom <= ClientSize.Height ? DisplayRectangle.Location : base.ScrollToControl(c);
-    }
-
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); if (AutoScroll) Theme.DarkScroll(Handle); }
 }
 
 // Texto parado. Quebra linha quando HeightFor é usado; senão encurta com reticências.
-class Txt : Label, IMeasure
+class Txt : Label, IMeasure, ICut
 {
     public Txt(string text, Font font = null, Color? color = null)
     {
@@ -77,12 +70,13 @@ class Txt : Label, IMeasure
     public bool Wrap = true;
     public int HeightFor(int width) { return Draw.Height(Text, Font, width); }
     public int NeededWidth { get { return Draw.Width(Text, Font) + 1; } }
+    public IEnumerable<int> Cuts { get { int line = Wrap ? Math.Max(1, Draw.Height("A", Font, Width)) : Math.Max(1, Height); for (int y = 0; y < Height; y += line) yield return y; yield return Height; } }
     protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         if (!Wrap) { Draw.Text(e.Graphics, Text, Font, ForeColor, ClientRectangle, TextAlign == ContentAlignment.MiddleRight); return; }
-        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, ForeColor, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+        Draw.Text(e.Graphics, Text, Font, ForeColor, ClientRectangle, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
     }
 }
 
@@ -169,6 +163,7 @@ class Toggle : CheckBox, IRing, IField
 
     public static void Paint_(Graphics g, Rectangle r, bool on, bool enabled, bool hot)
     {
+        Draw.Note(r, false);
         var c = !enabled ? Theme.Off : on ? Theme.Signal : hot ? Theme.Text : Theme.Dim;
         using (var p = new Pen(c)) g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
         int pad = Theme.S(3), side = r.Height - 2 * pad;
@@ -181,13 +176,13 @@ class Field : Pane, IRing, IField
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr w, int m, IntPtr a, string text);
     public readonly TextBox Box = new TextBox { BorderStyle = BorderStyle.None };
-    readonly string hint;
+    public readonly string Hint;
     readonly Icon_ icon;
     bool invalid, usable = true, hot;
 
     public Field(string name, string hint = "", Icon_ icon = Icon_.None)
     {
-        this.hint = hint; this.icon = icon;
+        Hint = hint; this.icon = icon;
         BackColor = Theme.Back; Height = Theme.S(Theme.Control); Cursor = Cursors.IBeam;
         Box.BackColor = Theme.Back; Box.ForeColor = Theme.Text; Box.Font = Theme.Body; Box.AccessibleName = name;
         Controls.Add(Box);
@@ -428,7 +423,7 @@ class SliderField : Pane, IField
 
     public SliderField(string name, int min, int max, Func<int> get, Action<int> set, int typed = 0)
     {
-        BackColor = Theme.Surface; Size = new Size(Theme.S(255), Theme.S(Theme.Control));
+        BackColor = Theme.Surface; Room = 4; Size = new Size(Theme.S(251), Theme.S(Theme.Control));
         bar = new Slider(min, max) { AccessibleName = name };
         box = new NumField(name, typed > 0 ? -typed : min, typed > 0 ? typed : max, 0, () => get(), v => { set((int)v); Link((int)v); });
         bar.Changed += () => { if (linking) return; set(bar.Value); box.Reload(); };
@@ -440,7 +435,7 @@ class SliderField : Pane, IField
     public void Sync(int v) { Link(v); box.Sync(); }
     public bool Usable { set { bar.Enabled = value; box.Usable = value; } }
     public bool Invalid { set { box.Invalid = value; } }
-    protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); if (box == null) return; int w = Theme.S(60); box.SetBounds(Width - w - Theme.S(4), 0, w, Height); bar.SetBounds(0, 0, box.Left - Theme.S(20), Height); }
+    protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); if (box == null) return; var at = Inner; int w = Theme.S(60); box.SetBounds(at.Right - w, at.Y, w, at.Height); bar.SetBounds(at.X, at.Y, box.Left - Theme.S(20) - at.X, at.Height); }
 }
 
 // Barra de ajuste
@@ -489,9 +484,9 @@ class Slider : Control
 }
 
 // Tabela no tema. O que cada célula mostra vem de Paint_; o valor da célula serve à edição e ao leitor de tela.
-class Table : DataGridView
+class Table : DataGridView, ICut
 {
-    public class Cell { public string Text = ""; public Font Font; public Color? Color; public string Keys; public Mark Mark; public Color MarkColor; public int Indent; }
+    public class Cell { public string Text = ""; public Font Font; public Color? Color; public string Keys; }
     public Func<int, int, Cell> Paint_ = (row, col) => null; // null = texto da célula
     public Action<Graphics, int, int, Rectangle, bool> After = (g, row, col, r, on) => { };
     int hotRow = -1;
@@ -508,14 +503,20 @@ class Table : DataGridView
         foreach (ScrollBar b in Controls.OfType<ScrollBar>()) { var bar = b; b.HandleCreated += (s, e) => Theme.DarkScroll(bar.Handle); }
     }
 
-    public DataGridViewTextBoxColumn Add(string title, int weight, bool right = false, int fixedWidth = 0)
+    public IEnumerable<int> Cuts { get { int y = 0; while (y < Height) { yield return y; y += y == 0 && ColumnHeadersVisible ? ColumnHeadersHeight : RowTemplate.Height; } yield return Height; } }
+
+    // own: textos nossos que a coluna mostra; eles e o cabeçalho sempre cabem
+    public DataGridViewTextBoxColumn Add(string title, int weight, bool right = false, int fixedWidth = 0, params string[] own)
     {
         var c = new DataGridViewTextBoxColumn { HeaderText = title, SortMode = DataGridViewColumnSortMode.NotSortable, MinimumWidth = 5 };
-        if (fixedWidth > 0) { c.AutoSizeMode = DataGridViewAutoSizeColumnMode.None; c.Width = Theme.S(fixedWidth); } else c.FillWeight = weight;
+        if (fixedWidth > 0) { c.AutoSizeMode = DataGridViewAutoSizeColumnMode.None; c.Width = Theme.S(fixedWidth); } else { c.FillWeight = weight; c.MinimumWidth = Room(Math.Max(Draw.Width(title, Theme.Small), own.Select(t => Draw.Width(t, Theme.Body)).DefaultIfEmpty(0).Max()), right); }
         c.HeaderCell.Style.Alignment = c.DefaultCellStyle.Alignment = right ? DataGridViewContentAlignment.MiddleRight : DataGridViewContentAlignment.MiddleLeft;
         Columns.Add(c);
         return c;
     }
+
+    static int Room(int text, bool right) { return text + Theme.S(right ? 20 : 14) + 1; }
+    public void FitKeys(int col, IEnumerable<string> keys) { Columns[col].MinimumWidth = keys.Where(k => k != Config.None).Select(k => Room(Draw.KeysWidth(k), false)).Concat(new[] { Room(Draw.Width(Columns[col].HeaderText, Theme.Small), false) }).Max(); }
 
     public int Chosen
     {
@@ -532,20 +533,21 @@ class Table : DataGridView
         var g = e.Graphics;
         var r = e.CellBounds;
         bool head = e.RowIndex < 0, on = !head && Rows[e.RowIndex].Selected, right = Columns[e.ColumnIndex].DefaultCellStyle.Alignment == DataGridViewContentAlignment.MiddleRight;
+        if (!head && r.Bottom > ClientSize.Height && e.RowIndex > FirstDisplayedScrollingRowIndex) { Draw.Fill(g, BackgroundColor, r); e.Handled = true; return; } // a última linha aparece inteira ou não aparece
         Draw.Fill(g, head ? Theme.Raised : on ? Theme.Pick : e.RowIndex == hotRow ? Theme.Raised : Theme.Surface, r);
         Draw.Line(g, Theme.Line, r.X, r.Bottom - 1, r.Right, r.Bottom - 1);
         var inside = new Rectangle(r.X + Theme.S(10), r.Y, r.Width - Theme.S(right ? 20 : 12), r.Height - 1);
-        if (head) { Draw.Text(g, Columns[e.ColumnIndex].HeaderText, Theme.Small, Theme.Dim, inside, right); e.Handled = true; return; }
+        if (head)
+        {
+            int lead = Columns[e.ColumnIndex].HeaderCell.Style.Padding.Left; // quando a célula começa com um desenho
+            inside.X += lead; inside.Width -= lead;
+            Draw.Text(g, Columns[e.ColumnIndex].HeaderText, Theme.Small, Theme.Dim, inside, right);
+            e.Handled = true; return;
+        }
         if (on && e.ColumnIndex == Columns.GetFirstColumn(DataGridViewElementStates.Visible).Index) Draw.Fill(g, Theme.Signal, new Rectangle(r.X, r.Y, Theme.S(2), r.Height));
         var c = Paint_(e.RowIndex, e.ColumnIndex) ?? new Cell { Text = Convert.ToString(e.Value) };
-        inside.X += Theme.S(c.Indent); inside.Width -= Theme.S(c.Indent);
         if (c.Keys != null && c.Keys != Config.None) Draw.Keys(g, c.Keys, inside.X, r.Y + r.Height / 2);
-        else
-        {
-            if (c.Mark != Mark.None) Draw.State(g, c.Mark, c.MarkColor, inside.X, r.Y + r.Height / 2);
-            if (c.Mark != Mark.None || c.Keys == null && c.MarkColor != Color.Empty) { inside.X += Theme.S(15); inside.Width -= Theme.S(15); }
-            Draw.Text(g, c.Keys != null ? T.NoKey : c.Text, c.Font ?? Theme.Body, c.Keys != null ? Theme.Dim : c.Color ?? Theme.Text, inside, right);
-        }
+        else Draw.Text(g, c.Keys != null ? T.NoKey : c.Text, c.Font ?? Theme.Body, c.Keys != null ? Theme.Dim : c.Color ?? Theme.Text, inside, right);
         After(g, e.RowIndex, e.ColumnIndex, r, on);
         if (on && Focused && FocusKeys.Active && CurrentCell != null && CurrentCell.ColumnIndex == e.ColumnIndex && EditMode != DataGridViewEditMode.EditProgrammatically)
             using (var p = new Pen(Theme.Signal)) g.DrawRectangle(p, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 4);
@@ -572,7 +574,7 @@ static class Menus
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) { if (e.Item.Selected && e.Item.Enabled) Draw.Fill(e.Graphics, Theme.Pick, new Rectangle(1, 0, e.Item.Width - 2, e.Item.Height)); }
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { Draw.Line(e.Graphics, Theme.Line, 1, e.Item.Height / 2, e.Item.Width - 2, e.Item.Height / 2); }
-        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = !e.Item.Enabled ? Theme.Off : e.Text == e.Item.Text ? e.Item.ForeColor : Theme.Dim; base.OnRenderItemText(e); }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = !e.Item.Enabled ? Theme.Off : e.Text == e.Item.Text ? e.Item.ForeColor : Theme.Dim; Draw.Note(e.Text, e.TextFont, e.TextRectangle, e.TextFormat); base.OnRenderItemText(e); }
     }
 
     public static ToolStripItem Item(string text, Action click, string key = null, bool enabled = true, string help = null)
@@ -636,7 +638,7 @@ class Line_ : Pane, IMeasure
 
     public Line_(string text, Control field, int label, string unit = "", string help = null)
     {
-        this.field = field; this.label = label; this.help = help; want = field.Width; if (field is Bar) field.BackColor = BackColor; BackColor = Theme.Surface; Room = 4;
+        this.field = field; this.label = label; this.help = help; want = field.Width; BackColor = Theme.Surface; if (field is Bar) field.BackColor = BackColor; Room = 4;
         name = new Txt(text, null, Theme.Dim) { Wrap = false }; this.unit = new Txt(unit, null, Theme.Dim) { Wrap = false }; note = new Txt("", Theme.Small, Theme.Dim);
         Controls.Add(name); Controls.Add(field); Controls.Add(this.unit); Controls.Add(note);
         if (Draw.Width(text, Theme.Body) > Theme.S(label - 8)) Tip.Set(name, text);
@@ -680,8 +682,10 @@ class Line_ : Pane, IMeasure
         var form = FindForm();
         int w = want;
         if (field is KeyField) w = Theme.S(form != null && form.ClientSize.Width < Theme.S(Theme.Narrow) ? Theme.KeyNarrow : Theme.KeyWidth);
-        field.SetBounds(x, at.Y, Math.Min(w, at.Right - x - (unit.Text == "" ? 0 : Math.Min(Theme.S(60), unit.NeededWidth) + Theme.S(9))), h);
-        unit.SetBounds(field.Right + Theme.S(8), at.Y, Math.Max(0, at.Right - field.Right - Theme.S(8)), h);
+        w = Math.Min(w, at.Right - x - (unit.Text == "" ? 0 : Math.Min(Theme.S(60), unit.NeededWidth) + Theme.S(9)));
+        int room = field is Pane ? Theme.S(((Pane)field).Room) : 0, after = x + w + Theme.S(8);
+        field.SetBounds(x - room, at.Y - room, w + 2 * room, h + 2 * room); // a folga do campo cabe na folga da linha
+        unit.SetBounds(after, at.Y, Math.Max(0, at.Right - after), h);
         note.SetBounds(x, at.Y + h + Theme.S(4), NoteWidth(at.Width), note.HeightFor(NoteWidth(at.Width)));
     }
 }
@@ -772,6 +776,7 @@ class Stack : Pane
 {
     class Slot { public Control C; public int Gap; public Fold Fold; public bool Hide; }
     readonly List<Slot> slots = new List<Slot>();
+    readonly Dictionary<Control, Rectangle> cut = new Dictionary<Control, Rectangle>(); // parte à mostra de quem está na borda
     readonly int pad;
     Fold current; // o que vier depois entra neste bloco
     bool busy;
@@ -783,7 +788,38 @@ class Stack : Pane
         slots.Add(new Slot { C = c, Gap = slots.Count == 0 ? 0 : gap, Fold = current });
         if (c is Pane && !(c is Field || c is Banner)) c.BackColor = BackColor;
         Controls.Add(c);
+        c.LocationChanged += (s, e) => Trim(c);
         return c;
+    }
+
+    // Na borda da rolagem, a linha que não cabe inteira some em vez de aparecer fatiada.
+    void Trim(Control c)
+    {
+        if (!AutoScroll || c.Bottom <= 0 || c.Top >= Height) return;
+        int edge = Theme.S(8), room = c is Pane ? Theme.S(((Pane)c).Room) : 0, from = edge - c.Top - room, to = Height - edge - c.Top + room;
+        var now = Rectangle.Empty; // vazio = inteiro
+        if ((from > 0 || to < c.Height) && (c is ICut || c.Height <= Height - 2 * edge))
+        {
+            var cuts = (c is ICut ? ((ICut)c).Cuts : new[] { 0, c.Height }).Where(y => y >= from && y <= to).ToList();
+            now = cuts.Count < 2 ? new Rectangle(0, 0, 1, 0) : Rectangle.FromLTRB(0, cuts[0], c.Width, cuts[cuts.Count - 1]);
+        }
+        Rectangle old;
+        cut.TryGetValue(c, out old);
+        if (now == old) return;
+        cut[c] = now;
+        c.Region = now == Rectangle.Empty ? null : new Region(now);
+    }
+
+    // Focar não dá pulos numa página que já mostra o controle; senão mostra a linha toda, longe da borda.
+    protected override Point ScrollToControl(Control c)
+    {
+        if (!AutoScroll) return base.ScrollToControl(c);
+        while (c.Parent != null && c.Parent != this && !(c.Parent is ICut)) c = c.Parent;
+        if (c.Parent == null) return DisplayRectangle.Location;
+        var r = RectangleToClient(c.Parent.RectangleToScreen(c.Bounds));
+        int edge = Theme.S(8), y = DisplayRectangle.Y;
+        if (r.Top < edge) y += edge - r.Top; else if (r.Bottom > Height - edge) y -= Math.Min(r.Bottom - Height + edge, r.Top - edge);
+        return new Point(DisplayRectangle.X, y);
     }
 
     public Txt Group(string text) { return Add(new Txt(text, Theme.Group), Theme.GroupGap); }
@@ -799,8 +835,7 @@ class Stack : Pane
 
     protected override void OnLayout(LayoutEventArgs e)
     {
-        base.OnLayout(e);
-        if (busy || slots == null || Width < 20) return;
+        if (busy || slots == null || Width < 20) { base.OnLayout(e); return; }
         busy = true;
         int side = Theme.S(pad), width = Width - side - Math.Max(side, SystemInformation.VerticalScrollBarWidth + Theme.S(4)), y = side; // espaço da barra sempre reservado: ela não empurra nada
         int off = AutoScrollPosition.Y;
@@ -818,13 +853,15 @@ class Stack : Pane
         }
         if (AutoScroll) AutoScrollMinSize = new Size(0, y + side); // definir o tamanho liga a rolagem
         if (off < 0 && y + side + off < Height) { AutoScrollPosition = new Point(0, Math.Max(0, y + side - Height)); if (AutoScrollPosition.Y != off) { busy = false; OnLayout(e); } } // encolheu: não sobra vazio embaixo
+        base.OnLayout(e); // só agora: com as larguras antigas ele abriria uma barra horizontal em cima da última linha
         busy = false;
+        foreach (var s in slots) Trim(s.C);
     }
 }
 
 // Faixa de mensagem: verde informa, amarelo avisa, vermelho é erro ou gravação
 enum Tone { Info, Warn, Error }
-class Banner : Pane
+class Banner : Pane, IMeasure
 {
     readonly Txt text = new Txt("") { Wrap = false }, extra = new Txt("", null, Theme.Dim) { Wrap = false }, time = new Txt("", Theme.Mono) { Wrap = false };
     readonly Btn close, action, inline;
@@ -860,16 +897,20 @@ class Banner : Pane
     // "Gravando 00:04,2  7 passos"
     public void Recording(string what, string clock, string count) { text.Text = AccessibleName = what; text.ForeColor = Theme.Error; time.Text = clock; extra.Text = count; PerformLayout(); }
 
+    // o texto quebra em duas linhas antes de encurtar
+    int TextLeft { get { return Theme.S(14) + (tone == Tone.Warn ? Theme.S(24) : 0); } }
+    public int HeightFor(int width) { return Math.Max(Theme.S(46), text.HeightFor(width - TextLeft - Theme.S(12) - (Button.Text == "" ? 0 : Button.Width + Theme.S(4)) - (close.Visible ? close.Width + Theme.S(12) : 0)) + Theme.S(12)); }
+
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
         if (close == null) return;
-        int x = Theme.S(14) + (tone == Tone.Warn ? Theme.S(24) : 0), right = Width - Theme.S(4);
+        int x = TextLeft, right = Width - Theme.S(4);
         if (close.Visible) { close.SetBounds(right - close.Width, (Height - close.Height) / 2, close.Width, close.Height); right = close.Left - Theme.S(8); } else right -= Theme.S(8);
         if (action.Visible) { action.Location = new Point(right - action.Width, (Height - action.Height) / 2); right = action.Left - Theme.S(12); }
-        if (inline.Visible) right -= inline.Width;
-        foreach (var t in new[] { text, time, extra }) { int w = Math.Max(0, Math.Min(t.NeededWidth, right - x)); t.SetBounds(x, 0, t.Text == "" ? 0 : w, Height); if (t.Text != "") x += w + Theme.S(12); }
-        if (inline.Visible) inline.Location = new Point(Math.Min(x - Theme.S(8), Math.Max(0, right - inline.Width)), (Height - inline.Height) / 2);
+        if (inline.Visible) right -= inline.Width + Theme.S(4);
+        foreach (var t in new[] { text, time, extra }) { int w = Math.Max(0, Math.Min(t.NeededWidth, right - x)); t.Wrap = t == text && t.NeededWidth > w; int h = t.Wrap ? Math.Min(Height, t.HeightFor(w)) : Height; t.SetBounds(x, (Height - h) / 2, t.Text == "" ? 0 : w, h); if (t.Text != "") x += w + Theme.S(12); }
+        if (inline.Visible) inline.Location = new Point(Math.Min(x - Theme.S(8), right + Theme.S(4)), (Height - inline.Height) / 2);
         Tip.Set(text, text.NeededWidth > text.Width ? text.Text : null);
     }
 
@@ -910,35 +951,43 @@ class Dialog : Form
     }
     protected readonly HashSet<Btn> Gone = new HashSet<Btn>();
 
+    protected override bool ShowWithoutActivation { get { return Native.Isolated; } }
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(Handle); }
     protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape && !e.Handled) { e.Handled = true; End(DialogResult.Cancel); } base.OnKeyDown(e); }
 
     // um texto só, como renomear; null = cancelou
     public static string Prompt(IWin32Window owner, string title, string label, string value, string verb)
     {
-        using (var d = new Dialog(title, 420, 128))
-        {
-            var box = new Field(label); box.Box.Text = value; box.Box.MaxLength = 60; box.Width = Theme.S(280);
-            d.Body.Add(new Line_(label, box, 72));
-            var yes = d.Button(verb, Look.Primary, () => { if (box.Box.Text.Trim() == "") box.Invalid = true; else d.DialogResult = DialogResult.OK; });
-            d.Button(T.Cancel, Look.Secondary, () => d.DialogResult = DialogResult.Cancel);
-            d.AcceptButton = yes; d.ActiveControl = box.Box; box.Box.SelectAll();
-            return d.ShowDialog(owner) == DialogResult.OK ? box.Box.Text.Trim() : null;
-        }
+        Field box;
+        using (var d = ForName(title, label, value, verb, out box)) return d.ShowDialog(owner) == DialogResult.OK ? box.Box.Text.Trim() : null;
+    }
+
+    public static Dialog ForName(string title, string label, string value, string verb, out Field field)
+    {
+        var d = new Dialog(title, 420, 128);
+        var box = field = new Field(label); box.Box.Text = value; box.Box.MaxLength = 60; box.Width = Theme.S(280);
+        d.Body.Add(new Line_(label, box, 72));
+        var yes = d.Button(verb, Look.Primary, () => { if (box.Box.Text.Trim() == "") box.Invalid = true; else d.DialogResult = DialogResult.OK; });
+        d.Button(T.Cancel, Look.Secondary, () => d.DialogResult = DialogResult.Cancel);
+        d.AcceptButton = yes; d.ActiveControl = box.Box; box.Box.SelectAll();
+        return d;
     }
 
     // true = a pessoa escolheu o verbo
     public static bool Ask(IWin32Window owner, string title, string text, string verb, string cancel = null)
     {
+        using (var d = ForQuestion(title, text, verb, cancel)) return d.ShowDialog(owner) == DialogResult.Yes;
+    }
+
+    public static Dialog ForQuestion(string title, string text, string verb, string cancel = null)
+    {
         int width = 440, room = Theme.S(width - 2 * Theme.Margin - 8);
-        using (var d = new Dialog(title, width, 60) { TopMost = true })
-        {
-            d.ClientSize = new Size(d.ClientSize.Width, Draw.Height(text, Theme.Body, room) + Theme.S(2 * Theme.Margin + Theme.Control + 24));
-            d.Body.Add(new Txt(text));
-            var yes = d.Button(verb, Look.Primary, () => d.DialogResult = DialogResult.Yes);
-            if (cancel != "") d.Button(cancel ?? T.Cancel, Look.Secondary, () => d.DialogResult = DialogResult.Cancel);
-            d.ActiveControl = yes; d.AcceptButton = yes;
-            return d.ShowDialog(owner) == DialogResult.Yes;
-        }
+        var d = new Dialog(title, width, 60) { TopMost = true };
+        d.ClientSize = new Size(d.ClientSize.Width, Draw.Height(text, Theme.Body, room) + Theme.S(2 * Theme.Margin + Theme.Control + 24));
+        d.Body.Add(new Txt(text));
+        var yes = d.Button(verb, Look.Primary, () => d.DialogResult = DialogResult.Yes);
+        if (cancel != "") d.Button(cancel ?? T.Cancel, Look.Secondary, () => d.DialogResult = DialogResult.Cancel);
+        d.ActiveControl = yes; d.AcceptButton = yes;
+        return d;
     }
 }

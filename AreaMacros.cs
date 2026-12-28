@@ -76,7 +76,7 @@ class MacroList : ListBox
         for (int i = Math.Max(0, TopIndex); i < Items.Count; i++)
         {
             var r = GetItemRectangle(i);
-            if (r.Top > Height) break;
+            if (r.Bottom > Height && i > TopIndex) break; // a última linha aparece inteira ou não aparece
             var m = (Entry)Items[i];
             bool on = i == SelectedIndex;
             Draw.Fill(g, on ? Theme.Pick : i == hot ? Theme.Raised : Theme.Surface, r);
@@ -325,7 +325,7 @@ class MacroEditor : Stack
     }
 
     // duas colunas quando cabe
-    class Columns : Pane, IMeasure
+    class Columns : Pane, IMeasure, ICut
     {
         readonly Line_[] lines;
         public Columns(params Line_[] lines) { this.lines = lines; BackColor = Theme.Surface; Room = 4; Controls.AddRange(lines); }
@@ -341,6 +341,7 @@ class MacroEditor : Stack
             return y - Theme.S(8);
         }
         public int HeightFor(int width) { return Place(width, false); }
+        public IEnumerable<int> Cuts { get { return new[] { 0 }.Concat(lines.Select(l => l.Bottom)).Distinct().OrderBy(y => y); } }
         protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); if (lines != null) Place(Inner.Width, true); }
     }
 
@@ -392,7 +393,7 @@ class MacroEditor : Stack
             record.Fit(); Tip.Set(record, T.RecordTip);
             Add(new GroupBar(T.StepsTitle, new Btn(T.Step, Look.Secondary, AddStep, Icon_.Add), record), Theme.GroupGap);
             steps = new Table(T.StepsTitle) { EditMode = DataGridViewEditMode.EditOnF2 };
-            steps.Add(T.Number, 0, false, 40); steps.Add(T.KeyOrButton, 34); steps.Add(T.Action, 22); steps.Add(T.HoldMs, 18, true); steps.Add(T.WaitMs, 18, true); steps.Add("", 0, false, 74);
+            steps.Add(T.Number, 0, false, 34); steps.Add(T.KeyOrButton, 34); steps.Add(T.Action, 22, false, 0, Actions_.Select(T.ActionName).ToArray()); steps.Add(T.HoldMs, 18, true); steps.Add(T.WaitMs, 18, true); steps.Add("", 0, false, 54); steps.FitKeys(1, Output);
             foreach (int i in new[] { 0, 1, 2, 5 }) steps.Columns[i].ReadOnly = true;
             steps.Paint_ = StepCell; steps.After = StepArrows;
             steps.CellMouseDown += (s, e) => arrows = e.RowIndex >= 0 && e.RowIndex == steps.Chosen; steps.CellMouseClick += StepClick; steps.KeyDown += StepKey; steps.CellEndEdit += StepEdited; steps.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0 && (e.ColumnIndex == 3 || e.ColumnIndex == 4)) steps.BeginEdit(true); };
