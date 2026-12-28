@@ -91,8 +91,13 @@ Se um desses for atalho seu, o seu vence.
 
 ## <img src="docs/icones/macros.svg" width="32" align="top" alt="" hspace="6">Macros
 
-- **Clique repetido**: aperta a mesma tecla várias vezes enquanto você segura outra.
+- **Clique repetido**: aperta a mesma tecla várias vezes enquanto você segura outra. **Manter apertado** é a duração de cada aperto; 0 deixa automático (metade do intervalo).
 - **Sequência**: aperta várias teclas em ordem. Dá para montar passo a passo ou gravar; F12 encerra a gravação.
+
+Em uma sequência que começa com um botão do mouse, **Repetir** tem dois modos que só agem no jogo, com o ponteiro travado:
+
+- **No lugar do clique**: o seu clique não chega ao jogo; saem só os passos. Se você já segura um botão que os passos usam, o clique segue normal.
+- **Quando eu soltar**: o botão funciona normalmente e os passos saem quando você solta. Um clique de menos de 200 ms continua sendo só um clique.
 
 Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (e as de **Todos**) agem. **Funciona em** limita as macros a um programa ou título de janela.
 

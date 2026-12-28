@@ -52,13 +52,14 @@ static class T
         KeepPressed = "Manter apertado", WaitBetween = "Esperar entre apertos", WaitBetweenHelp = "Conta de um aperto ao outro.", WhereItWorks = "Onde vale",
         StartWith = "Começar com", Repeat_ = "Repetir", StepsTitle = "Passos", Step = "Passo", Record = "Gravar", RecordTip = "F12 encerra a gravação e não pode ser gravado.", Number = "Nº", KeyOrButton = "Tecla ou botão", Action = "Ação", HoldMs = "Manter (ms)", WaitMs = "Esperar (ms)",
         NoSteps = "Nenhum passo. Adicione um ou grave.", Recording_ = "Gravando",
-        NeedsShortcut = "falta definir o atalho", NeedsStep = "falta adicionar um passo", NeedsSingleKey = "use uma tecla sem Ctrl, Shift ou Alt", SameKeyTwice = "a tecla que dispara precisa ser outra, diferente da que liga",
+        NeedsShortcut = "falta definir o atalho", NeedsStep = "falta adicionar um passo", NeedsSingleKey = "use uma tecla sem Ctrl, Shift ou Alt", NeedsMouseButton = "em Começar com, escolha um botão do mouse", SameKeyTwice = "a tecla que dispara precisa ser outra, diferente da que liga",
         WorksInTitle = "Onde as macros funcionam", WorksInHelp = "Vazio vale para qualquer janela. Sem marcar um programa, as macros agem em todos.", Program = "Programa", WindowTitle = "Título contém", AnyProgram = "Qualquer programa", AnyTitle = "Qualquer título", OpenPrograms = "Programas abertos";
-    public static readonly string[] Modes = { "Uma vez", "Enquanto seguro", "Até apertar de novo" }; // na ordem de Config.Once, WhileHeld, Toggle
+    public static readonly string[] Modes = { "Uma vez", "Enquanto seguro", "Até apertar de novo", "No lugar do clique", "Quando eu soltar" }; // na ordem de Config.Once, WhileHeld, Toggle, Instead, Release
     public static string WorksIn(string program, string title) { return "Funciona em: " + (program == "" && title == "" ? "qualquer programa" : program == "" ? Q(title) : program + (title == "" ? "" : ", " + Q(title))); }
     public static string RepeatInfo(string set, int hold, int interval) { return Repeat + " · " + (set ?? hold + " / " + interval + " ms"); }
     public static string SequenceInfo(string set, int steps) { return Sequence + " · " + (set ?? Many(steps, "passo", "passos")); }
     public static string Rate(double perSecond) { return perSecond >= 0.95 ? "Cerca de " + Many((int)Math.Round(perSecond), "aperto", "apertos") + " por segundo" : "Um aperto a cada " + (1 / perSecond).ToString("0.#", Br) + " s"; }
+    public static string HoldAuto(int hold) { return "Automático: " + hold + " ms por aperto, repetindo enquanto você segura."; }
     public static string HoldLimited(int hold) { return "Fica em " + hold + " ms: não passa da metade do intervalo."; }
     public static string Duration(int ms) { return "Duração: " + (ms < 10000 ? ms + " ms" : (ms / 1000.0).ToString("0.0", Br) + " s"); }
     public static string Clock(long ms) { return (ms / 60000).ToString("00") + ":" + (ms / 1000 % 60).ToString("00") + "," + ms / 100 % 10; }

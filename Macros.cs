@@ -24,6 +24,8 @@ class MacroHost
     bool programOk = true, loading;
     public readonly string StartWarning;
     public DataRow RecordingTo { get; private set; }
+    volatile Dictionary<Keys, Keys[]> instead = new Dictionary<Keys, Keys[]>(); // botão trocado -> outras teclas dos passos; lido na thread do hook
+    public Func<bool> InGame;                                // trocável no teste
 
     public event Action Changed = () => { };                 // dados mudaram
     public event Action<Tone, string> Said = (t, s) => { };
@@ -35,6 +37,8 @@ class MacroHost
         Ds = Config.Load(path, out StartWarning);
         Settings = Ds.Tables["ajuste"].Rows[0];
         Aim = new AimHost(Path.GetDirectoryName(path), MacroKeys, StopAll);
+        InGame = () => Foreground.Game(Aim.Settings.Titulo) != IntPtr.Zero && Foreground.PointerLocked();
+        Input.Replace = Replaces;
         Armed.Sources.Add(Arms);
         foreach (DataTable t in Ds.Tables) { t.RowChanged += (s, e) => Save(); t.RowDeleted += (s, e) => Save(); }
         timer.Tick += (s, e) => Poll();
@@ -168,12 +172,16 @@ class MacroHost
     // A sequência que começa direto pelo atalho não tem o que desligar: responde sempre.
     public static bool Direct(DataRow m) { return (string)m["Tipo"] == Config.Sequence && (string)m["Gatilho"] == Config.None && (string)m["Modo"] != Config.Toggle; }
 
+    // Trocar o clique, ou atirar ao soltar, fora do jogo atrapalharia o uso normal do mouse.
+    static bool InGameOnly(DataRow m) { return (string)m["Tipo"] == Config.Sequence && ((string)m["Modo"] == Config.Instead || (string)m["Modo"] == Config.Release); }
+
     // null = pronta para ligar
     public static string Missing(DataRow m)
     {
         if ((string)m["Ligar"] == Config.None) return T.NeedsShortcut;
         var hold = (string)m["Gatilho"];
         if (hold != Config.None && (hold == (string)m["Ligar"] || hold == (string)m["Desligar"])) return T.SameKeyTwice;
+        if (InGameOnly(m) && !(Config.KeyMap.ContainsKey(hold) && Config.KeyMap[hold] <= Keys.XButton2)) return T.NeedsMouseButton;
         if (Direct(m) && (string)m["Modo"] == Config.WhileHeld && !Config.KeyMap.ContainsKey((string)m["Ligar"])) return T.NeedsSingleKey; // segurar só faz sentido com uma tecla
         return (string)m["Tipo"] == Config.Sequence && m.GetChildRows("passos").Length == 0 ? T.NeedsStep : null;
     }
@@ -216,7 +224,7 @@ class MacroHost
 
     // ---- execução ----
 
-    void Poll()
+    public void Poll()
     {
         if (KeyDialog.Active) return; // a tecla apertada é a resposta da janela, não um comando
         bool editing = RecordingTo == null && Editing();
@@ -234,6 +242,15 @@ class MacroHost
             if (!InLayer(m)) { pressing.Remove((int)m["id"]); StopRunner((int)m["id"]); }
             else if ((string)m["Tipo"] == Config.Mouse) PollMouse(m, pressed); else PollSequence(m, pressed);
         if (!programOk) foreach (var r in running.Values.Where(r => r.Alive)) r.Stop();
+        instead = programOk ? Rows.Where(m => InGameOnly(m) && (string)m["Modo"] == Config.Instead && armed.Contains((int)m["id"]) && InLayer(m) && Missing(m) == null)
+            .GroupBy(TriggerOf).ToDictionary(g => g.Key, g => g.SelectMany(Config.Steps).Select(s => s.Key).Where(k => k != g.Key).Distinct().ToArray()) : new Dictionary<Keys, Keys[]>();
+    }
+
+    // Na thread do hook. Com o dedo num botão que os passos usam (mira aberta à mão), o clique segue normal.
+    bool Replaces(Keys k)
+    {
+        Keys[] others;
+        return instead.TryGetValue(k, out others) && !others.Any(Input.IsDown) && InGame();
     }
 
     // Ctrl+1 em uso vale só como Ctrl+1; sem ninguém usando a combinação, a tecla vale sozinha mesmo com Ctrl apertado
@@ -270,11 +287,13 @@ class MacroHost
         if (fire != Config.None) // "Ligar" só arma; quem dispara os passos é a outra tecla
         {
             if (pressed.Contains(key)) Switch(m, !armed.Contains(id));
-            if (!armed.Contains(id)) { StopRunner(id); return; }
+            if (!armed.Contains(id)) { pressing.Remove(id); StopRunner(id); return; }
             key = fire;
         }
         else if (mode != Config.Toggle) armed.Remove(id);
 
+        if (mode == Config.Instead) { if (Input.TakeReplaced(Config.KeyMap[key]) && !Busy) StartRunner(m, Keys.None); return; }
+        if (mode == Config.Release) { PollRelease(m, key, pressed); return; }
         bool fired = pressed.Contains(key) && !Blocked();
         if (mode == Config.WhileHeld) PollHold(m, key, key != Config.None, pressed);
         else if (mode == Config.Once) { if (fired && !IsAlive(id)) StartRunner(m, Config.KeyMap.ContainsKey(key) ? Config.KeyMap[key] : Keys.None); }
@@ -308,6 +327,20 @@ class MacroHost
         }
     }
 
+    // Um clique curto continua sendo só um clique; segurado, os passos saem quando o dedo solta.
+    void PollRelease(DataRow m, string key, HashSet<string> pressed)
+    {
+        int id = (int)m["id"];
+        if (pressed.Contains(key)) { pressing.Remove(id); if (!Busy && InGame()) pressing[id] = System.Diagnostics.Stopwatch.StartNew(); }
+        if (Input.IsDown(Config.KeyMap[key]) || !pressing.ContainsKey(id)) return;
+        bool held = pressing[id].ElapsedMilliseconds >= TapMs;
+        pressing.Remove(id);
+        if (held && !Busy && InGame()) StartRunner(m, Keys.None);
+    }
+
+    // uma sequência por vez: duas juntas embaralhariam mira e troca de arma
+    bool Busy { get { return running.Values.Any(r => r.Alive); } }
+
     bool IsAlive(int id) { Runner r; return running.TryGetValue(id, out r) && r.Alive; }
     void StopRunner(int id) { if (IsAlive(id)) running[id].Stop(); }
 
@@ -327,7 +360,7 @@ class MacroHost
         else if (Direct(m)) Said(Tone.Info, T.DirectSequence((string)m["Nome"], (string)m["Ligar"]));
         else if (!on) { armed.Remove(id); StopRunner(id); }
         else if ((string)m["Tipo"] == Config.Mouse && (string)m["Gatilho"] == Config.None) StartRunner(m, Keys.None);
-        else Armed.Start(new Arm { Group = Armed.Macros, Name = T.TheMacro((string)m["Nome"]), Trigger = TriggerOf(m) }, Aim.Toast, () => { if (Alive(m)) armed.Add(id); });
+        else Armed.Start(new Arm { Group = Armed.Macros, Name = T.TheMacro((string)m["Nome"]), Trigger = TriggerOf(m) }, Aim.Toast, () => { if (Alive(m)) { Input.TakeReplaced(TriggerOf(m)); armed.Add(id); } });
     }
 
     bool StartRunner(DataRow m, Keys trigger)
@@ -336,7 +369,7 @@ class MacroHost
         if (error != null) { Said(Tone.Error, T.CannotTurnOn((string)m["Nome"], Missing(m) ?? error)); return false; }
         var rival = Armed.Against(Armed.Macros, TriggerOf(m)).FirstOrDefault(); // o gatilho mudou depois de ligar, ou a macro não tem liga/desliga
         if (rival != null) { Aim.Toast(T.DidNotFire((string)m["Nome"], rival.Name, Armed.KeyName(rival.Trigger))); return false; }
-        bool once = (string)m["Tipo"] == Config.Sequence && (string)m["Modo"] == Config.Once;
+        bool once = (string)m["Tipo"] == Config.Sequence && (string)m["Modo"] != Config.WhileHeld && (string)m["Modo"] != Config.Toggle;
         var steps = Config.Steps(m);
         if (once && steps[0].Key == trigger && steps[0].Action == Config.Click)
         {
@@ -349,7 +382,7 @@ class MacroHost
 
     public void StopAll()
     {
-        armed.Clear(); pressing.Clear();
+        armed.Clear(); pressing.Clear(); instead = new Dictionary<Keys, Keys[]>();
         foreach (var r in running.Values) r.Stop();
         Aim.StopByHand();
     }

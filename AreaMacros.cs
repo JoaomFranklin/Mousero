@@ -358,7 +358,7 @@ class MacroEditor : Stack
 
     static readonly string[] Binds = new[] { Config.None }.Concat(Config.KeyMap.Keys).ToArray();
     static readonly string[] Output = Config.KeyMap.Keys.Where(k => k != "Esc").ToArray(); // o navegador usa Esc para soltar o ponteiro: nunca é enviado
-    static readonly string[] Modes = { Config.Once, Config.WhileHeld, Config.Toggle }, Sets = new[] { Config.AllLayers }.Concat(Config.Layers).ToArray(), Actions_ = { Config.Click, Config.Down, Config.Up };
+    static readonly string[] Modes = { Config.Once, Config.WhileHeld, Config.Toggle, Config.Instead, Config.Release }, Sets = new[] { Config.AllLayers }.Concat(Config.Layers).ToArray(), Actions_ = { Config.Click, Config.Down, Config.Up };
 
     public MacroEditor(MainWindow window, DataRow row, MacrosArea area) : base(20)
     {
@@ -419,13 +419,13 @@ class MacroEditor : Stack
         var uses = KeyUses.All(host);
         foreach (var f in new[] { "Ligar", "Desligar", "Gatilho" }) if (lines.ContainsKey(f)) lines[f].Error = KeyUses.Problem(uses, Row, f);
         var missing = MacroHost.Missing(Row);
-        if (missing != null && missing != T.NeedsStep) { var l = lines[missing == T.SameKeyTwice ? "Gatilho" : "Ligar"]; if (l.Error == null || missing == T.SameKeyTwice) l.Error = T.Sentence(missing); }
+        if (missing != null && missing != T.NeedsStep) { var l = lines[missing == T.SameKeyTwice || missing == T.NeedsMouseButton ? "Gatilho" : "Ligar"]; if (l.Error == null || missing != T.NeedsShortcut && missing != T.NeedsSingleKey) l.Error = T.Sentence(missing); }
         if (steps == null)
         {
             var real = Config.Steps(Row)[0]; // o motor limita os tempos: a conta usa o que ele faz
             int period = real.Hold + real.Wait;
             lines["Intervalo"].Unit = "ms    " + T.Rate(1000.0 / period);
-            lines["Segurar"].Help = real.Hold != (int)Row["Segurar"] ? T.HoldLimited(real.Hold) : null;
+            lines["Segurar"].Help = (int)Row["Segurar"] == 0 ? T.HoldAuto(real.Hold) : real.Hold != (int)Row["Segurar"] ? T.HoldLimited(real.Hold) : null;
         }
         else FillSteps();
         Beat();

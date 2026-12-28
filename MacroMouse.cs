@@ -82,7 +82,7 @@ static class Input
         return Form.ActiveForm != null || Control.FromHandle(WindowFromPoint(Cursor.Position)) != null;
     }
 
-    static void Set(Keys k, bool isDown)
+    public static void Set(Keys k, bool isDown)
     {
         lock (down)
         {
@@ -104,6 +104,23 @@ static class Input
     // No meio de um pulso, a soltura do dedo é anotada mas não segue para o jogo: quem solta é o próprio pulso, no fim.
     public static Keys Shield { get { return (Keys)shield; } set { shield = (int)value; } }
     static volatile int shield;
+
+    // Macro "no lugar do clique": true = este aperto não chega ao jogo. Chamado na thread do hook, só no aperto.
+    public static volatile Func<Keys, bool> Replace;
+    static readonly bool[] replaced = new bool[256], taken = new bool[256];
+
+    // true uma vez por aperto trocado pela macro
+    public static bool TakeReplaced(Keys k) { lock (down) { bool t = taken[(int)k]; taken[(int)k] = false; return t; } }
+
+    // Quem engole o aperto engole a soltura, mesmo que a macro tenha sido desligada no meio.
+    public static bool Swap(Keys k, bool isDown)
+    {
+        if (!isDown) { bool was = replaced[(int)k]; replaced[(int)k] = false; return was; }
+        var replace = Replace;
+        bool now = replaced[(int)k] = replace != null && replace(k);
+        if (now) lock (down) taken[(int)k] = true;
+        return now;
+    }
 
     static IntPtr OnMouse(int code, IntPtr msg, IntPtr data)
     {
@@ -132,6 +149,8 @@ static class Input
                 }
             var up = m == 0x202 ? Keys.LButton : m == 0x205 ? Keys.RButton : m == 0x208 ? Keys.MButton : m != 0x20C ? Keys.None : (d.Data >> 16) == 1 ? Keys.XButton1 : Keys.XButton2;
             swallow = d.Extra != Native.Mine && up != Keys.None && up == Shield;
+            var press = m == 0x201 ? Keys.LButton : m == 0x204 ? Keys.RButton : m == 0x207 ? Keys.MButton : m != 0x20B ? Keys.None : (d.Data >> 16) == 1 ? Keys.XButton1 : Keys.XButton2;
+            if (d.Extra != Native.Mine && (press != Keys.None || up != Keys.None)) swallow |= Swap(press != Keys.None ? press : up, press != Keys.None);
         }
         if (swallow) return new IntPtr(1);
         return CallNextHookEx(IntPtr.Zero, code, msg, data);
@@ -177,7 +196,7 @@ static class Config
 {
     public const string None = "(nenhuma)", Click = "Clicar", Down = "Pressionar", Up = "Soltar", Pause = "Pausa";
     public const string AllLayers = "Todas", Mouse = "mouse", Sequence = "passos";
-    public const string Once = "Uma vez", WhileHeld = "Enquanto segurar", Toggle = "Liga/desliga";
+    public const string Once = "Uma vez", WhileHeld = "Enquanto segurar", Toggle = "Liga/desliga", Instead = "No lugar do clique", Release = "Ao soltar";
     public static readonly string DefaultPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MacroMouse", "config.xml");
     public static readonly Dictionary<string, Keys> KeyMap = BuildKeys();
@@ -321,7 +340,7 @@ static class Config
         if ((string)m["Tipo"] == Mouse)
         {
             // Segurar longo com o mouse andando vira arrasto no navegador; zero não é visto por quem lê o botão por quadro.
-            int interval = Math.Max(10, (int)m["Intervalo"]), hold = Math.Max(0, Math.Min((int)m["Segurar"], interval / 2));
+            int interval = Math.Max(10, (int)m["Intervalo"]), hold = (int)m["Segurar"] <= 0 ? interval / 2 : Math.Min((int)m["Segurar"], interval / 2); // 0 = automático
             return new[] { new Step { Key = KeyMap[(string)m["Botao"]], Action = Click, Hold = hold, Wait = interval - hold } };
         }
         return StepRows(m).Select(s => new Step { Key = KeyMap[(string)s["Tecla"]], Action = (string)s["Acao"],
@@ -411,6 +430,59 @@ static class SelfTest
 {
     static void Assert(bool ok, string what) { if (!ok) throw new Exception("FALHOU: " + what); }
 
+    // clique trocado pela macro e disparo ao soltar, como o hook os entrega
+    static void InGameModes(string file)
+    {
+        var log = new List<string>();
+        Func<string> events = () => { lock (log) return string.Join(" ", log); };
+        Runner.Send = (k, d) => { lock (log) log.Add(k + (d ? "+" : "-")); };
+        var host = new MacroHost(file);
+        bool game = true;
+        host.InGame = () => game;
+        Func<string, string, string, string[], DataRow> make = (name, trigger, mode, keys) =>
+        {
+            var m = host.Add(Config.Sequence);
+            host.Set(m, "Nome", name); host.Set(m, "Ligar", name == "esq" ? "Num 5" : "Num 6"); host.Set(m, "Modo", mode);
+            Assert(MacroHost.Missing(m) == T.NeedsMouseButton, "modo do jogo pede um botão do mouse");
+            host.Set(m, "Gatilho", trigger);
+            host.RemoveStep(Config.StepRows(m).First());
+            foreach (var k in keys) { var s = host.AddStep(m); host.SetStep(s, "Tecla", k); host.SetStep(s, "Segurar", 5); host.SetStep(s, "Esperar", 5); }
+            return m;
+        };
+        var left = make("esq", "Mouse esquerdo", Config.Instead, new[] { "Mouse direito", "Mouse esquerdo", "3", "1" });
+        var right = make("dir", "Mouse direito", Config.Release, new[] { "Mouse esquerdo", "3", "1" });
+        Action<int> wait = ms => { for (int i = 0; i < ms; i += 10) { host.Poll(); Thread.Sleep(10); } };
+        Func<Keys, int, bool> press = (k, ms) =>
+        {
+            Input.Set(k, true); bool swallowed = Input.Swap(k, true); wait(ms);
+            Input.Set(k, false); Assert(Input.Swap(k, false) == swallowed, "a soltura segue o aperto"); wait(150);
+            return swallowed;
+        };
+        const string shot = "LButton+ LButton- D3+ D3- D1+ D1-", quick = "RButton+ RButton- " + shot;
+        wait(20);
+        Assert(!press(Keys.LButton, 30) && events() == "", "desligada: clique normal");
+        host.Switch(left, true); host.Switch(right, true); wait(20);
+        Assert(press(Keys.LButton, 30) && events() == quick, "esquerdo: mira, tiro, faca, arma: " + events());
+        log.Clear();
+        Assert(press(Keys.LButton, 400) && events() == quick, "segurar o esquerdo não repete: " + events());
+        log.Clear();
+        Assert(!press(Keys.RButton, 60) && events() == "", "direito curto: só o clique");
+        Input.Set(Keys.RButton, true); Assert(!Input.Swap(Keys.RButton, true), "o direito abre a mira de verdade"); wait(300);
+        Assert(events() == "", "não atira enquanto segura: " + events());
+        Assert(!press(Keys.LButton, 30) && events() == "", "com a mira aberta à mão, o esquerdo é um clique normal");
+        Input.Set(Keys.RButton, false); Input.Swap(Keys.RButton, false); wait(150);
+        Assert(events() == shot, "direito: atira ao soltar: " + events());
+        log.Clear();
+        Input.Set(Keys.LButton, true); Assert(Input.Swap(Keys.LButton, true), "trocado"); game = false;
+        Input.Set(Keys.LButton, false); Assert(Input.Swap(Keys.LButton, false), "saiu do jogo com o dedo no botão: a soltura também não chega"); wait(150);
+        log.Clear();
+        Assert(!press(Keys.LButton, 30) && !press(Keys.RButton, 300) && events() == "", "fora do jogo o mouse é normal: " + events());
+        game = true; host.StopAll();
+        Assert(!press(Keys.LButton, 30) && events() == "", "Parar tudo devolve o clique");
+        host.Shutdown();
+        Input.Replace = null;
+    }
+
     static InputEvent Ev(Keys k, bool down, long ms) { return new InputEvent { Key = k, Down = down, Ms = ms }; }
 
     public static int Run(string part) // macros, motor, tela, catalogo ou cadencia; null = tudo
@@ -455,7 +527,7 @@ static class SelfTest
             mouse["Intervalo"] = 30;
             Assert(Config.Steps(mouse)[0].Hold == 15 && Config.Steps(mouse)[0].Wait == 15, "segurar limitado a metade do intervalo");
             mouse["Segurar"] = 0;
-            Assert(Config.Steps(mouse)[0].Hold == 0 && Config.Steps(mouse)[0].Wait == 30, "segurar zero");
+            Assert(Config.Steps(mouse)[0].Hold == 15 && Config.Steps(mouse)[0].Wait == 15, "segurar zero = automático");
             mouse["Segurar"] = 20;
             foreach (int ms in new[] { 40, 15 })
             {
@@ -496,6 +568,7 @@ static class SelfTest
             File.WriteAllText(file, "lixo");
             Config.Load(file, out warning);
             Assert(warning != null && File.Exists(file + ".invalida"), "config corrompida vira cópia");
+            InGameModes(Path.Combine(dir, "jogo", "config.xml"));
             if (part == null) AimTest.Run(dir, null);
             Console.WriteLine("OK");
             return 0;
