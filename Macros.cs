@@ -22,10 +22,11 @@ class MacroHost
     readonly List<InputEvent> recorded = new List<InputEvent>();
     System.Diagnostics.Stopwatch recordClock;
     bool programOk = true, loading;
+    int[] rearm = new int[0]; // ligadas antes de gravar passos; voltam no fim
     public readonly string StartWarning;
     public DataRow RecordingTo { get; private set; }
     volatile Dictionary<Keys, Keys[]> instead = new Dictionary<Keys, Keys[]>(); // botão trocado -> outras teclas dos passos; lido na thread do hook
-    public Func<bool> InGame;                                // trocável no teste
+    public Func<bool> InGame, OwnWindow = Input.OverOwnWindow; // trocáveis no teste
 
     public event Action Changed = () => { };                 // dados mudaram
     public event Action<Tone, string> Said = (t, s) => { };
@@ -84,6 +85,7 @@ class MacroHost
     public void Set(DataRow m, string field, object value)
     {
         if (!Alive(m) || Equals(m[field], value)) return;
+        if (field == "Gatilho" && (string)m["Tipo"] == Config.Mouse) armed.Remove((int)m["id"]); // sem tecla de segurar ela clicaria sozinha: pede para ligar de novo
         // mesma tecla para ligar e desligar continua assim
         Together(() => { if (field == "Ligar" && (string)m["Tipo"] == Config.Mouse && Equals(m["Desligar"], m["Ligar"])) m["Desligar"] = value; m[field] = value; });
     }
@@ -147,6 +149,7 @@ class MacroHost
 
     public void StartRecording(DataRow m)
     {
+        rearm = armed.ToArray();
         StopAll(); Aim.Paused = false; // gravar passos não é pedir para parar o que está ligado
         RecordingTo = m;
         recorded.Clear();
@@ -164,7 +167,9 @@ class MacroHost
         lock (recorded) result = Config.FromRecording(recorded);
         var to = RecordingTo;
         RecordingTo = null;
+        foreach (var m in Rows.Where(m => rearm.Contains((int)m["id"]))) armed.Add((int)m["id"]);
         Together(() => { foreach (var s in result) Config.AddStep(Ds, to["id"], Config.KeyMap.First(k => k.Value == s.Key).Key, s.Action, s.Hold, s.Wait); });
+        Aim.Flash(T.StepsRecorded(result.Count));
     }
 
     // ---- estado para a tela ----
@@ -237,7 +242,8 @@ class MacroHost
         if (RecordingTo != null) { if (pressed.Contains("F12")) StopRecording(); return; }
         ApplyModifiers(pressed);
         Aim.Pressed(pressed);
-        foreach (var layer in Config.Layers) if (pressed.Contains((string)Settings["Atalho" + layer])) Settings["Camada"] = layer;
+        if (Any && pressed.Contains(Aim.Settings.Panico)) { StopAll(); Said(Tone.Info, T.AllStopped); Aim.Flash(T.AllStopped); } // as macros agem em qualquer programa; parar também
+        foreach (var layer in Config.Layers) if (pressed.Contains((string)Settings["Atalho" + layer])) { Settings["Camada"] = layer; Aim.Flash(T.InUse(T.SetName(layer))); }
         foreach (var m in Rows.ToList())
             if (!InLayer(m)) { pressing.Remove((int)m["id"]); StopRunner((int)m["id"]); }
             else if ((string)m["Tipo"] == Config.Mouse) PollMouse(m, pressed); else PollSequence(m, pressed);
@@ -266,17 +272,16 @@ class MacroHost
     bool InLayer(DataRow m) { return (string)m["Camada"] == Config.AllLayers || Equals(m["Camada"], Settings["Camada"]); }
 
     // não dispara com esta janela em uso, nem fora do programa escolhido
-    bool Blocked() { return !programOk || Input.OverOwnWindow(); }
+    bool Blocked() { return !programOk || OwnWindow(); }
 
     void PollMouse(DataRow m, HashSet<string> pressed)
     {
         int id = (int)m["id"];
         string on = (string)m["Ligar"], off = (string)m["Desligar"], hold = (string)m["Gatilho"];
         if (off == Config.None) off = on;
-        if (hold == Config.None) armed.Remove(id);
         bool isOn = IsOn(m);
         if (pressed.Contains(isOn ? off : on)) Switch(m, !isOn);
-        else if (hold != Config.None) PollHold(m, hold, isOn, pressed);
+        if (hold != Config.None) PollHold(m, hold, IsOn(m), pressed); else KeepRunning(m, id);
     }
 
     void PollSequence(DataRow m, HashSet<string> pressed)
@@ -305,11 +310,15 @@ class MacroHost
         else
         {
             if (pressed.Contains(key)) Switch(m, !armed.Contains(id));
-            // ligada, faz pausa enquanto esta janela está em uso, para não clicar nos próprios botões
-            bool run = armed.Contains(id) && !Blocked();
-            if (!run) StopRunner(id);
-            else if (!IsAlive(id) && !StartRunner(m, Keys.None)) armed.Remove(id);
+            KeepRunning(m, id);
         }
+    }
+
+    // ligada e sem tecla de segurar: faz pausa enquanto esta janela está em uso, para não clicar nos próprios botões, e fora do programa escolhido
+    void KeepRunning(DataRow m, int id)
+    {
+        if (!armed.Contains(id) || Blocked()) StopRunner(id);
+        else if (!IsAlive(id) && !StartRunner(m, Keys.None)) armed.Remove(id);
     }
 
     void PollHold(DataRow m, string holdName, bool on, HashSet<string> pressed)
@@ -356,17 +365,22 @@ class MacroHost
         if (!Alive(m)) return;
         int id = (int)m["id"];
         var missing = Missing(m);
-        if (on && missing != null) Said(Tone.Error, T.CannotTurnOn((string)m["Nome"], missing));
+        if (on && missing != null) Refuse(m, missing);
         else if (Direct(m)) Said(Tone.Info, T.DirectSequence((string)m["Nome"], (string)m["Ligar"]));
-        else if (!on) { armed.Remove(id); StopRunner(id); }
-        else if ((string)m["Tipo"] == Config.Mouse && (string)m["Gatilho"] == Config.None) StartRunner(m, Keys.None);
-        else Armed.Start(new Arm { Group = Armed.Macros, Name = T.TheMacro((string)m["Nome"]), Trigger = TriggerOf(m) }, Aim.Toast, () => { if (Alive(m)) { Input.TakeReplaced(TriggerOf(m)); armed.Add(id); } });
+        else if (!on) { armed.Remove(id); StopRunner(id); Aim.Flash(T.MacroIs((string)m["Nome"], false)); }
+        else Armed.Start(new Arm { Group = Armed.Macros, Name = T.TheMacro((string)m["Nome"]), Trigger = TriggerOf(m) }, Aim.Toast, () => { if (Alive(m)) { Input.TakeReplaced(TriggerOf(m)); armed.Add(id); Aim.Flash(T.MacroIs((string)m["Nome"], true)); } });
+    }
+
+    void Refuse(DataRow m, string why)
+    {
+        var text = T.CannotTurnOn((string)m["Nome"], why);
+        Said(Tone.Error, text); Aim.Flash(text, Tone.Error);
     }
 
     bool StartRunner(DataRow m, Keys trigger)
     {
         var error = Config.Check(m);
-        if (error != null) { Said(Tone.Error, T.CannotTurnOn((string)m["Nome"], Missing(m) ?? error)); return false; }
+        if (error != null) { Refuse(m, Missing(m) ?? error); return false; }
         var rival = Armed.Against(Armed.Macros, TriggerOf(m)).FirstOrDefault(); // o gatilho mudou depois de ligar, ou a macro não tem liga/desliga
         if (rival != null) { Aim.Toast(T.DidNotFire((string)m["Nome"], rival.Name, Armed.KeyName(rival.Trigger))); return false; }
         bool once = (string)m["Tipo"] == Config.Sequence && (string)m["Modo"] != Config.WhileHeld && (string)m["Modo"] != Config.Toggle;
@@ -389,7 +403,7 @@ class MacroHost
 
     public void Shutdown()
     {
-        StopRecording();
+        rearm = new int[0]; StopRecording();
         timer.Stop();
         Save();
         StopAll();

@@ -53,6 +53,7 @@ static class Input
     // thread própria: a janela ocupada não pode atrasar o mouse do Windows
     public static void Start()
     {
+        if (Native.Isolated) return;
         int error = 0;
         using (var ready = new ManualResetEvent(false))
         {
@@ -483,6 +484,34 @@ static class SelfTest
         Input.Replace = null;
     }
 
+    // parar em qualquer programa, e clique repetido que roda sem segurar nada
+    static void AlwaysStops(string file)
+    {
+        int clicks = 0;
+        Runner.Send = (k, d) => { if (d) Interlocked.Increment(ref clicks); };
+        var host = new MacroHost(file);
+        bool own = false;
+        host.OwnWindow = () => own;
+        var m = host.Add(Config.Mouse);
+        host.Set(m, "Ligar", "Num 5"); host.Set(m, "Gatilho", Config.None); host.Set(m, "Intervalo", 20); host.Aim.Settings.Panico = "F8";
+        Func<int> run = () => { clicks = 0; for (int i = 0; i < 15; i++) { host.Poll(); Thread.Sleep(10); } return clicks; };
+        host.Switch(m, true);
+        Assert(run() > 0, "ligada, clica sozinha");
+        own = true; run();
+        Assert(run() == 0 && host.Enabled(m), "não clica nos próprios botões e continua ligada");
+        own = false; host.Settings["Programa"] = "programa-que-nao-existe"; run();
+        Assert(run() == 0 && host.Enabled(m), "fora do programa escolhido espera, sem desligar");
+        host.Settings["Programa"] = "";
+        Assert(run() > 0, "volta sozinha ao programa certo");
+        host.StartRecording(m); Assert(!host.Enabled(m), "gravando passos, nada age"); host.StopRecording();
+        Assert(host.Enabled(m), "gravar passos devolve o que estava ligado");
+        Input.Set(Keys.F8, true); Input.Set(Keys.F8, false); run();
+        Assert(run() == 0 && !host.Enabled(m), "Parar tudo age em qualquer programa");
+        host.Switch(m, true); host.Set(m, "Gatilho", "Mouse direito"); host.Switch(m, true); host.Set(m, "Gatilho", Config.None);
+        Assert(run() == 0 && !host.Enabled(m), "tirar a tecla de segurar não dispara a macro sozinha");
+        host.Shutdown(); Input.Replace = null;
+    }
+
     static InputEvent Ev(Keys k, bool down, long ms) { return new InputEvent { Key = k, Down = down, Ms = ms }; }
 
     public static int Run(string part) // macros, motor, tela, catalogo ou cadencia; null = tudo
@@ -569,6 +598,8 @@ static class SelfTest
             Config.Load(file, out warning);
             Assert(warning != null && File.Exists(file + ".invalida"), "config corrompida vira cópia");
             InGameModes(Path.Combine(dir, "jogo", "config.xml"));
+            AlwaysStops(Path.Combine(dir, "parar", "config.xml"));
+            Assert(Journeys.Clicks(Path.Combine(dir, "cliques")) == 0, "cliques na janela");
             if (part == null) AimTest.Run(dir, null);
             Console.WriteLine("OK");
             return 0;

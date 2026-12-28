@@ -23,6 +23,8 @@ class Script
     public List<string> Changelog = new List<string>();
 
     public bool Compatible { get { return MinEngine <= Catalog.Engine; } }
+    // "Jogo: versão" em gameBuild; sem jogo, serve em qualquer um. Vai num texto que já existia porque um campo novo faria as versões anteriores ocultarem o item.
+    public string Game { get { int i = GameBuild.IndexOf(": "); return i < 1 || i > 40 ? "" : GameBuild.Substring(0, i).Trim(); } }
     public string Source { get { return Id + "@" + Version; } }
     public int N(string name) { return Convert.ToInt32(Params[name], CultureInfo.InvariantCulture); }
     public bool Has(string name) { return Params.ContainsKey(name); }

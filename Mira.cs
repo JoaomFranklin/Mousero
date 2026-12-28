@@ -118,9 +118,11 @@ class AimHost : Control
     bool active, nudging, nudgeKeys, gameKeys;
     bool paused; // ligado, mas parado pela pessoa ou por outro que usa o mesmo botão: só a tecla ou religar retoma
     double recordingSince;
-    DateTime toastUntil; // aviso que aparece mesmo com o HUD escondido
-    string message = "";
-    DateTime messageUntil;
+    string notice, refusal = ""; // aviso no jogo; último motivo de não ter começado, para não repetir
+    Color noticeColor;
+    DateTime noticeUntil;
+    bool asked; // a tecla pediu para iniciar e a resposta ainda não apareceu
+    readonly HashSet<string> takenTold = new HashSet<string>(); // os atalhos são registrados a cada volta ao jogo
 
     public AimHost(string folder, Func<ICollection<string>> macroKeys, Action panic)
     {
@@ -149,7 +151,7 @@ class AimHost : Control
 
     public void SettingsChanged()
     {
-        settings.Normalize(); SaveSettings(); Unregister(); crosshair.Follow();
+        settings.Normalize(); SaveSettings(); takenTold.Clear(); Unregister(); crosshair.Follow();
         Changed();
     }
 
@@ -195,7 +197,7 @@ class AimHost : Control
         Dispose();
     }
 
-    void Say(string text, Tone tone = Tone.Info) { message = text; messageUntil = DateTime.Now.AddSeconds(6); Said(tone, text); }
+    void Say(string text, Tone tone = Tone.Info) { Flash(text, tone); Said(tone, text); }
 
     void Guarded(string what, Action action)
     {
@@ -236,6 +238,7 @@ class AimHost : Control
     // Só com o jogo em foco (ou tocando/gravando): fora dele, F6 a F10 continuam dos outros programas.
     void Register()
     {
+        if (Native.Isolated) return;
         var taken = new HashSet<string>(macroKeys());
         gameKeys = Foreground.PointerLocked();
         nudgeKeys = profile.MiraLigada; // com a mira desligada, F11 continua sendo a tela cheia do navegador
@@ -257,7 +260,7 @@ class AimHost : Control
                 hotkeys.Add(id, name);
                 any = true;
             }
-            if (!any) Say(T.TakenByOther(name), Tone.Warn);
+            if (!any && takenTold.Add(name)) Say(T.TakenByOther(name), Tone.Warn);
         }
     }
 
@@ -357,12 +360,12 @@ class AimHost : Control
     {
         if (!StartsAlone(profile)) return;
         bool ready = Ready == null ? Foreground.BrowserProblem(settings.Titulo) == null && Foreground.PointerLocked() : Ready();
-        if (!ready) { if (player.State == PlayState.Armado) player.Stop(); return; }
+        if (!ready) { if (player.State == PlayState.Armado) StopPlayer(); return; }
         if (paused || calibrator.Busy || capture != null || KeyDialog.Active || Catalog.Broken(profile)) return;
         bool shots = Catalog.UsesCycle(profile);
         if (shots ? cycle.On : player.Busy) return;
         paused = true; // se algo impedir, fala uma vez só; a tecla tenta de novo
-        if (shots) ToggleCycle(); else Play();
+        if (shots) ToggleCycle(true); else Play();
     }
 
     public void StopByHand() { StopPlaying(); paused = profile.Ligado; }
@@ -420,19 +423,35 @@ class AimHost : Control
         else if (name == settings.Classe1) SetClass(ShotClass.Ferrolho);
         else if (name == settings.Classe2) SetClass(ShotClass.SemiAutomatica);
         else if (name == settings.Classe3) SetClass(ShotClass.Qualquer);
-        else if (name == settings.Iniciar) { if (player.Busy) StopByHand(); else Play(); }
-        else if (name == settings.Pausar) player.TogglePause();
+        else if (name == settings.Iniciar)
+        {
+            if (player.Busy) { string was = playing.Nome; StopByHand(); Flash(T.ProfileStopped(was, "", false)); }
+            else { refusal = ""; Play(() => asked = true); }
+        }
+        else if (name == settings.Pausar)
+        {
+            if (!player.Busy) return;
+            bool was = player.State == PlayState.Pausado && (player.Reason == "" || player.Reason == "pausado"); // parado pela tecla, não pelo jogo
+            player.TogglePause();
+            Flash(was ? T.ProfileResumed(playing.Nome) : T.ProfilePaused(playing.Nome));
+        }
         else if (name == settings.Gravar) ToggleRecording();
         else if (name == settings.Calibrar) StartCalibration(BaseKey(name));
-        else if (name == settings.TrocarPerfil) NextProfile();
+        else if (name == settings.TrocarPerfil) { if (NextProfile()) Flash(T.InUse(profile.Label)); }
         else if (name == Recenter) MoveCrosshair(0, 0);
         else if (name == settings.MiraNaTela) ToggleCrosshair();
         else if (name == settings.AjustarMira) { if (nudging) EndNudge(); else StartNudge(); }
-        else if (name == settings.AlternarHud) { settings.HudVisivel = !settings.HudVisivel; SettingsChanged(); }
+        else if (name == settings.AlternarHud)
+        {
+            bool on = !settings.HudVisivel;
+            settings.HudVisivel = true; Flash(T.NoticeIs(on)); // a própria troca sempre aparece
+            settings.HudVisivel = on; SettingsChanged();
+        }
     }
 
     void Tick()
     {
+        if (Native.Isolated) return;
         bool target = Foreground.BrowserProblem(settings.Titulo) == null;
         bool wanted = !KeyDialog.Active && (target || player.Busy || capture != null || OwnArea());
         if (wanted && !active) { active = true; Register(); }
@@ -440,40 +459,50 @@ class AimHost : Control
         else if (active && gameKeys != Foreground.PointerLocked()) { Unregister(); active = true; Register(); }
         if (calibrating != Keys.None && !Input.IsDown(calibrating)) FinishCalibration();
         KeepOn();
-
-        ShowHud(target);
+        TellPlayer(target);
+        ShowHud();
     }
 
-    void ShowHud(bool target)
+    void ShowHud()
     {
         if (nudging)
         {
             hud.Display(T.Nudging, "X: " + profile.MiraDx.ToString("+0;-0;0") + " Y: " + profile.MiraDy.ToString("+0;-0;0"), Theme.Signal, Foreground.MonitorBounds(), profile);
             return;
         }
-        bool fresh = DateTime.Now < messageUntil, own = Form.ActiveForm != null;
-        if ((DateTime.Now >= toastUntil || own) && (!settings.HudVisivel || !(target || player.Busy || capture != null || fresh && !own))) { hud.Hide(); return; }
-        Mark mark; Color color;
-        string line = StateText(out mark, out color);
-        string stuck = player.State == PlayState.Armado || cycle.On ? (player.Busy && player.Reason != "" ? player.Reason : cycle.On && cycle.Reason != "" && cycle.Reason != "parado" ? cycle.Reason : target ? null : T.GameNotFront) : null;
-        if (mark == Mark.Empty && stuck != null) { line = T.Waiting(stuck); color = Theme.Wait; }
-        else if (cycle.On) line += " · " + (profile.Fonte == null ? T.ClassName(profile.CicloClasse) : T.FromCatalog) + (profile.CicloRemira ? " · " + T.OpensAim : "");
-        else if (player.State == PlayState.Parado && player.Reason != "") { line = T.Stopped + ": " + player.Reason; color = Theme.Wait; }
-        if (calibrating != Keys.None) { line = T.Measuring; color = Theme.Error; } else if (capture != null) { line = T.Recording_; color = Theme.Error; }
-        hud.Display(profile.Label, Up(line) + (fresh && message != "" ? "\n" + message : ""), color, Foreground.MonitorBounds());
+        var text = Armed.OwnWindow() ? null : Notice;
+        if (text == null) hud.Hide(); else hud.Display("", text, noticeColor, Foreground.MonitorBounds());
     }
 
-    static string Up(string s) { return s == "" ? s : char.ToUpper(s[0]) + s.Substring(1); }
+    // Só no jogo. Com o aviso desligado, passa só o que não funcionou; na janela, a faixa e a lista já mostram.
+    public void Flash(string text, Tone tone = Tone.Info)
+    {
+        if (Armed.OwnWindow() || tone == Tone.Info && !settings.HudVisivel) return;
+        notice = text; noticeColor = tone == Tone.Info ? Theme.Signal : tone == Tone.Warn ? Theme.Wait : Theme.Error;
+        noticeUntil = DateTime.Now.AddSeconds(tone == Tone.Info ? 2.5 : 6);
+    }
+
+    public string Notice { get { return DateTime.Now < noticeUntil ? notice : null; } } // null = nada na tela
+
+    // Iniciar só pede: quem sabe se começou, e por que não, é a reprodução
+    void TellPlayer(bool target)
+    {
+        if (player.State != PlayState.Parado) { if (asked) Flash(T.ProfileStarted(playing.Nome)); asked = false; refusal = ""; return; }
+        if (player.Busy) return; // ainda abrindo
+        if (player.Reason != "") { if (player.Reason != refusal && (asked || target)) Flash(T.ProfileStopped(playing.Nome, player.Reason, asked), Tone.Warn); refusal = player.Reason; }
+        else if (asked) Flash(T.ProfileStarted(playing.Nome)); // curto demais para ser visto rodando
+        asked = false;
+    }
 
     // ---- ciclo de disparo ----
 
-    public void Toast(string text) { Say(text, Tone.Warn); toastUntil = messageUntil; }
-    void Toast(string text, Tone tone) { Say(text, tone); toastUntil = messageUntil; }
+    public void Toast(string text) { Say(text, Tone.Warn); }
 
-    public void ToggleCycle()
+    // alone: começou porque o jogo entrou na frente; não é novidade para quem joga
+    public void ToggleCycle(bool alone = false)
     {
-        if (cycle.On) { cycle.On = false; paused = profile.Ligado; Toast(T.CycleOff, Tone.Info); Changed(); }
-        else if (!Broken()) Armed.Start(new Arm { Group = Armed.Cycle, Name = T.TheCycle, Trigger = Keys.LButton }, Toast, () => { cycle.On = true; paused = false; Toast(T.CycleOn_, Tone.Info); Changed(); });
+        if (cycle.On) { cycle.On = false; paused = profile.Ligado; Say(T.CycleOff); Changed(); }
+        else if (!Broken()) Armed.Start(new Arm { Group = Armed.Cycle, Name = T.TheCycle, Trigger = Keys.LButton }, Toast, () => { cycle.On = true; paused = false; if (!alone) Say(T.CycleOn_); Changed(); });
     }
 
     public static Keys FireTrigger(Profile p) { return p.Disparo != FireMode.Nenhum && p.Modo == PlayMode.Segurar ? Config.KeyMap[p.Gatilho] : Keys.None; } // só mover a mira não dá tiro duplo
@@ -481,7 +510,7 @@ class AimHost : Control
     IEnumerable<Arm> Arms()
     {
         if (cycle.On) yield return new Arm { Group = Armed.Cycle, Name = T.theCycle, Trigger = Keys.LButton, Off = () => cycle.On = false };
-        if (player.Busy && playing != null) yield return new Arm { Group = Armed.Playing, Name = T.theProfile(playing.Nome), Trigger = FireTrigger(playing), Off = player.Stop };
+        if (player.Busy && playing != null) yield return new Arm { Group = Armed.Playing, Name = T.theProfile(playing.Nome), Trigger = FireTrigger(playing), Off = StopPlayer };
     }
 
     public string[] Names() { return store.Names(); }
@@ -502,7 +531,7 @@ class AimHost : Control
     void CycleChanged(string text)
     {
         cycle.Current = profile.ShotSettings();
-        Toast(text, Tone.Info);
+        Say(text);
         SaveProfile();
         Changed();
     }
@@ -540,7 +569,7 @@ class AimHost : Control
             int x = k == Keys.Left ? -step : k == Keys.Right ? step : 0, y = k == Keys.Up ? -step : k == Keys.Down ? step : 0;
             BeginInvoke((Action)(() => Nudge(x, y)));
         };
-        ShowHud(true);
+        ShowHud();
     }
 
     void Nudge(int x, int y)
@@ -548,7 +577,7 @@ class AimHost : Control
         if (!nudging) return;
         profile.MiraDx += x; profile.MiraDy += y;
         crosshair.Follow();
-        ShowHud(true);
+        ShowHud();
     }
 
     void EndNudge()
@@ -570,7 +599,7 @@ class AimHost : Control
 
     // ---- reprodução ----
 
-    public void Play()
+    public void Play(Action started = null)
     {
         if (capture != null) { Say(T.StopRecordingFirst, Tone.Warn); return; }
         if (Broken()) return;
@@ -580,6 +609,7 @@ class AimHost : Control
             player.AutoResume = settings.RetomarSozinho;
             playing = p; paused = false;
             player.Start(p);
+            if (started != null) started();
         });
     }
 
@@ -587,13 +617,16 @@ class AimHost : Control
 
     public bool Playing { get { return player.State == PlayState.Rodando || cycle.Running; } }
 
+    // parada pedida: o motivo que sobrou de antes não é notícia
+    void StopPlayer() { player.Stop(); refusal = player.Reason; asked = false; }
+
     public void StopPlaying()
     {
         calibrator.Cancel();
         cycle.On = false;
         EndNudge();
         FlushLook();
-        player.Stop();
+        StopPlayer();
         if (calibrating != Keys.None) { calibrating = Keys.None; EndCapture(); }
         else if (capture != null) ToggleRecording();
     }
@@ -608,29 +641,39 @@ class AimHost : Control
         if (capture == null)
         {
             if (Locked()) return;
-            player.Stop();
+            StopPlayer();
             recordingSince = Clock.Now;
             var data = raw = new RawTrace();
             var ignored = new HashSet<Keys>(UsedKeys().Select(BaseKey));
             Guarded(T.RecordFailed, () => capture = RawCapture.Start(
                 (t, x, y) => { data.T.Add(Math.Round(t, 3)); data.Dx.Add(x); data.Dy.Add(y); },
                 (t, k, d) => { if (!ignored.Contains(k)) data.Eventos.Add(new ButtonEvent { T = Math.Round(t, 3), Key = k, Down = d }); }));
+            if (capture != null) Flash(T.RecordingOn);
         }
         else
         {
             EndCapture();
-            var result = Copy(profile);
-            Trace.Compress(raw, result);
-            if (raw.T.Count == 0 && result.Eventos.Count == 0) Say(T.NothingRecorded, Tone.Warn);
-            else Guarded(T.SaveRecording, () =>
-            {
-                store.SaveRecording(result, raw);
-                profile = result;
-                Say(T.Recorded(profile.Traco.Count));
-            });
-            ShowProfile();
+            KeepRecording(raw);
         }
         Changed();
+    }
+
+    public void KeepRecording(RawTrace raw)
+    {
+        var result = Copy(profile);
+        Trace.Compress(raw, result);
+        if (raw.T.Count == 0 && result.Eventos.Count == 0) Say(T.NothingRecorded, Tone.Warn);
+        else Guarded(T.SaveRecording, () =>
+        {
+            string name = profile.Nome, before = Files.ToJson(profile);
+            var rawBefore = store.LoadRaw(name);
+            bool had = profile.Traco.Count + profile.Eventos.Count > 0;
+            store.SaveRecording(result, raw);
+            profile = result;
+            Say(T.Recorded(profile.Traco.Count));
+            if (had) Undo.Push(T.RecordedOver(name), () => Guarded(T.RestoreFailed, () => { if (rawBefore != null) store.PutRaw(name, rawBefore); PutBack(new Dictionary<string, string> { { name, before } }); }));
+        });
+        ShowProfile();
     }
 
     public void Recompress()
@@ -654,11 +697,11 @@ class AimHost : Control
     void StartCalibration(Keys key)
     {
         if (capture != null || Locked()) return;
-        player.Stop();
+        StopPlayer();
         countX = countY = 0;
         Guarded(T.MeasureFailed, () => capture = RawCapture.Start(
             (t, x, y) => { if (Input.IsDown(key)) { countX += x; countY += y; } }, (t, k, d) => { }));
-        if (capture != null) calibrating = key;
+        if (capture != null) { calibrating = key; Flash(T.MeasuringNow); }
     }
 
     void FinishCalibration()
@@ -722,10 +765,10 @@ class AimHost : Control
         return true;
     }
 
-    void NextProfile()
+    bool NextProfile()
     {
         var names = store.Names();
-        Select(names[(Array.IndexOf(names, profile.Nome) + 1) % names.Length]);
+        return Select(names[(Array.IndexOf(names, profile.Nome) + 1) % names.Length]);
     }
 
     public void AddProfile(Profile p)
@@ -769,7 +812,7 @@ class AimHost : Control
     }
 
     // a tela já escreveu no perfil
-    public void ProfileEdited() { if (profile.Ligado) player.Stop(); profile.Normalize(); SaveProfile(); ShowProfile(); }
+    public void ProfileEdited() { if (profile.Ligado) StopPlayer(); profile.Normalize(); SaveProfile(); ShowProfile(); }
 
     public void Import(string file) { Guarded(T.ImportFailed, () => { var p = ProfileStore.ReadFile(file); p.Antes = null; p.Ligado = p.SoMira = false; AddProfile(p); }); }
     public void Export(string file) { Guarded(T.ExportFailed, () => { var p = Copy(profile); p.Antes = null; p.Ligado = p.SoMira = false; Files.WriteAtomic(file, Files.ToJson(p)); }); }
