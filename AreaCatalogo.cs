@@ -8,9 +8,9 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-enum ScriptState { Ready, Adjust, Applied, Chosen, Update, Altered, TooNew }
+enum ScriptState { Ready, Usual, Applied, Chosen, Update, Altered, TooNew }
 
-// Pedidos do catálogo: aplicar, atualizar, remover. Sem tela; com o jogo em uso, espera.
+// Pedidos do catálogo: ligar, duplicar, atualizar, remover. Sem tela; com o jogo em uso, espera.
 class CatalogDesk : IDisposable
 {
     readonly Catalog catalog;
@@ -62,7 +62,7 @@ class CatalogDesk : IDisposable
     {
         var p = OnOf(s.Id);
         if (!s.Compatible && p == null) return ScriptState.TooNew;
-        if (p == null) return s.NeedsCalibration ? ScriptState.Adjust : ScriptState.Ready;
+        if (p == null) return s.NeedsCalibration ? ScriptState.Usual : ScriptState.Ready;
         return Catalog.Broken(p) ? ScriptState.Altered : CanUpdate(s) ? ScriptState.Update : p.Nome == aim.Current.Nome ? ScriptState.Chosen : ScriptState.Applied;
     }
 
@@ -82,7 +82,7 @@ class CatalogDesk : IDisposable
 
     public void Mark(Script s, Action<ItemState> change) { change(Of(s)); catalog.SaveState(); Changed(); }
 
-    public void Apply(Script s) { if (s.Compatible) When(T.Doing(T.Apply, T.ScriptName(s)), () => ApplyNow(s)); }
+    public void Apply(Script s) { if (s.Compatible) When(T.Doing(T.TurnOn, T.ScriptName(s)), () => ApplyNow(s)); }
 
     // um clique: guarda o retrato do perfil, põe o item nele e liga
     void ApplyNow(Script s)
@@ -131,25 +131,19 @@ class CatalogDesk : IDisposable
     public void Flip(Script s) { if (OnOf(s.Id) != null) TurnOff(s); else Apply(s); }
     public void Flip(Profile p) { applied = aim.Marked(); if (p.Ligado) Off(applied.Where(x => x.Nome == p.Nome).ToList(), T.WasTurnedOff(p.Label)); else aim.SetOn(true); Changed(); }
 
-    // on: a cópia já fica ligada, no lugar do item
-    public void Fork(Script s, bool on, Action done)
+    // Modelo vira perfil da pessoa: sem vínculo, desligado e sem trocar o perfil em uso. Por isso não espera o jogo. Devolve o nome, ou null.
+    public string Duplicate(Script s)
     {
-        if (!s.Compatible) return;
-        When(T.Doing(T.MakeCopy, T.ScriptName(s)), () =>
+        if (!s.Compatible) return null;
+        string made = null;
+        Guarded(() =>
         {
-            var mine = OnOf(s.Id);
-            if (mine != null && !Catalog.Broken(mine)) { if (mine.Nome != aim.Current.Nome) aim.SelectProfile(mine.Nome); aim.DuplicateProfile(T.MySuffix); }
-            else
-            {
-                var p = Catalog.Build(s, Base(aim.Current)).Own();
-                p.Nome = T.ScriptName(s) + T.MySuffix; p.Ligado = on;
-                aim.UseCatalog(p, null, true);
-                if (on) aim.Claim();
-            }
-            Said(Tone.Info, T.CopyMade(aim.Current.Nome));
-            Changed();
-            if (done != null) done();
+            var p = Catalog.Build(s, s.Kind == "crosshair" ? null : Base(aim.Current)).Own(); // mira na tela: a que a pessoa já usa
+            p.Nome = T.ScriptName(s) + T.CopySuffix;
+            aim.UseCatalog(p, null, false);
+            made = p.Nome;
         });
+        return made;
     }
 
     public void Update(Script s)
@@ -364,6 +358,7 @@ class CatalogArea : AreaPane
     readonly CatalogDesk desk;
     readonly Field search;
     readonly Choice kind, weapon;
+    readonly string[] kinds;
     readonly Btn filters, clear, off;
     readonly Txt count, nothing;
     readonly Pane listFrame = new Pane { Frame = true, BackColor = Theme.Surface }, detail = new Pane { Frame = true, BackColor = Theme.Surface }, empty = new Pane { BackColor = Theme.Surface, Visible = false };
@@ -382,7 +377,8 @@ class CatalogArea : AreaPane
     {
         desk = window.Desk; chosenId = lastId;
         search = new Field(T.FindScript, T.FindScript, Icon_.Search) { Width = Theme.S(210) };
-        kind = new Choice(T.KindTitle, 142, new[] { T.AllKinds }.Concat(T.Kinds.Values), i => Fill()); kind.Show(0);
+        kinds = T.Kinds.Keys.Where(k => desk.Items().Any(s => s.Kind == k)).ToArray(); // só os tipos que existem aqui; um tipo novo da internet entra ao reabrir
+        kind = new Choice(T.KindTitle, 142, new[] { T.AllKinds }.Concat(kinds.Select(k => T.Kinds[k])), i => Fill()); kind.Show(0);
         weapon = new Choice(T.WeaponTitle, 146, new[] { T.AllWeapons }.Concat(T.WeaponKinds.Values), i => Fill()); weapon.Show(0);
         filters = new Btn(T.Filters_, Look.Quiet, AskFilters, Icon_.None, true);
         off = new Btn(T.TurnAllOff, Look.Secondary, () => desk.TurnAllOff()) { Visible = false };
@@ -397,7 +393,7 @@ class CatalogArea : AreaPane
         table.CellMouseLeave += (s, e) => { if (hotSwitch >= 0) { hotSwitch = -1; table.Invalidate(); } };
         table.After = (g, row, col, r, on) => { if (col == 0 && row >= 0 && row < rows.Count) { int h = Theme.S(16); Toggle.Paint_(g, new Rectangle(r.X + Theme.S(12), r.Y + (r.Height - h) / 2, Theme.S(32), h), desk.OnOf(rows[row].Id) != null, rows[row].Compatible, row == hotSwitch); } if (col == 0 && row < rows.Count && desk.Of(rows[row]).Favorito) Draw.Icon(g, Icon_.Star, new Point(r.Right - Theme.S(12), r.Y + r.Height / 2), Theme.Dim); };
         table.SelectionChanged += (s, e) => { if (!loading && table.Chosen >= 0 && table.Chosen < rows.Count) { if (chosenId != rows[table.Chosen].Id) desk.JustApplied = null; chosenId = lastId = rows[table.Chosen].Id; ShowDetail(); } };
-        table.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter && Selected != null) { e.Handled = true; Main(Selected); } else if (e.KeyCode == Keys.Space && Selected != null) { e.Handled = true; desk.Flip(Selected); } };
+        table.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter && Selected != null) { e.Handled = true; if (desk.OnOf(Selected.Id) != null) Main(Selected); } else if (e.KeyCode == Keys.Space && Selected != null) { e.Handled = true; desk.Flip(Selected); } };
         nothing = new Txt(T.NoScripts, Theme.Group) { Wrap = false }; clear = new Btn(T.ClearFilters, Look.Secondary, Clear);
         empty.Controls.Add(nothing); empty.Controls.Add(clear);
         listFrame.Controls.Add(table); listFrame.Controls.Add(empty);
@@ -426,7 +422,7 @@ class CatalogArea : AreaPane
     void Fill()
     {
         if (loading) return;
-        string k = kind.SelectedIndex <= 0 ? null : T.Kinds.Keys.ElementAt(kind.SelectedIndex - 1), w = weapon.SelectedIndex <= 0 ? null : T.WeaponKinds.Keys.ElementAt(weapon.SelectedIndex - 1);
+        string k = kind.SelectedIndex <= 0 ? null : kinds[kind.SelectedIndex - 1], w = weapon.SelectedIndex <= 0 ? null : T.WeaponKinds.Keys.ElementAt(weapon.SelectedIndex - 1);
         var found = desk.Items().Select(s => new { S = s, Rank = CatalogDesk.Score(s, search.Box.Text), Item = desk.Of(s) })
             .Where(x => x.Rank > 0 && (k == null || x.S.Kind == k) && (w == null || x.S.Class == w))
             .Where(x => show == 0 || show == 1 && x.S.NeedsCalibration || show == 2 && x.S.Compatible || show == 3 && desk.OnOf(x.S.Id) != null || show == 4 && x.Item.Favorito);
@@ -457,8 +453,7 @@ class CatalogArea : AreaPane
         if (col != 3) return null;
         var s = desk.StateOf(rows[row]);
         var ink = s == ScriptState.Chosen || s == ScriptState.Update ? Theme.Signal : s == ScriptState.Altered ? Theme.Error : s == ScriptState.Applied ? Theme.Signal : s == ScriptState.TooNew ? Theme.Off : Theme.Dim;
-        return new Table.Cell { Text = T.States[(int)s], Color = ink, Mark = s == ScriptState.Chosen || s == ScriptState.Applied ? Mark.Full : s == ScriptState.Adjust || s == ScriptState.Altered || s == ScriptState.Update ? Mark.Empty : Mark.None,
-            MarkColor = s == ScriptState.Adjust ? Theme.Wait : ink };
+        return new Table.Cell { Text = T.States[(int)s], Color = ink, Mark = s == ScriptState.Chosen || s == ScriptState.Applied ? Mark.Full : s == ScriptState.Altered || s == ScriptState.Update ? Mark.Empty : Mark.None, MarkColor = ink };
     }
 
     // ---- detalhe ----
@@ -493,16 +488,16 @@ class CatalogArea : AreaPane
         page.Add(new Txt(s.Weapons[0] == "*" ? T.AnyWeapon : string.Join(", ", s.Weapons), Theme.Small, Theme.Dim));
         if (s.Confidence != null) page.Add(new Txt(T.Sure[s.Confidence], Theme.Small, Theme.Dim), 4);
         page.Group(T.HowToUse);
-        page.Add(new StepList(how), 4);
+        page.Add(new StepList(desk.OnOf(s.Id) == null && s.Compatible ? new[] { T.FlipFirst }.Concat(how).ToArray() : how), 4);
         Action<string, Color> care = (text, ink) => { if (!string.IsNullOrEmpty(text)) page.Add(new Txt(text, null, ink)); };
         if (state == ScriptState.TooNew) care(T.NeedsVersion(s.MinEngine.ToString()), Theme.Error);
         if (state == ScriptState.Altered) care(T.AlteredHelp, Theme.Error);
         if (s.Yes("rescore")) care(T.AimOnToo, Theme.Dim);
         care(T.ScriptCare(s), Theme.Dim);
-        if (s.NeedsCalibration) care(s.Kind == "cadence" ? T.MeasureFirst : T.AdjustFirst, Theme.Dim);
+        if (s.NeedsCalibration) care(s.Kind == "cadence" ? T.ClassInterval : T.UsualTimes, Theme.Dim);
 
         page.Group(T.TimesOf);
-        var specs = T.Params.Where(x => s.Has(x.Key) && !(x.Key == "t5" && !s.Yes("rescore"))).Select(x => { var t = x.Value.Split('|'); var v = s.Params[x.Key]; return new[] { T.ParamName(s, x.Key, t[0]), v is bool ? (bool)v ? T.Yes : T.No : Convert.ToString(v, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + (t[1] == "" ? "" : " " + t[1]) }; }).ToList();
+        var specs = T.Params.Where(x => s.Has(x.Key) && !(x.Key == "t5" && !s.Yes("rescore")) && !(x.Key == "trimDy" && s.N("trimDy") == 0)).Select(x => { var t = x.Value.Split('|'); var v = s.Params[x.Key]; return new[] { T.ParamName(s, x.Key, t[0]), v is bool ? (bool)v ? T.Yes : T.No : Convert.ToString(v, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + (t[1] == "" ? "" : " " + t[1]) }; }).ToList();
         if (s.Has("keys")) foreach (Dictionary<string, object> k in (System.Collections.IList)s.Params["keys"]) specs.Add(new[] { T.TheKey(k["k"] as string == "Space" ? "Espaço" : k["k"] as string), T.KeyAt(Convert.ToString(k["atMs"]), Convert.ToString(k["holdMs"])) });
         page.Add(new SpecList(specs), 4);
 
@@ -521,9 +516,12 @@ class CatalogArea : AreaPane
         int left = Theme.S(16), y = Theme.S(12);
         if (state != ScriptState.TooNew)
         {
-            var main = new Btn(!desk.Installed(s) ? T.Download : MainText(s, state), Look.Primary, () => Main(s)) { Location = new Point(left, y) };
-            var adjust = new Btn(s.Kind == "crosshair" ? T.MoveAim : T.AdjustTimes, Look.Secondary, () => Adjust(s)) { Location = new Point(main.Right + Theme.S(8), y) };
-            foot.Controls.Add(main); foot.Controls.Add(adjust);
+            var twin = new Btn(T.Duplicate, Look.Primary, () => Duplicate(s)) { Location = new Point(left, y), AccessibleDescription = T.DuplicateHelp };
+            var info = Btn.Small(T.DuplicateWhat, Icon_.Info, null); info.Location = new Point(twin.Right + Theme.S(2), y);
+            info.AccessibleDescription = T.DuplicateHelp; Tip.Set(info, T.DuplicateHelp); info.Click += (o, e) => Tip.Pop(info);
+            foot.Controls.Add(twin); foot.Controls.Add(info);
+            string text = MainText(s, state);
+            if (text != null) foot.Controls.Add(new Btn(text, Look.Secondary, () => Main(s)) { Location = new Point(info.Right + Theme.S(6), y) });
         }
         var more = Btn.Small(T.MoreActions, Icon_.More, null);
         more.Click += (o, e) => Menus.Under(more, More(s));
@@ -540,32 +538,35 @@ class CatalogArea : AreaPane
         page = null; foot = null; timeline = null;
     }
 
-    static string MainText(Script s, ScriptState state)
+    // o que dá para fazer com o modelo além de duplicar; null = nada, a chave da lista liga
+    string MainText(Script s, ScriptState state)
     {
-        return state == ScriptState.Applied ? T.Select : state == ScriptState.Chosen ? s.Kind == "crosshair" ? T.OpenInLook : T.OpenInMoves : state == ScriptState.Update ? T.Update : state == ScriptState.Altered ? T.Redo : T.Apply;
+        return state == ScriptState.Applied ? T.Select : state == ScriptState.Chosen ? s.Kind == "crosshair" ? T.OpenInLook : T.OpenInMoves : state == ScriptState.Update ? T.Update : state == ScriptState.Altered ? T.Redo : desk.Installed(s) ? null : T.Download;
     }
 
     void Main(Script s)
     {
         var state = desk.StateOf(s);
         if (state == ScriptState.TooNew) return;
-        if (state == ScriptState.Chosen) { Window.Go(s.Kind == "crosshair" ? Area.Look : Area.Moves); if (s.Kind != "crosshair") ((MovesArea)Window.AreaOf(Area.Moves)).FocusTimes(); }
+        if (state == ScriptState.Chosen) OpenProfile(s);
         else if (state == ScriptState.Update) desk.Update(s);
         else desk.Apply(s);
     }
 
-    void Adjust(Script s)
+    void Duplicate(Script s)
     {
-        if (s.Kind == "crosshair") { if (desk.StateOf(s) != ScriptState.Chosen) desk.Apply(s); if (desk.StateOf(s) == ScriptState.Chosen) Window.Go(Area.Look); return; }
-        desk.Fork(s, true, () => { Window.Go(Area.Moves); ((MovesArea)Window.AreaOf(Area.Moves)).FocusTimes(); });
+        string name = desk.Duplicate(s);
+        if (name != null) Window.Show(Tone.Info, T.CopyMade(name), T.OpenCopy, () => { Window.Host.Aim.SelectProfile(name); OpenProfile(s); });
     }
+
+    void OpenProfile(Script s) { Window.Go(s.Kind == "crosshair" ? Area.Look : Area.Moves); if (s.Kind != "crosshair") ((MovesArea)Window.AreaOf(Area.Moves)).FocusTimes(); }
 
     ToolStripItem[] More(Script s)
     {
         var item = desk.Of(s);
         bool here = desk.ProfileOf(s.Id) != null || s.Remote && desk.Installed(s);
         return new[] {
-            Menus.Item(T.SeeSequence, () => ShowTimeline(s), null, s.Compatible), Menus.Item(T.MakeCopy, () => desk.Fork(s, false, null), "Ctrl+D", s.Compatible),
+            Menus.Item(T.SeeSequence, () => ShowTimeline(s), null, s.Compatible),
             Menus.Item(item.Favorito ? T.Unfavorite : T.Favorite, () => desk.Mark(s, i => i.Favorito = !i.Favorito)), new ToolStripSeparator(),
             Menus.Item(T.Worked, () => desk.Mark(s, i => i.Voto = i.Voto == 1 ? 0 : 1)), Menus.Item(T.DidNotWork, () => desk.Mark(s, i => i.Voto = i.Voto == -1 ? 0 : -1)), new ToolStripSeparator(),
             Menus.Item(item.Fixado ? T.FollowAgain : T.StayHere, () => desk.Mark(s, i => i.Fixado = !i.Fixado), null, here), Menus.Item(T.OldVersion, () => desk.Rollback(s), null, desk.HasOld(s)), Menus.Item(T.MakeDiagnosis, () => AskDiagnosis(s)), new ToolStripSeparator(),
@@ -631,7 +632,7 @@ class CatalogArea : AreaPane
     }
 
     public override bool Remove() { var s = Selected; if (!table.Focused || s == null || desk.ProfileOf(s.Id) == null && !(s.Remote && desk.Installed(s))) return false; desk.Remove(s); return true; }
-    public override bool Copy() { if (Selected == null) return false; desk.Fork(Selected, false, null); return true; }
+    public override bool Copy() { if (Selected == null) return false; Duplicate(Selected); return true; }
 
     // ---- teste ----
 

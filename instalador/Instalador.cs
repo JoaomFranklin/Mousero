@@ -29,7 +29,7 @@ static class Setup
     };
     static string Name = "Mousero"; // processo a fechar
 
-    const string Self = "Instalador.exe";
+    const string Self = "Instalador-Atualizador Mousero.exe", OldSelf = "Instalador.exe"; // nome até a 1.3.0
     public static string App { get { return Path.Combine(Folder, "Mousero.exe"); } }
 
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -110,6 +110,7 @@ static class Setup
     {
         string me = Assembly.GetExecutingAssembly().Location, copy = Path.Combine(Folder, Self);
         if (!string.Equals(me, copy, StringComparison.OrdinalIgnoreCase)) File.WriteAllBytes(copy, File.ReadAllBytes(me));
+        try { File.Delete(Path.Combine(Folder, OldSelf)); } catch (IOException) { } catch (UnauthorizedAccessException) { } // aberto agora: sai na próxima
         Shortcut(Path.Combine(Desktop, "Mousero.lnk"), App);
         Shortcut(Path.Combine(Menu, "Mousero.lnk"), App);
         Shortcut(Path.Combine(Menu, "Atualizar Mousero.lnk"), copy);
@@ -152,7 +153,7 @@ static class Setup
     static bool Remove()
     {
         if (!CloseApp()) return false;
-        foreach (var f in new[] { App, App + ".novo", Path.Combine(Folder, "LICENCA.txt"), Path.Combine(Desktop, "Mousero.lnk"), Path.Combine(Menu, "Mousero.lnk"), Path.Combine(Menu, "Atualizar Mousero.lnk") }) File.Delete(f);
+        foreach (var f in new[] { App, App + ".novo", Path.Combine(Folder, "LICENCA.txt"), Path.Combine(Folder, OldSelf), Path.Combine(Desktop, "Mousero.lnk"), Path.Combine(Menu, "Mousero.lnk"), Path.Combine(Menu, "Atualizar Mousero.lnk") }) File.Delete(f);
         Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
         // este arquivo ainda está em uso: some logo depois de fechar; a pasta só sai se estiver vazia
         string copy = Path.Combine(Folder, Self);
@@ -224,7 +225,7 @@ class SetupForm : Form
 
     public SetupForm()
     {
-        Parts.Dress(this, "Instalador do Mousero", 480, 190);
+        Parts.Dress(this, "Instalador/Atualizador do Mousero", 480, 190);
         StartPosition = FormStartPosition.CenterScreen;
         int m = Theme.S(16), w = ClientSize.Width - 2 * m;
         title.SetBounds(m - 3, m, w, Theme.S(30)); status.SetBounds(m - 3, Theme.S(54), w, Theme.S(54)); bar.SetBounds(m, Theme.S(116), w, Theme.S(8));

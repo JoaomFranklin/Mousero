@@ -79,7 +79,7 @@ static class Journeys
         PostMessage(t.Handle, 0x201, (IntPtr)1, at); PostMessage(t.Handle, 0x202, IntPtr.Zero, at); Wait(200);
     }
 
-    // aplicar, desligar, desfazer, trocar, reiniciar: o perfil da pessoa volta letra por letra
+    // ligar, desligar, desfazer, trocar, reiniciar: o perfil da pessoa volta letra por letra
     static void OnOff(string dir, string own)
     {
         var aim = w.Host.Aim; var ask = w.Desk.Ask; string asked = null;
@@ -87,12 +87,12 @@ static class Journeys
         var c = w.AreaOf(Area.Catalog); c.View("aug-a3"); Wait();
         string plain = aim.TextOf(own);
         Action<bool, string> clean = (on, what) => Is(on ? aim.Current.Ligado : !aim.Current.Ligado && aim.TextOf(own) == plain, what);
-        Flip(c, "aug-a3"); clean(true, "um clique na chave aplica e liga"); Is(aim.Current.Nome == own && aim.Current.Fonte.StartsWith("aug-a3@") && aim.Current.PulsoTrimDy == 0, "no mesmo perfil, sem puxar a mira"); Shot("Ligado");
-        Is(Shows(c, T.OnNow(1)) && Button_(c, T.TurnAllOff).Visible && Shows(c, "Aplicado. "), "cabeçalho conta os ligados e a faixa diz Aplicado");
+        Flip(c, "aug-a3"); clean(true, "um clique na chave liga"); Is(aim.Current.Nome == own && aim.Current.Fonte.StartsWith("aug-a3@") && aim.Current.PulsoTrimDy == 0, "no mesmo perfil, sem puxar a mira"); Shot("Ligado");
+        Is(Shows(c, T.OnNow(1)) && Button_(c, T.TurnAllOff).Visible && Shows(c, T.AppliedBanner("")), "cabeçalho conta os ligados e a faixa diz Ligado");
         Flip(c, "aug-a3"); clean(false, "um clique desliga e devolve o perfil");
         w.Activate(); Named<Table>(c, T.AreaName(Area.Catalog)).Focus();
         Press(Keys.Control | Keys.Z); clean(true, "Ctrl+Z religa"); string first_ = aim.TextOf(own);
-        Press(Keys.Control | Keys.Z); clean(false, "Ctrl+Z de novo desfaz o aplicar");
+        Press(Keys.Control | Keys.Z); clean(false, "Ctrl+Z de novo desfaz o ligar");
         aim.SelectProfile(own); w.Desk.TurnAllOff(); Wait(); Undo.Clear(); clean(false, "nada ligado antes de trocar");
 
         Flip(c, "aug-a3"); first_ = aim.TextOf(own);
@@ -122,9 +122,56 @@ static class Journeys
         Action<string> url = to => { var st = File.Exists(saved) ? Files.FromJson<CatalogState>(File.ReadAllText(saved)) : new CatalogState(); st.Url = to; st.SincronizadoEm = DateTime.UtcNow.ToString("o"); File.WriteAllText(saved, Files.ToJson(st)); };
         url("http://localhost:9/x.json"); Open(dir); aim = w.Host.Aim; w.Go(Area.Catalog); c = w.AreaOf(Area.Catalog); c.View("de-fora"); Wait();
         Is(!w.Desk.Items().Any(s => s.Id == "ruim"), "item da internet com erro não aparece"); Shot("Baixar");
-        Button_(c, T.Download).PerformClick(); Wait(200); Is(aim.Current.Ligado && aim.Current.Fonte == "de-fora@1.0.0", "Baixar e usar: um clique aplica e liga");
+        Button_(c, T.Download).PerformClick(); Wait(200); Is(aim.Current.Ligado && aim.Current.Fonte == "de-fora@1.0.0", "Baixar e usar: um clique baixa e liga");
         w.Finish(); Wait(100); url(""); Open(dir); aim = w.Host.Aim; Is(w.Desk.Items().Any(s => s.Id == "de-fora") && aim.Current.Ligado, "o que foi baixado continua sem o endereço");
         w.Desk.Remove(w.Desk.Items().First(s => s.Id == "de-fora")); Wait(); clean(false, "remover desliga e devolve o perfil"); Is(!w.Desk.Items().Any(s => s.Id == "de-fora"), "e tira o item baixado");
+    }
+
+    // duplicar: cópia da pessoa, independente do modelo, das outras cópias e do que estiver ligado
+    static void Copies(string dir, string own)
+    {
+        var aim = w.Host.Aim; w.Go(Area.Catalog); Wait(); var c = w.AreaOf(Area.Catalog);
+        Func<string, Script> model = id => w.Desk.Items().First(s => s.Id == id);
+        Func<string> library = () => string.Join("\n", w.Desk.Items().OrderBy(s => s.Id).Select(s => Files.ToJson(s.Raw) + T.States[(int)w.Desk.StateOf(s)]));
+        Func<string, Profile> read = n => Files.FromJson<Profile>(aim.TextOf(n));
+        aim.SelectProfile(own); c.View("k2"); Wait(); string before = library(), mine = aim.TextOf(own), one = T.ScriptName(model("k2")) + T.CopySuffix, two = one + " (2)";
+        Is(!All(c).OfType<Btn>().Any(b => b.Visible && b.Text == "Aplicar") && Named<Btn>(c, T.DuplicateWhat).AccessibleDescription == T.DuplicateHelp, "sem Aplicar; Duplicar tem a explicação ao lado"); Shot("Duplicar");
+        Named<Btn>(c, T.DuplicateWhat).PerformClick(); Wait();
+        Button_(c, T.Duplicate).PerformClick(); Wait(); Shot("Duplicado"); Button_(c, T.Duplicate).PerformClick(); Wait();
+        Is(aim.Names().Contains(one) && aim.Names().Contains(two), "duplicar duas vezes cria duas cópias com nomes diferentes");
+        Is(aim.Current.Nome == own && aim.TextOf(own) == mine && library() == before && w.Desk.OnCount == 0, "perfil em uso e catálogo iguais; nada ligou sozinho");
+        var p = read(one); Is(p.Fonte == null && p.Selo == null && p.Item == null && p.Antes == null && !p.Ligado && p.Disparo == FireMode.Pulsos && p.PulsoIntervalo == model("k2").N("interval") && p.PulsoTrimDy == 0, "cópia sem vínculo, desligada, com os valores do modelo");
+
+        Button_(w, T.OpenCopy).PerformClick(); Wait(150); Is(aim.Current.Nome == two && w.AreaOf(Area.Moves).Visible && !Shows(w, T.LockedProfile), "Abrir a cópia: em Movimentos, editável"); Shot("Copia-aberta");
+        string other = aim.TextOf(one); aim.Current.PulsoIntervalo = 101; aim.ProfileEdited(); Modal(() => w.AreaOf(Area.Moves).Rename(), f => { Named<TextBox>(f, T.Name).Text = "Minha K-2"; Button_(f, T.Rename).PerformClick(); }); Wait();
+        Is(aim.Current.Nome == "Minha K-2" && read("Minha K-2").PulsoIntervalo == 101 && !aim.Names().Contains(two), "cópia editada e renomeada");
+        Is(aim.TextOf(one) == other && library() == before, "a outra cópia e o modelo não mudaram");
+
+        // o modelo ligado e a cópia não se misturam
+        string edited = aim.TextOf("Minha K-2"); aim.SelectProfile(own); w.Go(Area.Catalog); Flip(c, "k2"); string lit = aim.TextOf(own);
+        Button_(c, T.Duplicate).PerformClick(); Wait(); Is(aim.TextOf(own) == lit && w.Desk.OnCount == 1 && read(two).Fonte == null && !read(two).Ligado, "duplicar com o modelo ligado não desliga nem troca nada");
+        Flip(c, "k2"); Is(aim.TextOf(own) == mine && aim.TextOf("Minha K-2") == edited, "desligar o modelo não toca nas cópias");
+
+        // versão nova do modelo: a cópia fica como está
+        w.Finish(); Wait(100); string folder = Path.Combine(dir, "catalog"), saved = Path.Combine(folder, "state.json"), remote = Path.Combine(folder, "remoto.json");
+        File.WriteAllText(remote, Catalog.Seal(AimTest.Pack("2026-12-28", AimTest.Item("k2", "9.0.0", e => ((Dictionary<string, object>)e["params"])["interval"] = 120))));
+        var st = Files.FromJson<CatalogState>(File.ReadAllText(saved)); st.Url = "http://localhost:9/x.json"; st.UrlDoETag = st.Url; st.SincronizadoEm = DateTime.UtcNow.ToString("o"); File.WriteAllText(saved, Files.ToJson(st));
+        Open(dir); aim = w.Host.Aim; w.Go(Area.Catalog); c = w.AreaOf(Area.Catalog); c.View("k2"); Wait(3300); // passa pela atualização automática
+        Is(model("k2").N("interval") == 120 && aim.TextOf("Minha K-2") == edited && aim.TextOf(one) == other, "modelo atualizado no catálogo: cópias iguais, letra por letra");
+        w.Finish(); Wait(100); st.Url = ""; File.WriteAllText(saved, Files.ToJson(st)); File.Delete(remote); Open(dir); aim = w.Host.Aim; w.Go(Area.Catalog); c = w.AreaOf(Area.Catalog);
+
+        // excluir: só a cópia sai; duas de mesmo nome voltam cada uma com o seu conteúdo
+        aim.SelectProfile("Minha K-2"); aim.RemoveProfile(); Wait(); Is(!aim.Names().Contains("Minha K-2") && aim.Names().Contains(one) && library() == before, "excluir uma cópia não mexe no catálogo nem nas outras");
+        aim.SelectProfile(one); aim.Current.PulsoIntervalo = 111; aim.ProfileEdited(); aim.RemoveProfile(); c.View("k2"); Wait(); w.Desk.Duplicate(model("k2")); aim.SelectProfile(one); aim.RemoveProfile(); Wait();
+        Undo.Back(); Undo.Back(); Wait(); Is(aim.Names().Where(n => n.StartsWith(one)).Select(n => read(n).PulsoIntervalo).Contains(111), "desfazer traz de volta a cópia editada, mesmo com outra de mesmo nome excluída depois");
+
+        // todo modelo vira cópia que roda igual
+        aim.SelectProfile(own); int bad = 0;
+        foreach (var s in w.Desk.Items()) { var n = w.Desk.Duplicate(s); if (n == null || read(n).Fonte != null || s.Kind != "crosshair" && !Catalog.UsesCycle(read(n)) && read(n).Problem() != null) { bad++; Console.WriteLine("   " + s.Id); } }
+        Is(bad == 0 && library() == before, "os " + w.Desk.Items().Count + " modelos duplicam, e o catálogo segue igual");
+        w.Go(Area.Catalog); c.View("crosshair-x-sniper"); Wait(); Button_(c, T.Duplicate).PerformClick(); Wait(); Button_(w, T.OpenCopy).PerformClick(); Wait(); Is(w.AreaOf(Area.Look).Visible && aim.Current.MiraLigada && aim.Current.Fonte == null, "a cópia da mira abre em Mira fixa");
+        foreach (var n in aim.Names().Where(n => n.Contains(T.CopySuffix) && n != own).ToList()) { aim.SelectProfile(n); aim.RemoveProfile(); }
+        aim.SelectProfile(own); Undo.Clear(); Wait(); Is(aim.TextOf(own) == mine, "o perfil da pessoa termina igual");
     }
 
     public static void Run(string dir, string pictures, string old)
@@ -132,6 +179,7 @@ static class Journeys
         // nada aqui passa de 60 s: travou, diz onde
         new System.Threading.Thread(() => { System.Threading.Thread.Sleep(60000); Console.WriteLine("TRAVOU com: " + string.Join(", ", Application.OpenForms.Cast<Form>().Select(f => f.GetType().Name + " " + f.Visible))); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true }.Start();
         images = pictures == "-" ? null : pictures;
+        Application.ThreadException += (s, e) => Is(false, "erro na janela: " + e.Exception); // em vez da janela de erro, que travaria o teste
         Native.DpiAware(); Application.EnableVisualStyles(); MainWindow.TestScale = 1;
 
         // --- dados da versão anterior: nada muda ao abrir, usar as áreas e fechar
@@ -170,26 +218,26 @@ static class Journeys
         Press(Keys.Control | Keys.Z); Is(w.Host.Rows.Count() == 1 && (string)w.Host.Rows.First()["Ligar"] == "F6", "Ctrl+Z traz de volta com a tecla");
 
         // aviso de tecla repetida entre áreas
-        w.Host.Set(macros.Chosen, "Ligar", w.Host.Aim.Settings.Gravar); Wait(250);
-        Is(macros.Editor.LineOf("Ligar").Error == T.UsedIn(w.Host.Aim.Settings.Gravar, T.AreaName(Area.Moves), "para gravar"), "conflito: " + macros.Editor.LineOf("Ligar").Error); Shot("Conflito");
+        w.Host.Set(macros.Chosen, "Ligar", w.Host.Aim.Settings.Gravar); string clash = T.UsedIn(w.Host.Aim.Settings.Gravar, T.AreaName(Area.Moves), "para gravar"); Func<string> shown = () => { var line = macros.Editor.LineOf("Ligar"); return line == null ? null : line.Error; }; for (int i = 0; i < 20 && shown() != clash; i++) Wait(100);
+        Is(shown() == clash, "conflito: " + shown()); Shot("Conflito");
         w.Host.Set(macros.Chosen, "Ligar", "F6");
 
-        // --- regular: aplicar Quick Scope, descobrir a tecla, abrir em Movimentos
+        // --- regular: ligar Quick Scope, descobrir a tecla, abrir em Movimentos
         w.Go(Area.Catalog); Wait();
         var catalog = w.AreaOf(Area.Catalog);
         Press(Keys.Control | Keys.F); Is(Named<TextBox>(catalog, T.FindScript).Focused, "Ctrl+F busca");
         Named<TextBox>(catalog, T.FindScript).Text = "ferrolho"; catalog.View("generic-sniper"); Wait();
         string own = w.Host.Aim.Current.Nome, plain = w.Host.Aim.TextOf(own);
-        Button_(catalog, T.Apply).PerformClick(); Wait(300);
-        Is(w.Host.Aim.Current.Fonte != null && w.Host.Aim.Current.Fonte.StartsWith("generic-sniper@") && w.Host.Aim.Current.Ligado, "Quick Scope aplicado e ligado num clique");
-        Is(All(catalog).OfType<StepList>().Any(x => x.AccessibleName.Contains("F5")), "o detalhe diz a tecla"); Shot("Aplicado");
+        Flip(catalog, "generic-sniper"); Wait(100);
+        Is(w.Host.Aim.Current.Fonte != null && w.Host.Aim.Current.Fonte.StartsWith("generic-sniper@") && w.Host.Aim.Current.Ligado, "Quick Scope ligado num clique");
+        Is(All(catalog).OfType<StepList>().Any(x => x.AccessibleName.Contains("F5")), "o detalhe diz a tecla"); Shot("Quick-scope");
         Button_(catalog, T.OpenInMoves).PerformClick(); Wait(150); Is(w.AreaOf(Area.Moves).Visible && Shows(w, T.LockedProfile), "abre em Movimentos, protegido"); Shot("Do-catalogo");
         Button_(w, T.CopyToEdit).PerformClick(); Wait(250); Is(w.Host.Aim.Current.Fonte == null && w.Host.Aim.Current.Ligado, "cópia pode ser editada e segue ligada");
         Is(w.Host.Aim.TextOf(own) == plain, "o perfil onde o item estava volta ao que era");
         string copy = w.Host.Aim.Current.Nome; 
         w.Host.Aim.RemoveProfile(); Wait(200); Is(!w.Host.Aim.Names().Contains(copy), "perfil removido sem perguntar"); Undo.Back(); Wait(150); Is(w.Host.Aim.Names().Contains(copy), "e desfeito");
         w.Host.Aim.SelectProfile(copy); w.Desk.TurnAllOff(); Wait(); Is(w.Desk.OnCount == 0, "desligar tudo pega a cópia também");
-        OnOff(first, own); catalog = w.AreaOf(Area.Catalog); macros = (MacrosArea)w.AreaOf(Area.Macros);
+        OnOff(first, own); Copies(first, own); catalog = w.AreaOf(Area.Catalog); macros = (MacrosArea)w.AreaOf(Area.Macros);
 
         // --- experiente: só teclado
         w.Go(Area.Macros); Wait(); w.Activate();

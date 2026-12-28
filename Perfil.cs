@@ -298,23 +298,25 @@ class ProfileStore
     // removidos ficam aqui até o programa fechar, para o desfazer
     string Bin { get { return Path.Combine(folder, "removidos"); } }
 
-    public void Trash(string name)
+    // devolve o nome com que ficou guardado: duas cópias de mesmo nome removidas em seguida não se apagam
+    public string Trash(string name)
     {
         Directory.CreateDirectory(Bin);
-        foreach (var from in new[] { FilePath(name), RawPath(name) })
-        {
-            var to = Path.Combine(Bin, Path.GetFileName(from));
-            File.Delete(to);
-            if (File.Exists(from)) File.Move(from, to);
-        }
+        string kept = name;
+        for (int i = 2; File.Exists(Path.Combine(Bin, kept + ".json")); i++) kept = name + " (" + i + ")";
+        string raw = Path.Combine(Bin, kept + ".bruto");
+        File.Delete(raw);
+        if (File.Exists(RawPath(name))) File.Move(RawPath(name), raw);
+        File.Move(FilePath(name), Path.Combine(Bin, kept + ".json"));
+        return kept;
     }
 
     // devolve o nome com que voltou
-    public string Restore(string name)
+    public string Restore(string kept, string name)
     {
         string free = FreeName(name);
-        File.Move(Path.Combine(Bin, name + ".json"), FilePath(free));
-        if (File.Exists(Path.Combine(Bin, name + ".bruto"))) { File.Delete(RawPath(free)); File.Move(Path.Combine(Bin, name + ".bruto"), RawPath(free)); }
+        File.Move(Path.Combine(Bin, kept + ".json"), FilePath(free));
+        if (File.Exists(Path.Combine(Bin, kept + ".bruto"))) { File.Delete(RawPath(free)); File.Move(Path.Combine(Bin, kept + ".bruto"), RawPath(free)); }
         return free;
     }
 

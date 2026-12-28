@@ -618,6 +618,8 @@ static class Tip
     }
 
     public static void Set(Control c, string text) { tip.SetToolTip(c, text); }
+    // o botão pode sumir antes dos 12 s; sem o Hide, o relógio da dica quebra ao achar um botão descartado
+    public static void Pop(Control c) { c.HandleDestroyed += (s, e) => tip.Hide(c); tip.Show(tip.GetToolTip(c), c, 0, c.Height + Theme.S(4), 12000); } // na hora, para quem clica ou usa o teclado
 }
 
 // ---- formulário ----

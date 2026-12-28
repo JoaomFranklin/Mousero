@@ -65,7 +65,7 @@ static class Theme
     }
 }
 
-enum Icon_ { None, Add, More, Down, Right, Up, Close, Search, Alert, Record, Star }
+enum Icon_ { None, Add, More, Down, Right, Up, Close, Search, Alert, Record, Star, Info }
 enum Mark { None, Empty, Full }
 
 // Desenhos usados por mais de um controle
@@ -129,6 +129,7 @@ static class Draw
                 case Icon_.Close: g.DrawLine(pen, -3, -3, 3, 3); g.DrawLine(pen, -3, 3, 3, -3); break;
                 case Icon_.Search: g.DrawEllipse(pen, -5, -5, 7.5f, 7.5f); g.DrawLine(pen, 1.8f, 1.8f, 5, 5); break;
                 case Icon_.Alert: g.DrawPolygon(pen, new[] { new PointF(0, -5.5f), new PointF(6, 5), new PointF(-6, 5) }); g.DrawLine(pen, 0, -1.6f, 0, 1.4f); g.FillEllipse(brush, -.9f, 2.6f, 1.8f, 1.8f); break;
+                case Icon_.Info: g.DrawEllipse(pen, -6, -6, 12, 12); g.DrawLine(pen, 0, -.4f, 0, 2.8f); g.FillEllipse(brush, -.95f, -3.8f, 1.9f, 1.9f); break;
                 case Icon_.Record: g.FillEllipse(brush, -4.5f, -4.5f, 9, 9); break;
                 case Icon_.Star:
                     g.FillPolygon(brush, Enumerable.Range(0, 10).Select(i => { double a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 == 0 ? 6 : 2.6; return new PointF((float)(r * Math.Cos(a)), (float)(r * Math.Sin(a))); }).ToArray());

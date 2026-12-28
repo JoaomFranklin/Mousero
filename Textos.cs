@@ -105,7 +105,7 @@ static class T
     // ---- movimentos ----
     public const string Profile = "Perfil", New = "Novo", PlainProfile = "Perfil", ScopeProfile = "Perfil para luneta", ScopeName = "Luneta", Import = "Importar", Export = "Exportar", ProfileFilter = "Perfil do Mousero|*.json",
         GraphName = "Gráfico do movimento", LegendName = "Legenda do gráfico", NoMovement = "Nenhum movimento gravado", RecordNoKey = "Defina a tecla de gravar em Movimentos.", CycleProfile = "Este perfil usa o ciclo de disparo.",
-        LockedProfile = "Este perfil veio do catálogo e não pode ser alterado.", CopyToEdit = "Criar cópia para editar",
+        LockedProfile = "Este perfil veio do catálogo e não pode ser alterado.", CopyToEdit = "Duplicar para editar",
         StartStop = "Iniciar e parar", Pause = "Pausar", Playback = "Reprodução", Mode = "Modo", Rhythm = "Cadência", PerMinute = "tiros/min", Repeats = "Repetições", Times = "vezes", Speed = "Velocidade",
         PulseGroup = "Cliques repetidos", PulseInterval = "De um clique ao outro", PulseHold = "Manter o clique", PulseTrim = "Ajuste vertical", PulseTrimHelp = "Opcional. Move a mira em cada clique; 0 só clica.", PulseVary = "Variação",
         TimesTitle = "Tempos", StartsAt = "Começa (ms)", WholeTime = "Duração total", WholeTimeHelp = "Conta até a sequência recomeçar.", StillPressed = "Essa tecla ainda estaria apertada nesse momento. Escolha outro tempo.",
@@ -133,7 +133,7 @@ static class T
 
     // avisos do serviço de movimentos
     public const string PointerPrecision = "“Aprimorar precisão do ponteiro” está ligado no Windows e muda os movimentos. Desligue em Configurações, Mouse.", SaveSettings = "Não consegui salvar as opções", SaveProfile = "Não consegui salvar o perfil", CreateProfile = "Não consegui criar o perfil",
-        CatalogLocked = "Este perfil veio do catálogo. Crie uma cópia para alterar.", BrokenProfile = "Este perfil foi alterado fora do programa. No Catálogo, use Refazer.", Nudging = "Ajustando a mira", Measuring = "medindo a sensibilidade",
+        CatalogLocked = "Este perfil veio do catálogo. Duplique para alterar.", BrokenProfile = "Este perfil foi alterado fora do programa. No Catálogo, use Refazer.", Nudging = "Ajustando a mira", Measuring = "medindo a sensibilidade",
         CycleOff = "Ciclo de disparo desligado", CycleOn_ = "Ciclo de disparo ligado", TheCycle = "O ciclo de disparo", theCycle = "o ciclo de disparo", CalibratedSuffix = " (calibrado)",
         NudgeInGame = "A posição da mira se ajusta com o jogo na frente.", StopRecordingFirst = "Pare a gravação antes de iniciar.", RecordFailed = "Não consegui gravar", NothingRecorded = "Nada foi gravado. Mova o mouse ou aperte teclas durante a gravação.", SaveRecording = "Não consegui salvar a gravação",
         RedoFailed = "Não consegui refazer", NoRecording = "Este perfil não tem gravação para refazer.", MeasureFailed = "Não consegui medir", MeasureIgnored = "O mouse quase não se moveu. Segure a tecla e ande a distância conhecida.", Capture_ = "Não consegui encerrar a captura",
@@ -174,33 +174,34 @@ static class T
 
     // ---- catálogo ----
     public const string FindScript = "Buscar nome ou arma", AllKinds = "Todos os tipos", AllWeapons = "Todas as armas", Filters_ = "Filtros", KindTitle = "Tipo", WeaponTitle = "Arma", StateTitle = "Estado", NoScripts = "Nenhum script encontrado", ClearFilters = "Limpar filtros",
-        HowToUse = "Como usar", TimesOf = "Tempos", AuthorAndVersion = "Autor, versão e mudanças", AnyWeapon = "Qualquer arma", Apply = "Aplicar", Download = "Baixar e usar", TurnAllOff = "Desligar tudo", AllTurnedOff = "Tudo do catálogo desligado.", ReplaceTitle = "Trocar o script do perfil", ReplaceVerb = "Substituir", Select = "Selecionar", OpenInMoves = "Abrir em Movimentos", OpenInLook = "Abrir em Mira fixa", Update = "Atualizar", Redo = "Refazer", MakeCopy = "Criar cópia",
+        HowToUse = "Como usar", TimesOf = "Tempos", AuthorAndVersion = "Autor, versão e mudanças", AnyWeapon = "Qualquer arma", Download = "Baixar e usar", TurnAllOff = "Desligar tudo", AllTurnedOff = "Tudo do catálogo desligado.", ReplaceTitle = "Trocar o script do perfil", ReplaceVerb = "Substituir", Select = "Selecionar", OpenInMoves = "Abrir em Movimentos", OpenInLook = "Abrir em Mira fixa", Update = "Atualizar", Redo = "Refazer",
+        DuplicateWhat = "O que é duplicar", DuplicateHelp = "Cria uma cópia sua em Movimentos, desligada, para renomear e editar à vontade.\nO modelo continua no catálogo, sem mudar. Atualizações do catálogo não mexem na cópia.\nAtalho: Ctrl+D", OpenCopy = "Abrir a cópia", FlipFirst = "Ligue na chave ao lado do nome, na lista.",
         SeeSequence = "Ver a sequência", Favorite = "Favorito", Unfavorite = "Tirar dos favoritos", Worked = "Marcar que funcionou", DidNotWork = "Marcar que não funcionou", StayHere = "Manter nesta versão", FollowAgain = "Voltar a atualizar", OldVersion = "Voltar versão", MakeDiagnosis = "Gerar diagnóstico",
-        AdjustTimes = "Ajustar tempos", Back = "Voltar", Time = "Tempo", What = "Ação", Place = "Posição", DiagnosisFilter = "Diagnóstico|*.zip", DiagnosisSaved = "Diagnóstico salvo.", CatalogFailed = "Não consegui concluir", MySuffix = " (meu)", LooksOnly = "Só muda o desenho da mira.",
-        AimOnToo = "A mira fixa liga junto.", MeasureFirst = "Os tempos são um ponto de partida. Em Movimentos, use Medir cadência para achar os da sua arma.", AdjustFirst = "Os tempos são um ponto de partida. Crie uma cópia e ajuste para a sua arma.", AlteredHelp = "O perfil foi alterado fora do programa. Refazer volta ao original.",
-        Author = "Autor", License = "Licença", Version = "Versão", TestedAt = "Revisado em", InProfileRow = "Perfil", Uses = "Vezes aplicado", YourMark = "Sua marca", YourWorked = "funcionou", YourFailed = "não funcionou", Changes = "Mudanças", Kept = "Mantido nesta versão", Yes = "sim", No = "não", SortBy = "Ordenar por", ShowOnly = "Mostrar", NewScript = "novo";
-    public static readonly string[] Shows = { "Todos", "Precisa de ajuste", "Funciona nesta versão", "Ligados", "Favoritos" }, Orders = { "Mais parecidos", "Usados há pouco", "Revisados há pouco", "Mais usados" };
+        Back = "Voltar", Time = "Tempo", What = "Ação", Place = "Posição", DiagnosisFilter = "Diagnóstico|*.zip", DiagnosisSaved = "Diagnóstico salvo.", CatalogFailed = "Não consegui concluir", LooksOnly = "Só muda o desenho da mira.",
+        AimOnToo = "A mira fixa liga junto.", ClassInterval = "Pode usar assim. O intervalo entre cliques é o padrão da classe e pode variar de arma para arma. Para achar o da sua, use Medir cadência em Movimentos.", UsualTimes = "Pode usar assim. Os tempos são um padrão. Se alguma ação falhar no jogo, duplique e mude os tempos na cópia.", AlteredHelp = "O perfil foi alterado fora do programa. Refazer volta ao original.",
+        Author = "Autor", License = "Licença", Version = "Versão", TestedAt = "Revisado em", InProfileRow = "Perfil", Uses = "Vezes ligado", YourMark = "Sua marca", YourWorked = "funcionou", YourFailed = "não funcionou", Changes = "Mudanças", Kept = "Mantido nesta versão", Yes = "sim", No = "não", SortBy = "Ordenar por", ShowOnly = "Mostrar", NewScript = "novo";
+    public static readonly string[] Shows = { "Todos", "Com tempos padrão", "Funciona nesta versão", "Ligados", "Favoritos" }, Orders = { "Mais parecidos", "Usados há pouco", "Revisados há pouco", "Mais usados" };
     public static string Filters(int n) { return n == 0 ? Filters_ : Filters_ + " · " + n; }
     public static string Scripts(int n) { return Many(n, "script", "scripts"); }
-    public static readonly string[] States = { "Pronto para aplicar", "Precisa de ajuste", "Ligado em outro perfil", "Ligado", "Atualização disponível", "Alterado fora do programa", "Exige versão mais nova" }; // na ordem de ScriptState
+    public static readonly string[] States = { "Pronto para usar", "Pronto · tempos padrão", "Ligado em outro perfil", "Ligado", "Atualização disponível", "Alterado fora do programa", "Exige versão mais nova" }; // na ordem de ScriptState
     public static string NeedsVersion(string v) { return "Exige um Mousero mais novo, com o motor " + v + "."; }
-    public static string AppliedBanner(string how) { return "Aplicado. " + how; }
+    public static string AppliedBanner(string how) { return "Ligado. " + how; }
     public static string OnNow(int n) { return Many(n, "ligado", "ligados"); }
-    public static string WasApplied(string n) { return Q(n) + " aplicado e ligado."; }
+    public static string WasApplied(string n) { return Q(n) + " ligado."; }
     public static string WasTurnedOff(string n) { return Q(n) + " desligado."; }
     public static string Replace(string old, string now) { return "Este perfil já usa " + Q(old) + ". Substituir por " + Q(now) + "? O anterior volta com Ctrl+Z."; }
     public static readonly Dictionary<string, string> Sure = new Dictionary<string, string> { { "confirmado", "Mecanismo confirmado em mais de uma fonte." }, { "provavel", "Mecanismo citado em uma fonte só." }, { "suposicao", "Ainda sem fonte que confirme o ganho." } };
     public static string QueuedFor(string what) { return what + " fica para depois do jogo. Faço assim que você sair dele."; }
     public static string QueuedInstead(string now, string before) { return now + " entrou no lugar de " + before + ". Faço assim que você sair do jogo."; }
     public static string Doing(string verb, string script) { return verb + " " + Q(script); }
-    public static string CopyMade(string name) { return "Cópia criada: " + name + ". Ela é sua e não recebe atualizações."; }
+    public static string CopyMade(string name) { return "Cópia criada em Movimentos: " + name + "."; }
     public static string Updated(string name, string version, string change) { return name + " atualizado para " + version + (change == null ? "" : ": " + change) + "."; }
     public static string WentBack(string name, string version) { return name + " voltou para " + version + " e fica nela."; }
     public static string KeyAt(string at, string hold) { return "em " + at + " ms, por " + hold + " ms"; }
     public static string TheKey(string k) { return "Tecla " + k; }
     public static string DateOf(string iso) { DateTime d; return DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d) ? d.ToString("dd/MM/yyyy") : iso; }
 
-    public static readonly Dictionary<string, string> Kinds = new Dictionary<string, string> { { "recoil", "Anti-recuo" }, { "cycle", "Ciclo" }, { "burst", "Rajada" }, { "movement", "Movimento" }, { "crosshair", "Mira" }, { "hybrid", "Híbrido" }, { "cadence", "Cadência" } };
+    public static readonly Dictionary<string, string> Kinds = new Dictionary<string, string> { { "recoil", "Cliques com movimento" }, { "cycle", "Ciclo" }, { "burst", "Rajada" }, { "movement", "Movimento" }, { "crosshair", "Mira" }, { "hybrid", "Híbrido" }, { "cadence", "Cadência" } };
     public static readonly Dictionary<string, string> WeaponKinds = new Dictionary<string, string> { { "any", "Qualquer" }, { "ar", "Fuzil" }, { "mg", "Metralhadora" }, { "smg", "Submetralhadora" }, { "pistol", "Pistola" }, { "sniper", "Sniper" }, { "shotgun", "Escopeta" } };
     // nome|unidade
     public static readonly Dictionary<string, string> Params = new Dictionary<string, string> {

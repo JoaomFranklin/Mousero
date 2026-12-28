@@ -390,8 +390,8 @@ class AimHost : Control
         }
         else
         {
-            store.Trash(name);
-            Undo.Push(T.Removed(name), () => Guarded(T.RestoreFailed, () => { store.Restore(name); ShowProfile(); }));
+            string kept = store.Trash(name);
+            Undo.Push(T.Removed(name), () => Guarded(T.RestoreFailed, () => { store.Restore(kept, name); ShowProfile(); }));
         }
         ShowProfile();
     }
@@ -738,11 +738,11 @@ class AimHost : Control
         else if (profile == null) { profile = p; ShowProfile(); }
     }
 
-    public void DuplicateProfile(string suffix = T.CopySuffix)
+    public void DuplicateProfile()
     {
         if (Broken()) return;
         string source = profile.Nome;
-        AddOwn(Copy(profile), suffix); // a cópia é da pessoa: editável e sem atualização do catálogo
+        AddOwn(Copy(profile), T.CopySuffix); // a cópia é da pessoa: editável e sem atualização do catálogo
         if (profile.Nome != source) Guarded(T.CopyRecording, () => store.CopyRaw(source, profile.Nome));
     }
 
@@ -750,13 +750,12 @@ class AimHost : Control
     public void RemoveProfile()
     {
         StopPlaying();
-        string name = profile.Nome;
-        bool ok = false;
-        Guarded(T.RemoveFailed, () => { store.Trash(name); ok = true; });
-        if (!ok) return;
+        string name = profile.Nome, kept = null;
+        Guarded(T.RemoveFailed, () => kept = store.Trash(name));
+        if (kept == null) return;
         var next = store.Names().FirstOrDefault();
         if (next == null || !Select(next)) AddProfile(new Profile());
-        Undo.Push(T.Removed(name), () => Guarded(T.RestoreFailed, () => { StopPlaying(); Select(store.Restore(name)); }));
+        Undo.Push(T.Removed(name), () => Guarded(T.RestoreFailed, () => { StopPlaying(); Select(store.Restore(kept, name)); }));
     }
 
     public void RenameProfile(string name)
