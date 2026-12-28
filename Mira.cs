@@ -236,6 +236,7 @@ class AimHost : Control
     // Só com o jogo em foco (ou tocando/gravando): fora dele, F6 a F10 continuam dos outros programas.
     void Register()
     {
+        if (Native.Isolated) return;
         var taken = new HashSet<string>(macroKeys());
         gameKeys = Foreground.PointerLocked();
         nudgeKeys = profile.MiraLigada; // com a mira desligada, F11 continua sendo a tela cheia do navegador

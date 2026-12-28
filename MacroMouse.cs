@@ -53,6 +53,7 @@ static class Input
     // thread própria: a janela ocupada não pode atrasar o mouse do Windows
     public static void Start()
     {
+        if (Native.Isolated) return;
         int error = 0;
         using (var ready = new ManualResetEvent(false))
         {

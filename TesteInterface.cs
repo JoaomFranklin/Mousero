@@ -37,6 +37,8 @@ static class InterfaceTest
 
     public static void Run(string dir, string images, int only)
     {
+        Native.Isolated = true;
+        System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; // o teste cede a vez a quem está usando o computador
         Native.DpiAware();
         Application.EnableVisualStyles();
         foreach (float scale in only > 0 ? new[] { only / 100f } : new[] { 1f, 1.25f, 1.5f, 2f })
