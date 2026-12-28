@@ -569,6 +569,7 @@ static class SelfTest
             Config.Load(file, out warning);
             Assert(warning != null && File.Exists(file + ".invalida"), "config corrompida vira cópia");
             InGameModes(Path.Combine(dir, "jogo", "config.xml"));
+            Assert(Journeys.Clicks(Path.Combine(dir, "cliques")) == 0, "cliques na janela");
             if (part == null) AimTest.Run(dir, null);
             Console.WriteLine("OK");
             return 0;

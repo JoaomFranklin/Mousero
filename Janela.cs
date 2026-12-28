@@ -169,6 +169,8 @@ class StatusBar : Pane
 class MainWindow : Form
 {
     public static float TestScale; // --escala; 0 = a do monitor
+    public static bool TestQuiet; // no teste: não toma o foco nem escuta o mouse e o teclado de quem está usando o computador
+    protected override bool ShowWithoutActivation { get { return TestQuiet; } }
     public static float SystemScale() { if (TestScale > 0) return TestScale; using (var g = Graphics.FromHwnd(IntPtr.Zero)) return g.DpiX / 96; }
 
     public readonly MacroHost Host;
@@ -232,7 +234,7 @@ class MainWindow : Form
         beat.Tick += (s, e) => Beat();
         slow.Tick += (s, e) => Slow();
         slow.Start();
-        Host.Start();
+        if (!TestQuiet) Host.Start();
         if (Host.StartWarning != null) Say(Tone.Error, Host.StartWarning); else if (Host.Aim.StartNote != null) Say(Tone.Warn, Host.Aim.StartNote);
     }
 
@@ -336,6 +338,7 @@ class MainWindow : Form
 
     void Beat()
     {
+        if (GetCapture() != IntPtr.Zero) return; // botão apertado ou lista aberta: nada muda debaixo do ponteiro até soltar
         if (dirty) { dirty = false; foreach (var a in areas) a.Reload(); }
         areas[area].Beat();
         if (banner.Visible && DateTime.Now > bannerUntil) banner.Visible = false;
@@ -367,6 +370,15 @@ class MainWindow : Form
         if (shown != beat.Enabled) beat.Enabled = shown;
     }
 
+    // ir para o jogo com Alt+Tab não tira o foco do campo: o que foi digitado passa a valer aqui
+    protected override void OnDeactivate(EventArgs e)
+    {
+        base.OnDeactivate(e);
+        var cell = ActiveControl as DataGridViewTextBoxEditingControl;
+        var number = ActiveControl == null ? null : ActiveControl.Parent as NumField;
+        if (cell != null) cell.EditingControlDataGridView.EndEdit(); else if (number != null) number.Commit();
+    }
+
     protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (beat != null) beat.Enabled = Visible; }
 
     void StopAll() { Host.StopRecording(); Host.StopAll(); Show(Tone.Info, T.AllStopped); }
@@ -375,6 +387,7 @@ class MainWindow : Form
 
     static Control Focused_ { get { return FromHandle(GetFocus()); } }
     [DllImport("user32.dll")] static extern IntPtr GetFocus();
+    [DllImport("user32.dll")] static extern IntPtr GetCapture();
     static bool Typing { get { var c = Focused_; return c is TextBoxBase && !((TextBoxBase)c).ReadOnly || c is ComboBox; } }
 
     static string NameOf(Keys data)

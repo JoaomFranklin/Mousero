@@ -11,7 +11,7 @@ class MacroList : ListBox
     public class Entry { public DataRow Row; public string Name, Info, Key; public Color InfoColor; public bool On; public string State; public override string ToString() { return Name + ", " + State + ", " + Info; } }
     public Action<DataRow> Flip = m => { };
     int hot = -1;
-    bool hotSwitch;
+    bool hotSwitch, filling;
 
     public MacroList()
     {
@@ -26,24 +26,32 @@ class MacroList : ListBox
     {
         bool same = now.Count == Items.Count;
         if (same && now.Zip(Items.Cast<Entry>(), (a, b) => a.Row == b.Row && a.ToString() == b.ToString() && a.Key == b.Key && a.On == b.On && a.InfoColor == b.InfoColor).All(x => x)) return;
-        if (same) { int keep = SelectedIndex; for (int i = 0; i < now.Count; i++) Items[i] = now[i]; if (SelectedIndex != keep) SelectedIndex = keep; }
-        else { BeginUpdate(); Items.Clear(); Items.AddRange(now.ToArray()); EndUpdate(); }
+        // trocar um item mexe na seleção e na rolagem do Windows: nada disso é escolha da pessoa
+        int keep = SelectedIndex, top = TopIndex;
+        filling = true; BeginUpdate();
+        if (same) { for (int i = 0; i < now.Count; i++) Items[i] = now[i]; if (SelectedIndex != keep) SelectedIndex = keep; }
+        else { Items.Clear(); Items.AddRange(now.ToArray()); }
+        if (TopIndex != top) TopIndex = top;
+        EndUpdate(); filling = false;
         Invalidate();
     }
 
     Rectangle Switch(Rectangle r) { return new Rectangle(r.X + Theme.S(14), r.Y + (r.Height - Theme.S(16)) / 2, Theme.S(32), Theme.S(16)); }
+    bool OnSwitch(int i, Point p) { if (i < 0) return false; var r = Switch(GetItemRectangle(i)); r.Inflate(Theme.S(8), Theme.S(8)); return r.Contains(p); }
     int At(Point p) { int i = IndexFromPoint(p); return i >= 0 && i < Items.Count && GetItemRectangle(i).Contains(p) ? i : -1; }
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == 0x201 || m.Msg == 0x203) // clique no interruptor não chega à lista
+        // O ListBox só avisa da escolha ao soltar o botão, e até lá uma atualização da tela a desfazia: aqui a linha vale ao apertar.
+        if (m.Msg == 0x201 || m.Msg == 0x203)
         {
             var p = new Point((short)(m.LParam.ToInt64() & 0xFFFF), (short)(m.LParam.ToInt64() >> 16 & 0xFFFF));
             int i = At(p);
-            if (i >= 0 && p.X < Theme.S(56))
+            if (i >= 0)
             {
-                Focus();
-                if (Native.GetMessageExtraInfo() != new IntPtr((long)Native.Mine.ToUInt64())) Flip(((Entry)Items[i]).Row); // o clique da própria macro não a desliga
+                Focus(); // confirma antes o campo em edição
+                if (!OnSwitch(i, p)) SelectedIndex = i;
+                else if (Native.GetMessageExtraInfo() != new IntPtr((long)Native.Mine.ToUInt64())) Flip(((Entry)Items[i]).Row); // o clique da própria macro não a desliga
                 return;
             }
         }
@@ -51,13 +59,13 @@ class MacroList : ListBox
         if (m.Msg == 0x115 || m.Msg == 0x20A) Invalidate();
     }
 
-    protected override void OnSelectedIndexChanged(EventArgs e) { Invalidate(); base.OnSelectedIndexChanged(e); }
+    protected override void OnSelectedIndexChanged(EventArgs e) { if (filling) return; Invalidate(); base.OnSelectedIndexChanged(e); }
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (e.KeyCode == Keys.Space && e.Modifiers == Keys.None && SelectedItem != null) { e.Handled = e.SuppressKeyPress = true; Flip(((Entry)SelectedItem).Row); }
         base.OnKeyDown(e);
     }
-    protected override void OnMouseMove(MouseEventArgs e) { int i = At(e.Location); bool s = e.X < Theme.S(56); if (i != hot || s != hotSwitch) { hot = i; hotSwitch = s; Invalidate(); } base.OnMouseMove(e); }
+    protected override void OnMouseMove(MouseEventArgs e) { int i = At(e.Location); bool s = OnSwitch(i, e.Location); if (i != hot || s != hotSwitch) { hot = i; hotSwitch = s; Invalidate(); } base.OnMouseMove(e); }
     protected override void OnMouseLeave(EventArgs e) { hot = -1; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Right && At(e.Location) >= 0) SelectedIndex = At(e.Location); base.OnMouseDown(e); }
 
@@ -354,7 +362,7 @@ class MacroEditor : Stack
     readonly Table steps;
     readonly Txt total, stepError;
     List<DataRow> stepRows = new List<DataRow>();
-    bool filling;
+    bool filling, arrows; // arrows: as setas já apareciam na linha quando o botão foi apertado
 
     static readonly string[] Binds = new[] { Config.None }.Concat(Config.KeyMap.Keys).ToArray();
     static readonly string[] Output = Config.KeyMap.Keys.Where(k => k != "Esc").ToArray(); // o navegador usa Esc para soltar o ponteiro: nunca é enviado
@@ -387,7 +395,7 @@ class MacroEditor : Stack
             steps.Add(T.Number, 0, false, 40); steps.Add(T.KeyOrButton, 34); steps.Add(T.Action, 22); steps.Add(T.HoldMs, 18, true); steps.Add(T.WaitMs, 18, true); steps.Add("", 0, false, 74);
             foreach (int i in new[] { 0, 1, 2, 5 }) steps.Columns[i].ReadOnly = true;
             steps.Paint_ = StepCell; steps.After = StepArrows;
-            steps.CellMouseClick += StepClick; steps.KeyDown += StepKey; steps.CellEndEdit += StepEdited; steps.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0 && (e.ColumnIndex == 3 || e.ColumnIndex == 4)) steps.BeginEdit(true); };
+            steps.CellMouseDown += (s, e) => arrows = e.RowIndex >= 0 && e.RowIndex == steps.Chosen; steps.CellMouseClick += StepClick; steps.KeyDown += StepKey; steps.CellEndEdit += StepEdited; steps.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0 && (e.ColumnIndex == 3 || e.ColumnIndex == 4)) steps.BeginEdit(true); };
             Add(steps, 8);
             stepError = Add(new Txt("", Theme.Small, Theme.Error), 4);
             total = Add(new Txt("", Theme.Small, Theme.Dim), 6);
@@ -486,7 +494,7 @@ class MacroEditor : Stack
     void StepClick(object s, DataGridViewCellMouseEventArgs e)
     {
         if (e.RowIndex < 0 || e.Button != MouseButtons.Left) return;
-        if (e.ColumnIndex == 5) MoveStep(e.X < Theme.S(27) ? -1 : 1);
+        if (e.ColumnIndex == 5) { if (arrows && e.X < Theme.S(50)) MoveStep(e.X < Theme.S(27) ? -1 : 1); }
         else if (e.ColumnIndex == 1 || e.ColumnIndex == 2) BeginInvoke((Action)(() => EditCell(e.RowIndex, e.ColumnIndex)));
     }
 
