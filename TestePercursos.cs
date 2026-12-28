@@ -174,8 +174,98 @@ static class Journeys
         aim.SelectProfile(own); Undo.Clear(); Wait(); Is(aim.TextOf(own) == mine, "o perfil da pessoa termina igual");
     }
 
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern IntPtr Send(IntPtr w, int msg, IntPtr wp, IntPtr lp);
+
+    // aperto e soltura como o Windows entrega; ms = quanto o dedo fica no botão, com a janela atualizando no meio
+    static void Click(Control c, int x, int y, int ms, Action between = null, int down = 0x201)
+    {
+        var at = (IntPtr)(y << 16 | x & 0xFFFF);
+        PostMessage(c.Handle, down, (IntPtr)1, at); if (ms > 0) { Wait(20); if (between != null) between(); Wait(ms); }
+        if (!c.IsDisposed) PostMessage(c.Handle, 0x202, IntPtr.Zero, at);
+        Wait(30);
+    }
+
+    // também em --test macros: não depende do foco nem do mouse de verdade. Devolve quantos falharam.
+    public static int Clicks(string dir)
+    {
+        const int Beats = 350; // três atualizações da janela
+        int before = failed; float scale = MainWindow.TestScale; var send = Runner.Send; string warning;
+        Native.DpiAware(); Application.EnableVisualStyles();
+        MainWindow.TestScale = 1; Native.Isolated = true; Runner.Send = (k, d) => { };
+        System.Threading.ThreadExceptionEventHandler broke = (s, e) => Is(false, "erro na janela: " + e.Exception); Application.ThreadException += broke;
+        Directory.CreateDirectory(dir); string path = Path.Combine(dir, "config.xml");
+        var ds = Config.Load(path, out warning);
+        for (int i = 0; i < 30; i++) { var m = Config.AddMacro(ds, i % 2 == 0 ? Config.Sequence : Config.Mouse, "Macro " + i); m["Ligar"] = "Ctrl+" + (i % 9 + 1); if (i % 2 == 0) for (int n = 0; n < 3; n++) Config.AddStep(ds, m["id"], "QWE".Substring(n, 1), Config.Click, 30, 100); else m["Gatilho"] = "Mouse direito"; }
+        Config.Save(ds, path); Undo.Clear();
+        var aim = new AimSettings { Titulo = "nenhum jogo, só teste", HudVisivel = false }; aim.DefaultKeys(new string[0]); File.WriteAllText(Path.Combine(dir, "mira.json"), Files.ToJson(aim.Normalize())); // sem jogo não há atalho registrado
+        w = new MainWindow(path); w.StartPosition = FormStartPosition.Manual; w.Location = new Point(-4000, 0); w.Host.Aim.Player.Key = w.Host.Aim.Cycle.Send = (k, d) => { }; w.Host.Aim.Player.Move = (x, y) => { }; w.Show(); w.Go(Area.Macros); Wait(150);
+        try
+        {
+            var area = (MacrosArea)w.AreaOf(Area.Macros); var list = Named<MacroList>(area, T.MacroListName);
+            var rows = w.Host.Rows.OrderBy(m => (int)m["id"]).ToList();
+            Func<int, Rectangle> row = i => list.GetItemRectangle(i);
+            Func<int, bool> shows = i => list.SelectedIndex == i && area.Chosen == rows[i] && area.Editor.Row == rows[i];
+
+            // toda a linha abre a macro, por mais devagar que seja o clique; só a chave não
+            var points = new Dictionary<string, Point> { { "nome", new Point(80, 16) }, { "resumo", new Point(80, 34) }, { "tecla", new Point(row(0).Width - 24, 25) }, { "vazio à direita", new Point(210, 40) }, { "ao lado da chave", new Point(57, 25) }, { "canto acima da chave", new Point(30, 4) }, { "beirada esquerda", new Point(2, 25) } };
+            foreach (var p in points)
+                foreach (int ms in new[] { 0, Beats })
+                {
+                    area.View("Macro 0"); Wait(20); // linha 1
+                    Click(list, p.Value.X, row(3).Y + p.Value.Y, ms); bool now = shows(3); Wait(120);
+                    Is(now && shows(3), "clique " + (ms == 0 ? "rápido" : "demorado") + " na linha: " + p.Key);
+                }
+            area.View("Macro 0"); Click(list, 80, row(4).Y + 16, 0); Click(list, 80, row(4).Y + 16, 0, null, 0x203); Wait(120); Is(shows(4), "clique duplo");
+            Click(list, 80, row(2).Y + 16, Beats, () => { w.Host.Set(rows[2], "Nome", "Outro nome"); w.Host.Set(rows[5], "Ligar", "F9"); }); Is(shows(2), "a macro muda durante o clique");
+            for (int i = 3; i < 6; i++) { Send(list.Handle, 0x100, (IntPtr)(int)Keys.Down, (IntPtr)1); Wait(150); Is(shows(i), "seta para a linha " + i); }
+
+            // lista rolada: a linha certa, sem pular de lugar
+            list.TopIndex = 15; Wait(120); Click(list, 80, row(18).Y + 16, Beats, () => w.Host.Set(rows[17], "Nome", "Renomeada")); Wait(150);
+            Is(shows(18) && list.TopIndex == 15, "lista rolada: linha " + list.SelectedIndex + ", topo " + list.TopIndex);
+            list.TopIndex = 3; Wait(250); Is(list.TopIndex == 3, "rolar não é desfeito"); 
+            w.Host.Set(rows[20], "Nome", "Longe"); Wait(250); Is(list.TopIndex == 3, "nem quando uma macro muda: topo " + list.TopIndex);
+            list.TopIndex = 0;
+
+            // a chave liga e desliga sem trocar de macro, e diz por que não ligou
+            Is(!w.Host.Enabled(rows[4]), "começa desligada"); Click(list, 30, row(4).Y + 25, Beats); Is(w.Host.Enabled(rows[4]) && shows(18), "a chave liga sem trocar de macro");
+            Click(list, 30, row(4).Y + 25, 0); Is(!w.Host.Enabled(rows[4]), "e desliga");
+            w.Host.Set(rows[4], "Ligar", Config.None); Click(list, 30, row(4).Y + 25, 0); Is(!w.Host.Enabled(rows[4]) && All(w).OfType<Banner>().Any(b => b.Visible && b.Message == T.CannotTurnOn((string)rows[4]["Nome"], T.NeedsShortcut)), "faltando o atalho, a faixa diz");
+            w.Host.Set(rows[4], "Ligar", "Ctrl+4");
+
+            // o que estava sendo digitado vale ao trocar de macro e ao ir para o jogo
+            Click(list, 80, row(4).Y + 16, 0); var hold = Named<TextBox>(area, T.KeepPressed); hold.Focus(); hold.Text = "77"; Click(list, 80, row(2).Y + 16, Beats);
+            Is((int)rows[4]["Segurar"] == 77 && shows(2), "número digitado fica ao trocar de macro");
+            Click(list, 80, row(4).Y + 16, 0); hold = Named<TextBox>(area, T.KeepPressed); hold.Focus(); hold.Text = "88"; Wait(250); Is(hold.Text == "88", "atualizar a tela não apaga o que se digita");
+            Send(w.Handle, 0x6, (IntPtr)1, IntPtr.Zero); hold.Focus(); Send(w.Handle, 0x6, IntPtr.Zero, IntPtr.Zero); Is((int)rows[4]["Segurar"] == 88, "número digitado vale ao sair para o jogo");
+            Click(list, 80, row(1).Y + 16, 0); var steps = area.Editor.StepTable; steps.Focus(); steps.CurrentCell = steps[3, 0]; steps.BeginEdit(true); steps.EditingControl.Text = "45"; Click(list, 80, row(2).Y + 16, 0);
+            Is((int)Config.StepRows(rows[1]).First()["Segurar"] == 45, "tempo do passo fica ao trocar de macro");
+            Click(list, 80, row(1).Y + 16, 0); steps = area.Editor.StepTable; Send(w.Handle, 0x6, (IntPtr)1, IntPtr.Zero); steps.Focus(); steps.CurrentCell = steps[3, 0]; steps.BeginEdit(true); steps.EditingControl.Text = "46"; Send(w.Handle, 0x6, IntPtr.Zero, IntPtr.Zero); Wait();
+            Is((int)Config.StepRows(rows[1]).First()["Segurar"] == 46, "tempo do passo vale ao sair para o jogo");
+
+            // setas do passo: só onde aparecem
+            Func<string> order = () => string.Join("", Config.StepRows(rows[1]).Select(s => (string)s["Tecla"])); Func<int, Rectangle> arrows = i => steps.GetCellDisplayRectangle(5, i, false);
+            steps.CurrentCell = steps[1, 0]; Click(steps, arrows(2).X + 17, arrows(2).Y + 15, 0); Is(order() == "QWE" && steps.Chosen == 2, "clicar onde ainda não há seta só escolhe a linha: " + order());
+            Click(steps, arrows(2).X + 17, arrows(2).Y + 15, Beats, () => w.Host.Set(rows[6], "Nome", "Mudou")); Is(order() == "QEW" && steps.Chosen == 1, "a seta sobe o passo: " + order());
+            Click(steps, arrows(1).X + 65, arrows(1).Y + 15, 0); Is(order() == "QEW", "o vazio depois das setas não move: " + order());
+
+            // lista aberta: a opção sob o ponteiro não volta sozinha
+            var set = Named<Choice>(area, T.Set); set.DroppedDown = true; Wait(50); Send(set.Handle, 0x14E, (IntPtr)2, IntPtr.Zero); w.Host.Set(rows[6], "Nome", "Mudou de novo"); Wait(Beats);
+            Is(set.DroppedDown && Send(set.Handle, 0x147, IntPtr.Zero, IntPtr.Zero) == (IntPtr)2, "lista de escolha aberta não é mexida"); set.DroppedDown = false; Wait(150);
+
+            // o detalhe do catálogo não é refeito debaixo do dedo
+            w.Go(Area.Catalog); Wait(); var c = w.AreaOf(Area.Catalog); c.View("k2"); Wait(); int names = w.Host.Aim.Names().Length; var twin = Button_(c, T.Duplicate);
+            Click(twin, 20, 12, Beats, () => w.Desk.Mark(w.Desk.Items().First(s => s.Id == "k2"), i => i.Voto = 1)); Is(w.Host.Aim.Names().Length == names + 1, "botão do catálogo funciona mesmo com o detalhe mudando");
+            var table = Named<Table>(c, T.AreaName(Area.Catalog)); var other = table.GetCellDisplayRectangle(0, table.Chosen == 2 ? 3 : 2, false); int wanted = table.Chosen == 2 ? 3 : 2;
+            Click(table, other.X + 90, other.Y + 15, Beats, () => w.Desk.Mark(w.Desk.Items().First(s => s.Id == "k2"), i => i.Voto = 0)); Is(table.Chosen == wanted, "clique demorado na tabela do catálogo");
+        }
+        catch (Exception e) { Is(false, "cliques: " + e); }
+        finally { w.Finish(); Wait(50); Application.ThreadException -= broke; MainWindow.TestScale = scale; Native.Isolated = false; Runner.Send = send; Undo.Clear(); }
+        return failed - before;
+    }
+
     public static void Run(string dir, string pictures, string old)
     {
+        Clicks(Path.Combine(dir, "cliques"));
         // nada aqui passa de 60 s: travou, diz onde
         new System.Threading.Thread(() => { System.Threading.Thread.Sleep(60000); Console.WriteLine("TRAVOU com: " + string.Join(", ", Application.OpenForms.Cast<Form>().Select(f => f.GetType().Name + " " + f.Visible))); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true }.Start();
         images = pictures == "-" ? null : pictures;

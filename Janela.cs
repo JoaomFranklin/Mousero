@@ -226,13 +226,13 @@ class MainWindow : Form
             TrayArea(Area.Macros), TrayArea(Area.Moves), TrayArea(Area.Look), TrayArea(Area.Catalog), new ToolStripSeparator(),
             Menus.Item(T.StopAll, Host.StopAll), CanDonate ? new ToolStripSeparator() : null, CanDonate ? Menus.Item(T.Donate, () => ShowSupport(false)) : null, new ToolStripSeparator(),
             Menus.Item(T.Quit, () => { quitting = true; Close(); }));
-        tray = new NotifyIcon { Icon = idle, Text = T.TrayIdle, ContextMenuStrip = menu, Visible = true };
+        tray = new NotifyIcon { Icon = idle, Text = T.TrayIdle, ContextMenuStrip = menu, Visible = !Native.Isolated };
         tray.DoubleClick += (s, e) => Open();
 
         beat.Tick += (s, e) => Beat();
         slow.Tick += (s, e) => Slow();
         slow.Start();
-        Host.Start();
+        if (!Native.Isolated) Host.Start();
         if (Host.StartWarning != null) Say(Tone.Error, Host.StartWarning); else if (Host.Aim.StartNote != null) Say(Tone.Warn, Host.Aim.StartNote);
     }
 
@@ -336,6 +336,7 @@ class MainWindow : Form
 
     void Beat()
     {
+        if (GetCapture() != IntPtr.Zero) return; // botão apertado ou lista aberta: nada muda debaixo do ponteiro até soltar
         if (dirty) { dirty = false; foreach (var a in areas) a.Reload(); }
         areas[area].Beat();
         if (banner.Visible && DateTime.Now > bannerUntil) banner.Visible = false;
@@ -367,6 +368,15 @@ class MainWindow : Form
         if (shown != beat.Enabled) beat.Enabled = shown;
     }
 
+    // ir para o jogo com Alt+Tab não tira o foco do campo: o que foi digitado passa a valer aqui
+    protected override void OnDeactivate(EventArgs e)
+    {
+        base.OnDeactivate(e);
+        var cell = ActiveControl as DataGridViewTextBoxEditingControl;
+        var number = ActiveControl == null ? null : ActiveControl.Parent as NumField;
+        if (cell != null) cell.EditingControlDataGridView.EndEdit(); else if (number != null) number.Commit();
+    }
+
     protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (beat != null) beat.Enabled = Visible; }
 
     void StopAll() { Host.StopRecording(); Host.StopAll(); Show(Tone.Info, T.AllStopped); }
@@ -375,6 +385,7 @@ class MainWindow : Form
 
     static Control Focused_ { get { return FromHandle(GetFocus()); } }
     [DllImport("user32.dll")] static extern IntPtr GetFocus();
+    [DllImport("user32.dll")] static extern IntPtr GetCapture();
     static bool Typing { get { var c = Focused_; return c is TextBoxBase && !((TextBoxBase)c).ReadOnly || c is ComboBox; } }
 
     static string NameOf(Keys data)
@@ -409,6 +420,8 @@ class MainWindow : Form
     // ---- janela ----
 
     // "Abrir minimizado": a primeira exibição é pulada, mas a janela já fica criada para o ícone e o fechamento funcionarem
+    protected override bool ShowWithoutActivation { get { return Native.Isolated; } }
+
     protected override void SetVisibleCore(bool value)
     {
         if (startHidden)

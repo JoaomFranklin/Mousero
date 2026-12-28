@@ -41,6 +41,8 @@ static class InterfaceTest
 
     public static void Run(string dir, string images, int only)
     {
+        Native.Isolated = true;
+        System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; // o teste cede a vez a quem está usando o computador
         Native.DpiAware();
         Application.EnableVisualStyles();
         foreach (float scale in only > 0 ? new[] { only / 100f } : new[] { 1f, 1.25f, 1.5f, 2f })
@@ -51,6 +53,7 @@ static class InterfaceTest
             using (var w = new MainWindow(path))
             {
                 w.MaximumSize = new Size(8000, 8000);
+                w.StartPosition = FormStartPosition.Manual; w.Location = new Point(-30000, 0); w.ShowInTaskbar = false; // fora da tela, sem tirar o foco de ninguém
                 w.Show(); Settle();
                 foreach (var size in sizes.Concat(between))
                 {

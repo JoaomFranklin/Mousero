@@ -39,7 +39,7 @@ static class AimTest
     public static void Run(string dir, string part)
     {
         if (part == null || part == "motor") { Motor(dir); Store(dir); }
-        if (part == null || part == "tela") { OnScreen(dir); Shots(); }
+        if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
         if (part == null || part == "cadencia") { Conflict(); Pulses(); Ammo(); Calibrate(); }
     }
@@ -250,6 +250,43 @@ static class AimTest
         Assert(Foreground.Contains("Meu JOGO".ToCharArray(), 8, "jogo") && !Foreground.Contains("Meu JOGO".ToCharArray(), 7, "jogo") && Foreground.Contains(new char[0], 0, ""), "título contém");
     }
 
+    // aviso no jogo: nada na tela até algo mudar, e some sozinho
+    static void Notices(string dir)
+    {
+        const string play = "Mouse lateral 1", next = "Mouse lateral 2", notices = "Mouse meio", record = "Mouse direito"; // botões não viram atalho do Windows
+        Directory.CreateDirectory(dir); string settings = Path.Combine(dir, "mira.json");
+        File.WriteAllText(settings, Files.ToJson(new AimSettings { Iniciar = play, TrocarPerfil = next, AlternarHud = notices, Gravar = record }.Normalize()));
+        var window = Armed.OwnWindow; bool own = false; Armed.OwnWindow = () => own;
+        var host = new MacroHost(Path.Combine(dir, "config.xml")); var aim = host.Aim;
+        try
+        {
+            string problem = null; aim.Ready = () => false; aim.OwnArea = () => true;
+            aim.Player.Window = () => problem; aim.Player.Locked = () => true; aim.Player.Move = (x, y) => { }; aim.Player.Key = (k, d) => { };
+            Action<int> pump = ms => { var until = DateTime.Now.AddMilliseconds(ms); do { Application.DoEvents(); Thread.Sleep(10); } while (DateTime.Now < until); };
+            Action<string> press = k => { aim.Pressed(new[] { k }); pump(250); };
+            Action<string, string> says = (part, what) => Assert(part == null ? aim.Notice == null : (aim.Notice ?? "").Contains(part), what + ": " + aim.Notice);
+            pump(300); says(null, "nada na tela enquanto está tudo normal");
+
+            press(play); says("não começou: " + T.NoMovement, "diz por que o perfil não começou");
+            aim.Current.Modo = PlayMode.Automatico; aim.Current.Disparo = FireMode.Cadencia;
+            press(play); says("iniciado", "perfil iniciado pela tecla"); Assert(aim.Player.Busy, "perfil tocando");
+            pump(2600); says(null, "o aviso some com o perfil ainda tocando");
+            problem = "sem foco"; pump(200); says(null, "pausa automática não vira aviso");
+            press(play); says("parado", "perfil parado pela tecla"); Assert(!aim.Notice.Contains("sem foco"), "parar não repete motivo velho"); problem = null;
+            press(next); says("em uso", "perfil trocado"); press(record); says(T.RecordingOn, "gravação começou"); press(record); Assert(aim.Notice != null && aim.Notice != T.RecordingOn, "gravação terminou");
+
+            var m = host.Add(Config.Sequence); host.Set(m, "Nome", "Teste"); host.Set(m, "Modo", Config.Toggle);
+            host.Switch(m, true); says("não ligou", "macro recusada diz o motivo");
+            host.Set(m, "Ligar", "Num 5"); host.Switch(m, true); says("“Teste” ligada", "macro ligada"); host.Switch(m, false); says("“Teste” desligada", "macro desligada");
+            host.Settings["Atalho2"] = "Num 9"; Input.Set(Keys.NumPad9, true); host.Poll(); Input.Set(Keys.NumPad9, false); says("Conjunto 2 em uso", "conjunto trocado");
+
+            press(notices); says(T.NoticeIs(false), "a tecla confirma que desligou"); Assert(!Files.FromJson<AimSettings>(File.ReadAllText(settings)).HudVisivel, "a escolha fica gravada no mesmo campo");
+            pump(2600); host.Switch(m, true); says(null, "desligado: mudança normal não aparece"); host.Set(m, "Ligar", Config.None); host.Switch(m, true); says("não ligou", "desligado: recusa aparece");
+            press(notices); says(T.NoticeIs(true), "a tecla confirma que ligou"); own = true; pump(2600); host.Switch(m, true); own = false; says(null, "com a janela em uso não há aviso");
+        }
+        finally { host.Shutdown(); Input.Replace = null; Armed.Sources.Clear(); Armed.OwnWindow = window; }
+    }
+
     static void Shots()
     {
         // dedo e Windows separados, como na vida real: soltar o dedo solta no Windows; injetar só mexe no Windows
@@ -348,6 +385,18 @@ static class AimTest
 
     internal static string Pack(string date, params string[] entries) { return "{\"schema\":1,\"generatedAt\":\"" + date + "\",\"channel\":\"x\",\"entries\":[" + string.Join(",", entries) + "]}"; }
 
+    // gerados pela 1.5.0, um por tipo
+    static readonly string[] OldSeals = { "k2|19bce59446257aaf39230b01e6a62f62fc8fec7cd809827903f3c2cbd7f8a496",
+        "quick-scope-cheytac|8fcab0f5f2f689f455a690408c1ebd4a58ce7f1c394583fd5a53b34c7ee18a6e",
+        "bolt-cancel|5b67f3e06eebec351bfe82545ebdd11ac9c481601f611b1063fa51af3f4cefe9",
+        "pump-double-12|ce825ba95a3bda724ba7f645a1ca044ee3590a388310b717e4249eb4be638788",
+        "mg-tap|23de71df67a0fa01238ca234898f1baa6b223f6efa9f101cd41d52c0a44171b1",
+        "fast-melee|a8a64b0ba99224bc0e677d672a203ac8eba92b889cb6c1b8103e8b84518ed10f",
+        "reload-cancel|726e58440c4545b495ef9bf0d6494bb05d9ded1bbf5b6f313d6c212ecc33e1fc",
+        "bunny-hop|b6f9df57172adf7a3f6091a86d41a7081f5f1172bbc8c35e11a4d497b429c480",
+        "drop-shot|a3f608f27dcc7b9c1c9c87e3f9921c7f5eba0dbf07707da6118f050c6e5387f4",
+        "crosshair-x-sniper|5d5ea650b9b0909076f424d43865850752145ecf102a833dc4f318737c695727" };
+
     static string WhySure(Script s, string sure)
     {
         var raw = Files.FromJson<Dictionary<string, object>>(Files.ToJson(s.Raw)); raw["confidence"] = sure;
@@ -360,6 +409,25 @@ static class AimTest
         var all = Catalog.Parse(Catalog.EmbeddedSeed(), false, problems, out when);
         Assert(all.Count == Native_ && problems.Count == 0 && all.All(s => s.MinEngine == Catalog.Engine && s.Confidence != null), "itens nativos válidos: " + all.Count + string.Join(" / ", problems));
         foreach (var family in new[] { "ar", "smg", "pistol", "mg", "sniper", "shotgun" }) Assert(all.Any(s => s.Id == "generic-" + family && s.Class == family), "reserva da classe " + family);
+        // cada modelo se explica, sem campo por preencher, e tem nome só dele (o clique na lista procura pelo nome)
+        foreach (var s in all)
+        {
+            string told = T.ScriptShort(s) + string.Join(";", T.ScriptSteps(s)) + T.ScriptWhen(s) + T.ScriptNot(s);
+            Assert(T.ScriptName(s) != s.Name && T.ScriptSteps(s).Length > 1 && T.ScriptWhen(s) != "" && T.ScriptNot(s) != "" && !told.Contains("#"), s.Id + ": explicação completa: " + told);
+        }
+        Assert(all.Select(s => T.ScriptName(s)).Distinct().Count() == Native_ && T.ScriptSteps(all.First(s => s.Id == "k2"))[1].Contains("88 ms") && T.ScriptSteps(all.First(s => s.Id == "rb-454"))[1].Contains("pistola {2}"), "nomes sem repetição; os passos usam os números do item");
+        foreach (var find in new[] { "quickscope|quick-scope-l115a1", "quick scope|generic-sniper", "ferrolho|bolt-cancel", "drop shot|drop-shot", "point blank|aug-a3", "cancelamento|pump-cancel-12", "awp|quick-scope-l115a1" })
+            Assert(CatalogDesk.Score(all.First(s => s.Id == find.Split('|')[1]), find.Split('|')[0]) > 0, "busca acha " + find);
+        Assert(CatalogDesk.Score(all.First(s => s.Id == "k2"), "recuo") == 0, "o que o modelo não faz não conta na busca");
+        // jogo: opcional, dentro de gameBuild, que as versões anteriores já aceitavam
+        Assert(all.Where(s => s.Game == "").Select(s => s.Id).OrderBy(x => x).SequenceEqual(new[] { "bunny-hop", "crosshair-x-sniper", "drop-shot", "fast-melee", "generic-ar", "generic-mg", "generic-pistol", "generic-shotgun", "generic-smg", "generic-sniper", "reload-cancel" }) && all.All(s => s.Game == "" || s.Game == "Point Blank"), "jogo de cada modelo");
+        foreach (var x in new[] { "2026-12|", ": 1|", "Outro Jogo: 1.2|Outro Jogo", "a:b|" })
+        {
+            var made = Catalog.Read(Files.FromJson<object>(Item("k2", "1.0.0", e => e["gameBuild"] = x.Split('|')[0])), false, problems);
+            Assert(made != null && made.Game == x.Split('|')[1] && T.GameRules(made.Game).Contains("proíbem"), "jogo em gameBuild: " + x);
+        }
+        // selo de um perfil ligado na 1.5.0: nome e jogo novos não podem marcar como alterado
+        foreach (var x in OldSeals) Assert(Catalog.Build(all.First(s => s.Id == x.Split('|')[0]), null).Selo == x.Split('|')[1], x + ": selo igual ao da 1.5.0");
         Assert(WhySure(all.First(s => s.Id == "k2"), "talvez").Contains("confidence"), "confiança só aceita os três graus");
         foreach (var s in all.Where(s => s.Kind == "cadence"))
             Assert(s.NeedsCalibration && s.N("hold") == 10 && s.N("trimDy") == 0 && s.N("interval") == new Dictionary<string, int> { { "ar", 88 }, { "smg", 58 }, { "pistol", 135 }, { "mg", 95 } }[s.Class], s.Id + ": valores de partida");

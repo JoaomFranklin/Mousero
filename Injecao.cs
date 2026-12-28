@@ -76,6 +76,7 @@ static class Native
         return SystemParametersInfo(3, 0, v, 0) && v[2] != 0;
     }
 
+    public static bool Isolated; // teste de tela: não ouve nem mexe no mouse e no teclado de quem está usando o computador
     public static readonly UIntPtr Mine = new UIntPtr(0x4D4D4143); // marca os eventos gerados pela macro
 
     static readonly Keys[] Extended = { Keys.Left, Keys.Up, Keys.Right, Keys.Down, Keys.Insert, Keys.Delete,
@@ -83,6 +84,7 @@ static class Native
 
     static void Mouse(uint flags, int dx, int dy, uint data)
     {
+        if (Isolated) return;
         var i = new INPUT { Type = 0, Mouse = new MOUSEINPUT { Dx = dx, Dy = dy, Data = data, Flags = flags, Extra = Mine } };
         SendInput(1, ref i, 40);
     }
@@ -92,6 +94,7 @@ static class Native
 
     public static void Send(Keys k, bool down)
     {
+        if (Isolated) return;
         switch (k)
         {
             case Keys.Escape: return; // o navegador usa Esc para soltar o ponteiro

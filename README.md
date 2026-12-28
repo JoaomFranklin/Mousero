@@ -115,7 +115,7 @@ Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (
 
 1. No jogo, com o ponteiro travado, aperte **Gravar**, faça o movimento e os cliques que quer repetir e aperte **Gravar** de novo.
 2. Escolha o modo: Uma vez, Rajada, Automático ou Segurar (padrão: move enquanto você segura o botão).
-3. No jogo, aperte **Iniciar e parar**. O aviso no jogo mostra o estado ou o motivo de não ter começado.
+3. No jogo, aperte **Iniciar e parar**. Um aviso rápido no jogo confirma o início ou diz por que não começou.
 
 Atalhos padrão: F6 iniciar e parar, F7 pausar, F8 parar tudo, F9 gravar, F10 mira fixa, F11 ajustar a posição da mira, Ctrl+F10 medir a sensibilidade. Se uma macro já usa a tecla, ela vira Ctrl+tecla. F1 a F5 são do [ciclo de disparo](#ciclo-de-disparo). Eles só agem com o navegador na frente, ou enquanto o Mousero reproduz ou grava.
 
@@ -219,10 +219,30 @@ São 35 modelos prontos, que funcionam sem internet. O catálogo é uma bibliote
 
 ![Catálogo de modelos: lista à esquerda, instruções e tempos à direita](docs/img/mousero-catalogo-de-modelos.png)
 
-1. Procure por nome, arma ou tipo e selecione.
+1. Escolha o jogo, procure por nome ou arma e selecione. Ao lado aparece, nesta ordem: o que acontece no jogo, quando usar, o que o modelo não faz, como usar e, fechados, os tempos.
 2. Para usar como está, ligue a chave na linha: o modelo passa a valer no perfil em uso. Os da internet mostram **Baixar e usar**: um clique baixa e liga. No jogo ele começa sozinho; **Como usar** diz o que segurar. A mira fixa que você já usa é mantida.
 3. A mesma chave desliga, com um clique, e o perfil volta a ser o que era. **Desligar tudo** faz isso com todos. Ctrl+Z desfaz os dois, até fechar o programa.
 4. Para personalizar, clique em **Duplicar** (Ctrl+D). O ícone ao lado explica o que acontece.
+
+### Os macros do catálogo
+
+O nome vem primeiro, a arma depois: "Rapid fire · AUG A3".
+
+| Nome | O que faz |
+|---|---|
+| Rapid fire | clica de novo, no intervalo definido, enquanto você segura o botão |
+| Burst | rajadas de 5 tiros, com pausa, enquanto você segura |
+| Quick switch com mira | depois do seu tiro com luneta (quickscope), troca para a faca, volta e abre a mira de novo. O quickscope em si continua sendo seu |
+| Quick switch sem mira | o mesmo depois de um tiro sem luneta (no-scope), sem abrir a mira |
+| Quick switch | o mesmo numa pistola lenta |
+| Pump cancel | o mesmo em escopeta de bombear ou de alavanca; o duplo dá dois tiros seguidos |
+| Quick melee | faca, um golpe e a arma de volta |
+| Reload cancel | recarrega e troca de arma para cortar o fim da animação |
+| Bunny hop | pula sem parar, em ritmo fixo |
+| Crouch shot | atira e agacha. Não é drop shot, que é deitar atirando |
+| Mira X | desenha um X no centro da tela |
+
+**Jogo**: 24 modelos usam armas do Point Blank; os outros 11 servem em qualquer jogo e aparecem junto, marcados **Qualquer jogo**. O jogo diz de onde são as armas, não que os tempos foram medidos nele. Os torneios oficiais do Point Blank proíbem macros e a conta pode ser punida: leia as regras antes de usar.
 
 ### Duplicar
 
@@ -237,10 +257,12 @@ Um perfil com o modelo ligado não pode ser alterado. **Duplicar para editar**, 
 
 ### Estados
 
+Na lista, um modelo desligado mostra só o que faz. O estado aparece quando há algo a dizer.
+
 | Estado | Quer dizer |
 |---|---|
 | Pronto para usar | não tem tempos que mudem de arma para arma |
-| Pronto · tempos padrão | funciona como está, com os tempos padrão da classe ou da sequência. Não foram medidos na sua arma e podem ser ajustados numa cópia |
+| Pronto, pode precisar de ajuste | funciona como está, com os tempos padrão da classe ou da sequência. Não foram medidos na sua arma e podem ser ajustados numa cópia |
 | Ligado, Ligado em outro perfil | está valendo, neste perfil ou em outro |
 | Atualização disponível | o modelo ligado tem versão nova no catálogo |
 | Alterado fora do programa | o arquivo do perfil foi mexido por fora; não roda até **Refazer** |
@@ -256,9 +278,9 @@ No menu de três pontos: **Ver a sequência** mostra tempo, ação e posição, 
 
 Só se quiser, ou se alguma ação falhar no jogo. Duplique o modelo, abra a cópia e, numa sala de treino:
 
-- **Cadência**: use [Medir cadência](#medir-cadência). O que muda é o tempo entre os cliques.
-- **Ciclos**: siga [Calibrar os tempos](#calibrar-os-tempos).
-- **Rajadas e movimento**: na cópia, os tempos de cada tecla ficam em Movimentos, Uso, **Tempos**.
+- **Rapid fire**: use [Medir cadência](#medir-cadência). O que muda é o tempo entre os cliques.
+- **Quick switch e pump cancel**: siga [Calibrar os tempos](#calibrar-os-tempos).
+- **Os outros**: na cópia, os tempos de cada tecla ficam em Movimentos, Uso, **Tempos**.
 
 ### Publicar o seu catálogo
 
@@ -270,14 +292,15 @@ Só se quiser, ou se alguma ação falhar no jogo. Duplique o modelo, abra a có
 1. Copie o arquivo nativo, deixe só os seus itens e mude `id`, `version` e `generatedAt`.
 2. Calcule o `sha256` de cada item: `start /wait Mousero.exe --catalogo-selar meu.json`
 3. Confira: `start /wait Mousero.exe --catalogo-validar meu.json`
-4. Publique. A cada mudança, aumente a `version` do item e o `generatedAt`, e sele de novo.
+4. Opcional: em `gameBuild`, escreva `Nome do jogo: versão` e o item entra no filtro daquele jogo. Sem os dois-pontos, vale para qualquer jogo. As versões antigas do Mousero aceitam o item do mesmo jeito.
+5. Publique. A cada mudança, aumente a `version` do item e o `generatedAt`, e sele de novo.
 
 | Tipo (`kind`) | Campos em `params` |
 |---|---|
 | `cycle` | lmbHold, t1, slotA, t3, slotB, t5, cycle, rescore |
 | `burst` | shots, hold, gap, intraGap, cycle |
 | `cadence` | interval (40 a 250), hold (8 a 25); opcionais: trimDy (-6 a 6), jitterPct (0 a 15) |
-| `recoil` (na tela, Cliques com movimento; nenhum nativo usa) | hold, gap, shots, tick (7 a 16 ms), amplitude, steps: um `[t, dx, dy]` por tiro |
+| `recoil` (na tela, Tiro que move a mira; nenhum nativo usa) | hold, gap, shots, tick (7 a 16 ms), amplitude, steps: um `[t, dx, dy]` por tiro |
 | `movement` | keys: `k`, `holdMs`, `atMs`; opcionais: lmbHold, cycle (repete) |
 | `crosshair` | arm, gapPx, thickness, color, opacity, dx, dy, enabled |
 | `hybrid` | os de `recoil` mais os de `crosshair` |

@@ -274,7 +274,7 @@ class CatalogDesk : IDisposable
         int total = 0;
         foreach (var w in Plain(text).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
         {
-            int here = Plain(T.ScriptName(s) + " " + s.Name).Contains(w) ? 3 : s.Weapons.Any(a => Plain(a).Contains(w)) ? 2 : Plain(T.ScriptText(s) + " " + T.ScriptCare(s) + " " + T.Kinds[s.Kind] + " " + T.WeaponKinds[s.Class]).Contains(w) ? 1 : 0;
+            int here = Plain(T.ScriptName(s) + " " + s.Name).Contains(w) ? 3 : s.Weapons.Any(a => Plain(a).Contains(w)) ? 2 : Plain(string.Join(" ", new[] { s.Id.Replace('-', ' '), T.ScriptShort(s), T.ScriptWhen(s), T.ScriptCare(s), T.Kinds[s.Kind], T.WeaponKinds[s.Class], s.Game }.Concat(T.ScriptSteps(s)))).Contains(w) ? 1 : 0;
             if (here == 0) return 0;
             total += here;
         }
@@ -357,8 +357,8 @@ class CatalogArea : AreaPane
 {
     readonly CatalogDesk desk;
     readonly Field search;
-    readonly Choice kind, weapon;
-    readonly string[] kinds;
+    readonly Choice game, kind;
+    readonly string[] games, kinds;
     readonly Btn filters, clear, off;
     readonly Txt count, nothing;
     readonly Pane listFrame = new Pane { Frame = true, BackColor = Theme.Surface }, detail = new Pane { Frame = true, BackColor = Theme.Surface }, empty = new Pane { BackColor = Theme.Surface, Visible = false };
@@ -370,28 +370,30 @@ class CatalogArea : AreaPane
     string drawn, chosenId;
     bool loading;
     int hotSwitch = -1;
-    static int show, order;
-    static string lastId;
+    static int show, order, weapon;
+    static string lastId, lastGame; // lastGame: null = todos, "" = só os de qualquer jogo
 
     public CatalogArea(MainWindow window) : base(window, T.AreaName(Area.Catalog))
     {
         desk = window.Desk; chosenId = lastId;
         search = new Field(T.FindScript, T.FindScript, Icon_.Search) { Width = Theme.S(210) };
+        games = new[] { (string)null }.Concat(desk.Items().Select(s => s.Game).Where(g => g != "").Distinct().OrderBy(g => g)).Concat(new[] { "" }).ToArray();
+        game = new Choice(T.GameTitle, 170, games.Select(g => g == null ? T.AllGames : g == "" ? T.OnlyAnyGame : g), i => { lastGame = games[i]; Fill(); }); game.Show(Math.Max(0, Array.IndexOf(games, lastGame)));
         kinds = T.Kinds.Keys.Where(k => desk.Items().Any(s => s.Kind == k)).ToArray(); // só os tipos que existem aqui; um tipo novo da internet entra ao reabrir
-        kind = new Choice(T.KindTitle, 142, new[] { T.AllKinds }.Concat(kinds.Select(k => T.Kinds[k])), i => Fill()); kind.Show(0);
-        weapon = new Choice(T.WeaponTitle, 146, new[] { T.AllWeapons }.Concat(T.WeaponKinds.Values), i => Fill()); weapon.Show(0);
+        kind = new Choice(T.KindTitle, 152, new[] { T.AllKinds }.Concat(kinds.Select(k => T.Kinds[k])), i => Fill()); kind.Show(0);
         filters = new Btn(T.Filters_, Look.Quiet, AskFilters, Icon_.None, true);
         off = new Btn(T.TurnAllOff, Look.Secondary, () => desk.TurnAllOff()) { Visible = false };
         count = new Txt("", null, Theme.Dim) { Wrap = false, TextAlign = ContentAlignment.MiddleRight };
-        Controls.AddRange(new Control[] { search, kind, weapon, filters, count, off, listFrame, detail });
+        Controls.AddRange(new Control[] { search, game, kind, filters, count, off, listFrame, detail });
         table = new Table(T.AreaName(Area.Catalog));
-        table.Add(T.Name, 38); table.Add(T.KindTitle, 14); table.Add(T.WeaponTitle, 20); table.Add(T.StateTitle, 30);
+        table.RowTemplate.Height = Theme.S(Theme.MacroRow);
+        table.Add(T.Name, 100); table.Add(T.GameTitle, 0, false, 116);
         table.Paint_ = Cell;
         // a chave é a mesma da lista de macros: um clique liga ou desliga, Espaço também
         table.CellMouseDown += (s, e) => { if (e.Button == MouseButtons.Left && e.RowIndex >= 0 && e.RowIndex < rows.Count && e.ColumnIndex == 0 && e.X < Theme.S(50) && Native.GetMessageExtraInfo() != new IntPtr((long)Native.Mine.ToUInt64())) { var s_ = rows[e.RowIndex]; BeginInvoke((Action)(() => desk.Flip(s_))); } };
         table.CellMouseMove += (s, e) => { int at = e.ColumnIndex == 0 && e.X < Theme.S(50) ? e.RowIndex : -1; if (at != hotSwitch) { hotSwitch = at; table.Invalidate(); } };
         table.CellMouseLeave += (s, e) => { if (hotSwitch >= 0) { hotSwitch = -1; table.Invalidate(); } };
-        table.After = (g, row, col, r, on) => { if (col == 0 && row >= 0 && row < rows.Count) { int h = Theme.S(16); Toggle.Paint_(g, new Rectangle(r.X + Theme.S(12), r.Y + (r.Height - h) / 2, Theme.S(32), h), desk.OnOf(rows[row].Id) != null, rows[row].Compatible, row == hotSwitch); } if (col == 0 && row < rows.Count && desk.Of(rows[row]).Favorito) Draw.Icon(g, Icon_.Star, new Point(r.Right - Theme.S(12), r.Y + r.Height / 2), Theme.Dim); };
+        table.After = (g, row, col, r, on) => { if (col == 0 && row >= 0 && row < rows.Count) Row(g, rows[row], r, row == hotSwitch); };
         table.SelectionChanged += (s, e) => { if (!loading && table.Chosen >= 0 && table.Chosen < rows.Count) { if (chosenId != rows[table.Chosen].Id) desk.JustApplied = null; chosenId = lastId = rows[table.Chosen].Id; ShowDetail(); } };
         table.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter && Selected != null) { e.Handled = true; if (desk.OnOf(Selected.Id) != null) Main(Selected); } else if (e.KeyCode == Keys.Space && Selected != null) { e.Handled = true; desk.Flip(Selected); } };
         nothing = new Txt(T.NoScripts, Theme.Group) { Wrap = false }; clear = new Btn(T.ClearFilters, Look.Secondary, Clear);
@@ -408,6 +410,9 @@ class CatalogArea : AreaPane
     {
         var items = new List<ToolStripItem> { Menus.Item(T.ShowOnly, () => { }, null, false) };
         for (int i = 0; i < T.Shows.Length; i++) { int n = i; items.Add(Picked(T.Shows[i], show == i, () => { show = n; Fill(); })); }
+        items.Add(new ToolStripSeparator()); items.Add(Menus.Item(T.WeaponTitle, () => { }, null, false));
+        var arms = new[] { T.AllWeapons }.Concat(T.WeaponKinds.Values).ToArray();
+        for (int i = 0; i < arms.Length; i++) { int n = i; items.Add(Picked(arms[i], weapon == i, () => { weapon = n; Fill(); })); }
         items.Add(new ToolStripSeparator()); items.Add(Menus.Item(T.SortBy, () => { }, null, false));
         for (int i = 0; i < T.Orders.Length; i++) { int n = i; items.Add(Picked(T.Orders[i], order == i, () => { order = n; Fill(); })); }
         Menus.Under(filters, items.ToArray());
@@ -415,30 +420,31 @@ class CatalogArea : AreaPane
 
     static ToolStripItem Picked(string text, bool on, Action act) { var i = Menus.Item(text, act); if (on) { i.ForeColor = Theme.Signal; i.AccessibleDescription = T.ChosenTab; } return i; }
 
-    void Clear() { loading = true; search.Box.Text = ""; kind.Show(0); weapon.Show(0); show = 0; loading = false; Fill(); search.Box.Focus(); }
+    void Clear() { loading = true; search.Box.Text = ""; game.Show(0); lastGame = null; kind.Show(0); show = weapon = 0; loading = false; Fill(); search.Box.Focus(); }
 
     public override void Reload() { Fill(); }
 
     void Fill()
     {
         if (loading) return;
-        string k = kind.SelectedIndex <= 0 ? null : kinds[kind.SelectedIndex - 1], w = weapon.SelectedIndex <= 0 ? null : T.WeaponKinds.Keys.ElementAt(weapon.SelectedIndex - 1);
+        string k = kind.SelectedIndex <= 0 ? null : kinds[kind.SelectedIndex - 1], w = weapon == 0 ? null : T.WeaponKinds.Keys.ElementAt(weapon - 1), g = games[game.SelectedIndex];
         var found = desk.Items().Select(s => new { S = s, Rank = CatalogDesk.Score(s, search.Box.Text), Item = desk.Of(s) })
-            .Where(x => x.Rank > 0 && (k == null || x.S.Kind == k) && (w == null || x.S.Class == w))
+            .Where(x => x.Rank > 0 && (k == null || x.S.Kind == k) && (w == null || x.S.Class == w) && (g == null || x.S.Game == g || x.S.Game == ""))
             .Where(x => show == 0 || show == 1 && x.S.NeedsCalibration || show == 2 && x.S.Compatible || show == 3 && desk.OnOf(x.S.Id) != null || show == 4 && x.Item.Favorito);
         rows = (order == 1 ? found.OrderByDescending(x => x.Item.UsadoEm ?? "") : order == 2 ? found.OrderByDescending(x => x.S.VerifiedAt, StringComparer.Ordinal)
-            : order == 3 ? found.OrderByDescending(x => x.Item.Usos) : found.OrderByDescending(x => x.Rank).ThenByDescending(x => x.Item.Favorito)).ThenBy(x => T.ScriptName(x.S), StringComparer.CurrentCulture).Select(x => x.S).ToList();
+            : order == 3 ? found.OrderByDescending(x => x.Item.Usos) : found.OrderByDescending(x => x.Rank).ThenByDescending(x => x.Item.Favorito).ThenBy(x => !string.IsNullOrEmpty(g) && x.S.Game != g))
+            .ThenBy(x => T.ScriptName(x.S).Split('·')[0].Trim(), StringComparer.CurrentCulture).ThenBy(x => x.S.Game != "").ThenBy(x => T.ScriptName(x.S), StringComparer.CurrentCulture).Select(x => x.S).ToList();
         loading = true;
         while (table.RowCount > rows.Count) table.Rows.RemoveAt(table.RowCount - 1);
         while (table.RowCount < rows.Count) table.Rows.Add();
-        for (int i = 0; i < rows.Count; i++) { var s = rows[i]; table[0, i].Value = T.ScriptName(s); table[1, i].Value = T.Kinds[s.Kind]; table[2, i].Value = T.WeaponKinds[s.Class]; table[3, i].Value = T.States[(int)desk.StateOf(s)]; }
+        for (int i = 0; i < rows.Count; i++) { var s = rows[i]; table[0, i].Value = T.ScriptName(s); table[1, i].Value = GameOf(s) + ", " + T.States[(int)desk.StateOf(s)]; } // o estado, para leitor de tela
         if (Selected == null && rows.Count > 0) chosenId = rows[0].Id;
         int at = rows.FindIndex(s => s.Id == chosenId);
         if (at >= 0 && table.Chosen != at) table.Chosen = at;
         loading = false;
         int lit = desk.OnCount;
         count.Text = T.Scripts(rows.Count) + (lit == 0 ? "" : " · " + T.OnNow(lit)); off.Visible = lit > 0;
-        filters.Text = T.Filters((show == 0 ? 0 : 1) + (order == 0 ? 0 : 1));
+        filters.Text = T.Filters((show == 0 ? 0 : 1) + (weapon == 0 ? 0 : 1) + (order == 0 ? 0 : 1));
         table.Visible = rows.Count > 0; empty.Visible = rows.Count == 0; detail.Visible = rows.Count > 0;
         table.Invalidate();
         ShowDetail();
@@ -448,12 +454,26 @@ class CatalogArea : AreaPane
     Table.Cell Cell(int row, int col)
     {
         if (row >= rows.Count) return null;
-        if (col == 1 || col == 2) return new Table.Cell { Text = Convert.ToString(table[col, row].Value), Color = Theme.Dim };
-        if (col == 0) return new Table.Cell { Text = Convert.ToString(table[0, row].Value), Mark = Mark.None, Indent = 42 };
-        if (col != 3) return null;
-        var s = desk.StateOf(rows[row]);
-        var ink = s == ScriptState.Chosen || s == ScriptState.Update ? Theme.Signal : s == ScriptState.Altered ? Theme.Error : s == ScriptState.Applied ? Theme.Signal : s == ScriptState.TooNew ? Theme.Off : Theme.Dim;
-        return new Table.Cell { Text = T.States[(int)s], Color = ink, Mark = s == ScriptState.Chosen || s == ScriptState.Applied ? Mark.Full : s == ScriptState.Altered || s == ScriptState.Update ? Mark.Empty : Mark.None, MarkColor = ink };
+        return col == 0 ? new Table.Cell() : new Table.Cell { Text = GameOf(rows[row]), Font = Theme.Small, Color = Theme.Dim }; // a primeira coluna é desenhada em Row
+    }
+
+    static string GameOf(Script s) { return s.Game == "" ? T.AnyGame : s.Game; }
+
+    // chave, nome e, embaixo, o que faz; o estado só aparece quando diz algo que a chave desligada não diz
+    void Row(Graphics g, Script s, Rectangle r, bool hot)
+    {
+        int h = Theme.S(16), x = r.X + Theme.S(52), y = r.Y + Theme.S(6), line = (r.Height - Theme.S(12)) / 2, end = r.Right - Theme.S(8);
+        Toggle.Paint_(g, new Rectangle(r.X + Theme.S(12), r.Y + (r.Height - h) / 2, Theme.S(32), h), desk.OnOf(s.Id) != null, s.Compatible, hot);
+        if (desk.Of(s).Favorito) { Draw.Icon(g, Icon_.Star, new Point(r.Right - Theme.S(12), r.Y + r.Height / 2), Theme.Dim); end -= Theme.S(16); }
+        Draw.Text(g, T.ScriptName(s), Theme.Body, s.Compatible ? Theme.Text : Theme.Off, new Rectangle(x, y, end - x, line));
+        var state = desk.StateOf(s);
+        if (state != ScriptState.Ready && state != ScriptState.Usual)
+        {
+            string text = T.States[(int)state] + " · ";
+            Draw.Text(g, text, Theme.Small, state == ScriptState.Altered ? Theme.Error : state == ScriptState.TooNew ? Theme.Off : Theme.Signal, new Rectangle(x, y + line, end - x, line));
+            x = Math.Min(end, x + Draw.Width(text, Theme.Small));
+        }
+        Draw.Text(g, T.ScriptShort(s), Theme.Small, Theme.Dim, new Rectangle(x, y + line, end - x, line));
     }
 
     // ---- detalhe ----
@@ -484,9 +504,11 @@ class CatalogArea : AreaPane
             page.Add(b);
         }
         page.Add(new Txt(T.ScriptName(s), Theme.Item), 12);
-        page.Add(new Txt(T.ScriptText(s)), 4);
-        page.Add(new Txt(s.Weapons[0] == "*" ? T.AnyWeapon : string.Join(", ", s.Weapons), Theme.Small, Theme.Dim));
-        if (s.Confidence != null) page.Add(new Txt(T.Sure[s.Confidence], Theme.Small, Theme.Dim), 4);
+        page.Add(new Txt(GameOf(s) + " · " + (s.Weapons[0] == "*" ? T.AnyWeapon : string.Join(", ", s.Weapons)), Theme.Small, Theme.Dim), 4);
+        page.Add(new Txt(T.GameRules(s.Game), Theme.Small, Theme.Wait));
+        page.Group(T.WhatHappens);
+        page.Add(new StepList(T.ScriptSteps(s)), 4);
+        foreach (var x in new[] { new[] { T.WhenToUse, T.ScriptWhen(s) }, new[] { T.WhatNot, T.ScriptNot(s) } }) if (x[1] != "") { page.Group(x[0]); page.Add(new Txt(x[1]), 4); }
         page.Group(T.HowToUse);
         page.Add(new StepList(desk.OnOf(s.Id) == null && s.Compatible ? new[] { T.FlipFirst }.Concat(how).ToArray() : how), 4);
         Action<string, Color> care = (text, ink) => { if (!string.IsNullOrEmpty(text)) page.Add(new Txt(text, null, ink)); };
@@ -496,10 +518,12 @@ class CatalogArea : AreaPane
         care(T.ScriptCare(s), Theme.Dim);
         if (s.NeedsCalibration) care(s.Kind == "cadence" ? T.ClassInterval : T.UsualTimes, Theme.Dim);
 
-        page.Group(T.TimesOf);
+        page.Begin(new Fold("tempos-catalogo", T.TimesOf));
         var specs = T.Params.Where(x => s.Has(x.Key) && !(x.Key == "t5" && !s.Yes("rescore")) && !(x.Key == "trimDy" && s.N("trimDy") == 0)).Select(x => { var t = x.Value.Split('|'); var v = s.Params[x.Key]; return new[] { T.ParamName(s, x.Key, t[0]), v is bool ? (bool)v ? T.Yes : T.No : Convert.ToString(v, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + (t[1] == "" ? "" : " " + t[1]) }; }).ToList();
         if (s.Has("keys")) foreach (Dictionary<string, object> k in (System.Collections.IList)s.Params["keys"]) specs.Add(new[] { T.TheKey(k["k"] as string == "Space" ? "Espaço" : k["k"] as string), T.KeyAt(Convert.ToString(k["atMs"]), Convert.ToString(k["holdMs"])) });
         page.Add(new SpecList(specs), 4);
+        if (s.Confidence != null) page.Add(new Txt(T.Sure[s.Confidence], Theme.Small, Theme.Dim));
+        page.End();
 
         page.Begin(new Fold("autor", T.AuthorAndVersion));
         var about = new List<string[]> { new[] { T.Author, s.Author }, new[] { T.License, s.License }, new[] { T.Version, s.Version.ToString() }, new[] { T.TestedAt, T.DateOf(s.VerifiedAt) }, new[] { T.Uses, item.Usos.ToString() } };
@@ -615,7 +639,7 @@ class CatalogArea : AreaPane
         if (clear == null || Width < 50) return;
         int y = Theme.S(16), h = Theme.S(Theme.Control), x = PlaceTitle();
         search.Width = Theme.S(Narrow ? 170 : 210);
-        foreach (var c_ in new Control[] { search, kind, weapon, filters }) { c_.Location = new Point(x, y); x = c_.Right + Theme.S(8); }
+        foreach (var c_ in new Control[] { search, game, kind, filters }) { c_.Location = new Point(x, y); x = c_.Right + Theme.S(8); }
         int right = Width - Theme.S(16);
         if (off.Visible) { off.Location = new Point(right - off.Width, y); right = off.Left - Theme.S(12); }
         int w = Math.Min(count.NeededWidth, Math.Max(0, right - x));
@@ -624,7 +648,6 @@ class CatalogArea : AreaPane
         int side = Theme.S(Narrow ? 340 : 404);
         listFrame.SetBounds(c.X, c.Y, detail.Visible || rows.Count > 0 ? c.Width - side - Theme.S(12) : c.Width, c.Height);
         table.SetBounds(1, 1, listFrame.Width - 2, listFrame.Height - 2); empty.Bounds = table.Bounds;
-        table.Columns[1].Visible = table.Columns[2].Visible = !Narrow;
         nothing.SetBounds((empty.Width - nothing.NeededWidth) / 2, empty.Height / 2 - Theme.S(40), nothing.NeededWidth, Theme.S(24)); clear.Location = new Point((empty.Width - clear.Width) / 2, nothing.Bottom + Theme.S(12));
         detail.SetBounds(c.Right - side, c.Y, side, c.Height);
         LayDetail();
