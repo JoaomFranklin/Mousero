@@ -1,59 +1,75 @@
-# Mousero
+<h1 align="center"><img src="docs/topo.svg" width="100%" alt="Mousero"></h1>
 
-Macros de mouse e teclado para Windows, com reprodução de movimento **relativo** para jogos de navegador com ponteiro travado (Pointer Lock).
+<p align="center">
+Macros de mouse e teclado para Windows, com reprodução de movimento <b>relativo</b><br>
+para jogos de navegador com ponteiro travado (Pointer Lock).
+</p>
 
-## [⬇ Baixar o Mousero](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador.exe)
+<p align="center">
+<a href="https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador.exe"><img src="docs/baixar.svg" height="52" alt="Baixar o Mousero"></a>
+<a href="https://github.com/JoaomFranklin/Mousero/releases/latest/download/Mousero.zip"><img src="docs/baixar-zip.svg" height="52" alt="Versão sem instalar"></a>
+</p>
 
-Abra o `Instalador.exe` que foi baixado. Ele baixa a versão mais nova, instala e cria o ícone na área de trabalho. Para atualizar, abra o mesmo arquivo de novo ou use **Atualizar Mousero** no menu Iniciar.
+<p align="center">
+<a href="https://github.com/JoaomFranklin/Mousero/releases/latest"><img src="https://img.shields.io/github/v/release/JoaomFranklin/Mousero?style=flat-square&label=vers%C3%A3o&labelColor=0D120F&color=00802B" alt="Versão mais nova"></a>
+<img src="https://img.shields.io/badge/Windows-10%20e%2011%20%C2%B7%2064%20bits-00802B?style=flat-square&labelColor=0D120F" alt="Windows 10 e 11, 64 bits">
+<img src="https://img.shields.io/badge/administrador-n%C3%A3o%20precisa-00802B?style=flat-square&labelColor=0D120F" alt="Não precisa de administrador">
+</p>
+
+<p align="center">
+<a href="#instalar">Instalar</a> · <a href="#a-janela">A janela</a> · <a href="#limites">Limites</a> · <a href="#compilar">Compilar</a> · <a href="#apoie-o-projeto">Apoiar</a>
+</p>
+
+<img src="docs/macros.png" width="100%" alt="Área Macros: lista de macros à esquerda e os passos da sequência à direita">
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
+<a href="#macros"><img src="docs/icones/macros.svg" width="72" alt=""></a><br>
+<b><a href="#macros">Macros</a></b><br>
+Repete um clique ou aperta várias teclas em ordem. Monte passo a passo ou grave.
+</td>
+<td width="33%" align="center" valign="top">
+<a href="#movimentos"><img src="docs/icones/movimentos.svg" width="72" alt=""></a><br>
+<b><a href="#movimentos">Movimentos</a></b><br>
+Grava o movimento do mouse e reproduz no jogo, mesmo com o ponteiro travado.
+</td>
+<td width="33%" align="center" valign="top">
+<a href="#cadência"><img src="docs/icones/cadencia.svg" width="72" alt=""></a><br>
+<b><a href="#cadência">Cadência</a></b><br>
+Cliques no ritmo da arma, com medição pelo contador de munição.
+</td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top">
+<a href="#ciclo-de-disparo"><img src="docs/icones/ciclo.svg" width="72" alt=""></a><br>
+<b><a href="#ciclo-de-disparo">Ciclo de disparo</a></b><br>
+Para arma de luneta: você atira, ele troca de arma e pode abrir a mira de novo.
+</td>
+<td width="33%" align="center" valign="top">
+<a href="#mira-fixa"><img src="docs/icones/mira.svg" width="72" alt=""></a><br>
+<b><a href="#mira-fixa">Mira fixa</a></b><br>
+X, cruz ou T por cima do jogo, com cor, tamanho e posição por perfil.
+</td>
+<td width="33%" align="center" valign="top">
+<a href="#catálogo-de-scripts"><img src="docs/icones/catalogo.svg" width="72" alt=""></a><br>
+<b><a href="#catálogo-de-scripts">Catálogo</a></b><br>
+35 scripts prontos, sem internet. Um clique liga, outro desliga.
+</td>
+</tr>
+</table>
+
+## <img src="docs/icones/baixar.svg" width="32" align="top" alt=""> Instalar
+
+[Baixe o `Instalador.exe`](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador.exe) e abra. Ele baixa a versão mais nova, instala e cria o ícone na área de trabalho. Para atualizar, abra o mesmo arquivo de novo ou use **Atualizar Mousero** no menu Iniciar.
 
 Se o Windows mostrar um aviso azul (o programa não tem assinatura digital paga), clique em **Mais informações** e em **Executar assim mesmo**. Baixe só daqui: cópias de outros lugares podem ter sido alteradas.
-
-![Macros](docs/macros.png)
 
 Precisa de Windows 10 ou 11 de 64 bits. Não pede administrador: instala só para o seu usuário, em `%LOCALAPPDATA%\Programs\Mousero`. Para remover, use **Aplicativos instalados** no Windows; suas macros ficam guardadas.
 
 Prefere sem instalar? Baixe o [Mousero.zip](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Mousero.zip), extraia e abra o `Mousero.exe`.
 
-## Compilar
-
-`compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Instalador.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
-Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 60 s). Para rodar por partes ao mesmo tempo: `--test macros`, `motor`, `tela`, `catalogo` ou `cadencia`.
-Interface: `Mousero.exe --test interface` abre as cinco áreas em três tamanhos e quatro escalas e lista só as falhas de layout; `--test percursos` usa a janela por teclado e botões.
-
-Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com `Instalador.exe` e `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro). O instalador já publicado passa a baixar essa.
-
-## Arquivos
-
-| Arquivo | Papel |
-|---|---|
-| `Injecao.cs` | SendInput relativo, teclas por scancode, relógio de precisão |
-| `Captura.cs` | Raw Input em janela oculta |
-| `Alvo.cs` | navegador em foco, título, ponteiro travado, monitor |
-| `Traco.cs` | compressão, curva a cada 4 ms, sequência de passos, relatório de desvio |
-| `Reproducao.cs` | motor em thread própria, pausa e retomada |
-| `Perfil.cs` | perfis JSON por arma |
-| `Janela.cs` | janela única: áreas, faixa, barra inferior, bandeja |
-| `AreaMacros.cs`, `AreaMovimentos.cs`, `AreaMira.cs`, `AreaCatalogo.cs`, `AreaOpcoes.cs` | as cinco áreas |
-| `Tema.cs`, `Controles.cs`, `Textos.cs` | cores, medidas e ícones; controles; todos os textos da interface |
-| `Macros.cs`, `Mira.cs` | serviços de macros e de movimentos, sem tela; desfazer e preferências |
-| `Conflitos.cs` | todas as teclas num lugar só, para avisar repetidas |
-| `Hud.cs` | aviso no jogo |
-| `MiraNaTela.cs` | mira na tela: desenho, posição, auto-ocultar |
-| `Ciclo.cs` | ciclo de disparo: tempos, travas e sequência |
-| `Armados.cs` | quem está armado e com que botão; bloqueio de conflito |
-| `Calibrador.cs` | contador de munição, medição de cadência e a janela dela |
-| `Catalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil |
-| `assets\catalog\catalog.seed.json` | os 35 scripts nativos, embutidos no exe |
-| `JanelaTecla.cs` | escolher tecla: apertar ou buscar na lista |
-| `instalador\Instalador.cs`, `Versao.cs` | instalador e número da versão |
-| `Apoio.cs` | convite de doação por Pix: janela e frequência |
-| `Infra.cs` | gravação segura de arquivos, log, estatística de jitter |
-| `MacroMouse.cs` | início do programa, leitura do teclado, configuração e execução das macros |
-| `Testes.cs`, `TesteInterface.cs`, `TestePercursos.cs` | testes do motor, do layout e de uso |
-
-Dados em `%APPDATA%\MacroMouse`: `config.xml` (macros), `mira.json` (ajustes), `interface.json` (tamanho da janela, área aberta), `catalog\` (favoritos, votos e o catálogo baixado), `profiles\` (perfis; `.bruto` é a gravação crua e `.anterior` a versão antes da última regravação), `logs\mousero.log`. Na primeira vez que a 1.2.0 abre, uma cópia do que havia vai para `copia-da-versao-anterior\`.
-
-## A janela
+## <img src="docs/icones/janela.svg" width="32" align="top" alt=""> A janela
 
 Cinco áreas no topo: **Macros**, **Movimentos**, **Mira fixa**, **Catálogo** e **Opções**. Trocar de área não interrompe nada. O que é usado menos fica em **Mais opções**.
 
@@ -71,14 +87,14 @@ Se um desses for atalho seu, o seu vence.
 
 **Escolher teclas**: clique no campo e aperte a tecla, sozinha ou com Ctrl, Shift ou Alt. Para um botão do mouse, clique dentro da área. **Escolher da lista** tem busca. Esc cancela. Uma tecla já usada em outro lugar aparece com o aviso embaixo do campo; **Opções** mostra todas, com as repetidas no topo.
 
-## Macros
+## <img src="docs/icones/macros.svg" width="32" align="top" alt=""> Macros
 
 - **Clique repetido**: aperta a mesma tecla várias vezes enquanto você segura outra.
 - **Sequência**: aperta várias teclas em ordem. Dá para montar passo a passo ou gravar; F12 encerra a gravação.
 
 Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (e as de **Todos**) agem. **Funciona em** limita as macros a um programa ou título de janela.
 
-## Movimentos
+## <img src="docs/icones/movimentos.svg" width="32" align="top" alt=""> Movimentos
 
 1. No jogo, com o ponteiro travado, aperte **Gravar**, atire compensando o recuo e aperte **Gravar** de novo.
 2. Escolha o modo: Uma vez, Rajada, Automático ou Segurar (padrão: move enquanto você segura o botão).
@@ -88,7 +104,7 @@ Atalhos padrão: F6 iniciar e parar, F7 pausar, F8 parar tudo, F9 gravar, F10 mi
 
 **Disparo**, em Mais opções: Só move a mira (você atira), Como gravado (repete os botões e teclas gravados), Na cadência (clica no ritmo da arma) ou Cliques repetidos (clica de novo no intervalo medido enquanto você segura o botão).
 
-## Cadência
+## <img src="docs/icones/cadencia.svg" width="32" align="top" alt=""> Cadência
 
 O anti-recuo daqui é reclique: apertos curtos e repetidos, cada um recomeçando o recuo. No disparo **Cliques repetidos**, o seu aperto é o primeiro tiro e o Mousero repete os seguintes. Soltar o botão termina no fim do pulso em andamento; se o ponteiro destravar, para e solta o botão.
 
@@ -112,7 +128,7 @@ Cada intervalo só passa com 12 de 12 tiros em duas rodadas seguidas. O valor gr
 
 O ajuste vertical é opcional: três rajadas de 10 tiros, comparando as marcas novas na parede com o centro da região do alvo.
 
-## Mira fixa
+## <img src="docs/icones/mira.svg" width="32" align="top" alt=""> Mira fixa
 
 Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Só aparece com o navegador em foco e o título da aba escolhido. Fica salva em cada perfil de arma: **Novo, Perfil para luneta** cria um perfil com ela ligada; os outros começam com ela desligada. Importar e exportar o perfil leva a mira junto.
 
@@ -143,7 +159,7 @@ As opções dinâmicas do CS2 (abrir ao atirar, seguir o recuo, aviso de aliado,
 
 **Medido** no Chrome em tela cheia, neste computador: mira parada, 0,031% de um núcleo (16 s); com o auto-ocultar, 0,44%. Os números são só da mira, sem o resto do Mousero. Da tecla até aparecer: até 5 ms.
 
-## Ciclo de disparo
+## <img src="docs/icones/ciclo.svg" width="32" align="top" alt=""> Ciclo de disparo
 
 Para arma de luneta: com o botão direito apertado, seu clique é o tiro e o Mousero faz o resto, faca (3) e primária (1). Com **Abrir a mira de novo** ligado, a mira abre de novo se o direito ainda estiver apertado. Sem o botão direito, o clique é só um clique. Segurar o esquerdo repete a cada ciclo.
 
@@ -180,7 +196,7 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 4. Uma falha: volte ao valor anterior. Fica o menor valor com zero falhas em 20.
 5. Repita para cada classe e confira o `mousero.log`: p95 abaixo de 2 ms.
 
-## Catálogo de scripts
+## <img src="docs/icones/catalogo.svg" width="32" align="top" alt=""> Catálogo de scripts
 
 São 35 scripts prontos, que funcionam sem internet.
 
@@ -206,6 +222,9 @@ Os itens com "Precisa de ajuste" dependem da arma e da sua sensibilidade. Crie a
 
 ### Publicar o seu catálogo
 
+<details>
+<summary><b>Formato do arquivo, selo e regras</b></summary>
+
 É um arquivo JSON num endereço `https://`, com o mesmo formato de [`catalog.seed.json`](assets/catalog/catalog.seed.json). Cole o endereço em **Opções** e clique em **Buscar scripts**. Vazio (padrão), o Mousero não faz nenhuma requisição.
 
 1. Copie o arquivo nativo, deixe só os seus itens e mude `id`, `version` e `generatedAt`.
@@ -227,18 +246,14 @@ Em `steps`, `t` é o instante do passo em ms desde o primeiro tiro. O movimento 
 
 O remoto só acrescenta: os nativos nunca somem, e entre versões do mesmo `id` vale a maior. Item com campo desconhecido, valor fora da faixa ou `sha256` errado fica oculto, com o motivo no `mousero.log`. Um arquivo mais antigo que o já baixado é recusado. O script é só dado: nada dele é executado.
 
-## Doação por Pix
+</details>
 
-**Apoiar o Mousero**, em Opções e no menu do ícone, abre o convite. Ao clicar no X, ele pode aparecer sozinho: nunca na primeira vez nem nos 10 primeiros minutos, no máximo uma vez por execução, com 72 h entre convites (7 dias depois de 3 recusas, 60 dias depois de "Já doei"). Tudo local, sem internet; a contagem fica em `apoio.json`.
-
-O QR e o código são fixos: o programa confere os dois e, se forem trocados, a doação não aparece.
-
-## Medir a sensibilidade
+## <img src="docs/icones/sensibilidade.svg" width="32" align="top" alt=""> Medir a sensibilidade
 
 Em Movimentos, Ajuste fino, Mais opções, preencha a **Distância conhecida**. No jogo, segure a tecla de **Medir sensibilidade**, mova a mira exatamente essa distância e solte. O eixo é o que mais andou: faça uma vez na horizontal e outra na vertical.
 Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço antigo é reescalado sozinho.
 
-## Limites
+## <img src="docs/icones/limites.svg" width="32" align="top" alt=""> Limites
 
 - **Sem recentralizar o cursor.** Medido no Chrome em tela cheia: `SetCursorPos` a cada 250 ms é contado como movimento da mira (recebido -240, 436 em vez de -1184, 1872). O navegador já recentraliza sozinho.
 - **Escala de 125% e 150%**: o Chrome arredonda o movimento que entrega à página. Com a escala forçada por parâmetro, a diferença foi de até 0,9% em 4 s. Calibre na escala em que joga.
@@ -248,7 +263,50 @@ Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço an
 - Os botões laterais do mouse também chegam ao navegador.
 - Se o navegador rodar como administrador, o Mousero também precisa.
 
-## Conferência manual
+## <img src="docs/icones/codigo.svg" width="32" align="top" alt=""> Compilar
+
+`compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Instalador.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
+Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 60 s). Para rodar por partes ao mesmo tempo: `--test macros`, `motor`, `tela`, `catalogo` ou `cadencia`.
+Interface: `Mousero.exe --test interface` abre as cinco áreas em três tamanhos e quatro escalas e lista só as falhas de layout; `--test percursos` usa a janela por teclado e botões.
+
+Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com `Instalador.exe` e `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro). O instalador já publicado passa a baixar essa.
+
+<details>
+<summary><b>O que cada arquivo faz e onde ficam os dados</b></summary>
+
+| Arquivo | Papel |
+|---|---|
+| `Injecao.cs` | SendInput relativo, teclas por scancode, relógio de precisão |
+| `Captura.cs` | Raw Input em janela oculta |
+| `Alvo.cs` | navegador em foco, título, ponteiro travado, monitor |
+| `Traco.cs` | compressão, curva a cada 4 ms, sequência de passos, relatório de desvio |
+| `Reproducao.cs` | motor em thread própria, pausa e retomada |
+| `Perfil.cs` | perfis JSON por arma |
+| `Janela.cs` | janela única: áreas, faixa, barra inferior, bandeja |
+| `AreaMacros.cs`, `AreaMovimentos.cs`, `AreaMira.cs`, `AreaCatalogo.cs`, `AreaOpcoes.cs` | as cinco áreas |
+| `Tema.cs`, `Controles.cs`, `Textos.cs` | cores, medidas e ícones; controles; todos os textos da interface |
+| `Macros.cs`, `Mira.cs` | serviços de macros e de movimentos, sem tela; desfazer e preferências |
+| `Conflitos.cs` | todas as teclas num lugar só, para avisar repetidas |
+| `Hud.cs` | aviso no jogo |
+| `MiraNaTela.cs` | mira na tela: desenho, posição, auto-ocultar |
+| `Ciclo.cs` | ciclo de disparo: tempos, travas e sequência |
+| `Armados.cs` | quem está armado e com que botão; bloqueio de conflito |
+| `Calibrador.cs` | contador de munição, medição de cadência e a janela dela |
+| `Catalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil |
+| `assets\catalog\catalog.seed.json` | os 35 scripts nativos, embutidos no exe |
+| `JanelaTecla.cs` | escolher tecla: apertar ou buscar na lista |
+| `instalador\Instalador.cs`, `Versao.cs` | instalador e número da versão |
+| `Apoio.cs` | convite de doação por Pix: janela e frequência |
+| `Infra.cs` | gravação segura de arquivos, log, estatística de jitter |
+| `MacroMouse.cs` | início do programa, leitura do teclado, configuração e execução das macros |
+| `Testes.cs`, `TesteInterface.cs`, `TestePercursos.cs` | testes do motor, do layout e de uso |
+
+Dados em `%APPDATA%\MacroMouse`: `config.xml` (macros), `mira.json` (ajustes), `interface.json` (tamanho da janela, área aberta), `catalog\` (favoritos, votos e o catálogo baixado), `profiles\` (perfis; `.bruto` é a gravação crua e `.anterior` a versão antes da última regravação), `logs\mousero.log`. Na primeira vez que a 1.2.0 abre, uma cópia do que havia vai para `copia-da-versao-anterior\`.
+
+</details>
+
+<details>
+<summary><b>Conferência manual antes de publicar</b></summary>
 
 - [ ] Chrome e Edge, em janela e em tela cheia: gravar, iniciar, pausar e parar tudo
 - [ ] Alt+Tab no meio: pausa, solta o botão e retoma ao voltar
@@ -266,12 +324,23 @@ Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço an
 - [ ] Medir cadência com o contador marcado: termina em menos de 90 s e grava só com 100%
 - [ ] Soltar o botão direito no meio, 10 vezes: nunca fica preso; Alt+Tab no meio: nenhuma tecla fica apertada
 
-## Apoie o projeto
+</details>
+
+## <img src="docs/icones/apoio.svg" width="32" align="top" alt=""> Apoie o projeto
 
 O Mousero é gratuito. Se ele te poupou tempo, um Pix de qualquer valor ajuda.
 
 <img src="apoio.png" width="240" alt="QR Code Pix para apoiar o projeto">
 
-## Licença
+<details>
+<summary><b>Quando o convite de doação aparece no programa</b></summary>
+
+**Apoiar o Mousero**, em Opções e no menu do ícone, abre o convite. Ao clicar no X, ele pode aparecer sozinho: nunca na primeira vez nem nos 10 primeiros minutos, no máximo uma vez por execução, com 72 h entre convites (7 dias depois de 3 recusas, 60 dias depois de "Já doei"). Tudo local, sem internet; a contagem fica em `apoio.json`.
+
+O QR e o código são fixos: o programa confere os dois e, se forem trocados, a doação não aparece.
+
+</details>
+
+## <img src="docs/icones/licenca.svg" width="32" align="top" alt=""> Licença
 
 Código aberto para ler, usar e adaptar, com uma condição: o QR Code e a chave Pix de doação não podem ser trocados nem removidos em cópias distribuídas. Veja [LICENSE](LICENSE).
