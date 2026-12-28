@@ -39,7 +39,7 @@ static class T
     public static string ProfileState(string name, string state) { return "Perfil: " + name + ", " + state; }
 
     // ---- estados ----
-    public const string Running = "executando", OnHe = "ligado", Stopped = "parado", PausedByYou = "pausado por você", OnShe = "Ligada", OffShe = "Desligada", GameNotFront = "jogo fora da frente", PointerFree = "ponteiro solto no jogo", OpensAim = "abre a mira", FromCatalog = "tempos do catálogo";
+    public const string Running = "executando", OnHe = "ligado", Stopped = "parado", PausedByYou = "pausado por você", OnShe = "Ligada", OffShe = "Desligada", GameNotFront = "jogo fora da frente", PointerFree = "ponteiro solto no jogo";
     public static string Waiting(string why) { return "em espera: " + why; }
     public static string OtherSet(string set) { return "conjunto " + set; }
     public static string StateName(MacroState s) { return new[] { "Desligada", "Ligada", "Executando", "Em espera", "Com erro" }[(int)s]; }
@@ -88,7 +88,7 @@ static class T
     public class ShortcutText { public string Field, Name, For; public Area Area; }
     static ShortcutText S(string field, string name, string what, Area area) { return new ShortcutText { Field = field, Name = name, For = what, Area = area }; }
     public static readonly ShortcutText[] Shortcuts = {
-        S("Panico", StopAll, "para parar tudo", Area.Options), S("AlternarHud", "Mostrar ou esconder o aviso", "para o aviso no jogo", Area.Options),
+        S("Panico", StopAll, "para parar tudo", Area.Options), S("AlternarHud", "Ligar e desligar os avisos", "para os avisos no jogo", Area.Options),
         S("Iniciar", "Iniciar e parar", "para iniciar e parar", Area.Moves), S("Pausar", "Pausar", "para pausar", Area.Moves), S("Gravar", "Gravar", "para gravar", Area.Moves), S("Calibrar", "Medir sensibilidade", "para medir a sensibilidade", Area.Moves),
         S("TrocarPerfil", "Trocar perfil", "para trocar de perfil", Area.Moves), S("CicloLigar", "Ligar o ciclo de disparo", "para o ciclo de disparo", Area.Moves), S("CicloRemira", "Abrir a mira de novo", "para abrir a mira de novo", Area.Moves),
         S("Classe1", "Usar tempos de ferrolho", "para os tempos de ferrolho", Area.Moves), S("Classe2", "Usar tempos de semiautomática", "para os tempos de semiautomática", Area.Moves), S("Classe3", "Usar tempos de qualquer arma", "para os tempos de qualquer arma", Area.Moves),
@@ -134,11 +134,21 @@ static class T
 
     // avisos do serviço de movimentos
     public const string PointerPrecision = "“Aprimorar precisão do ponteiro” está ligado no Windows e muda os movimentos. Desligue em Configurações, Mouse.", SaveSettings = "Não consegui salvar as opções", SaveProfile = "Não consegui salvar o perfil", CreateProfile = "Não consegui criar o perfil",
-        CatalogLocked = "Este perfil veio do catálogo. Duplique para alterar.", BrokenProfile = "Este perfil foi alterado fora do programa. No Catálogo, use Refazer.", Nudging = "Ajustando a mira", Measuring = "medindo a sensibilidade",
+        CatalogLocked = "Este perfil veio do catálogo. Duplique para alterar.", BrokenProfile = "Este perfil foi alterado fora do programa. No Catálogo, use Refazer.", Nudging = "Ajustando a mira",
         CycleOff = "Ciclo de disparo desligado", CycleOn_ = "Ciclo de disparo ligado", TheCycle = "O ciclo de disparo", theCycle = "o ciclo de disparo", CalibratedSuffix = " (calibrado)",
         NudgeInGame = "A posição da mira se ajusta com o jogo na frente.", StopRecordingFirst = "Pare a gravação antes de iniciar.", RecordFailed = "Não consegui gravar", NothingRecorded = "Nada foi gravado. Mova o mouse ou aperte teclas durante a gravação.", SaveRecording = "Não consegui salvar a gravação",
         RedoFailed = "Não consegui refazer", NoRecording = "Este perfil não tem gravação para refazer.", MeasureFailed = "Não consegui medir", MeasureIgnored = "O mouse quase não se moveu. Segure a tecla e ande a distância conhecida.", Capture_ = "Não consegui encerrar a captura",
         CopyRecording = "A cópia ficou sem a gravação original", RemoveFailed = "Não consegui remover", RestoreFailed = "Não consegui desfazer", RenameFailed = "Não consegui renomear", ImportFailed = "Não consegui importar", ExportFailed = "Não consegui exportar";
+    // aviso no jogo: aparece e some
+    public const string RecordingOn = "Gravação iniciada", MeasuringNow = "Medindo a sensibilidade";
+    public static string MacroIs(string name, bool on) { return Q(name) + (on ? " ligada" : " desligada"); }
+    public static string ProfileStarted(string name) { return Q(name) + " iniciado"; }
+    public static string ProfileStopped(string name, string why, bool neverStarted) { return Q(name) + (neverStarted ? " não começou" : " parado") + (why == "" ? "" : ": " + why); }
+    public static string ProfilePaused(string name) { return Q(name) + " pausado"; }
+    public static string ProfileResumed(string name) { return Q(name) + " retomado"; }
+    public static string InUse(string what) { return what + " em uso"; }
+    public static string StepsRecorded(int n) { return "Gravação encerrada: " + Steps(n); }
+    public static string NoticeIs(bool on) { return on ? "Avisos no jogo ligados" : "Avisos no jogo desligados"; }
     public static string TakenByOther(string key) { return key + " já é de outro programa. Escolha outra tecla."; }
     public static string MeasuringBusy(string key) { return "Medindo a cadência. " + (key == Config.None ? "Use Cancelar na janela." : key + " cancela."); }
     public static string Rescope(bool on) { return "Abrir a mira de novo: " + (on ? "ligado" : "desligado"); }
@@ -250,8 +260,8 @@ static class T
     public static string ScriptChange(string c) { return c.Replace("versao inicial", "versão inicial").Replace("mecanismo e arma conferidos, motor 2.6.0", "mecanismo e arma conferidos"); }
 
     // ---- opções ----
-    public const string ProgramGroup = "Programa", StartHidden = "Abrir minimizado", StartHiddenHelp = "Começa perto do relógio, sem abrir a janela.", RainHelp = "A chuva de caracteres no topo da janela.", InGame = "No jogo", Notice = "Aviso no jogo", NoticeHelp = "Mostra o perfil e o estado no canto da tela.",
-        NoticeKey = "Tecla do aviso", NoticeKeyHelp = "Mostra ou esconde durante o jogo.", Resume = "Retomar sozinho", ResumeHelp = "Continua quando o jogo volta para a frente.", GamePage = "Página do jogo", GamePageHelp = "Só age na aba do navegador com este título. Vazio: qualquer aba.", AnyTab = "Qualquer aba",
+    public const string ProgramGroup = "Programa", StartHidden = "Abrir minimizado", StartHiddenHelp = "Começa perto do relógio, sem abrir a janela.", RainHelp = "A chuva de caracteres no topo da janela.", InGame = "No jogo", Notice = "Avisos no jogo", NoticeHelp = "Por alguns segundos, o que você ligou ou trocou. Desligado, só o que falhar.",
+        NoticeKey = "Tecla dos avisos", NoticeKeyHelp = "Liga ou desliga os avisos durante o jogo.", Resume = "Retomar sozinho", ResumeHelp = "Continua quando o jogo volta para a frente.", GamePage = "Página do jogo", GamePageHelp = "Só age na aba do navegador com este título. Vazio: qualquer aba.", AnyTab = "Qualquer aba",
         StopAllHelp = "Para macros, movimentos e o ciclo na hora.", OnlineCatalog = "Catálogo na internet", OnlineHelp = "Endereço https de uma lista de scripts. Vazio, o programa usa só os que já vieram com ele.", OnlineAddress = "Endereço do catálogo na internet", FetchScripts = "Buscar scripts", Fetching = "Buscando scripts...",
         OnlineOff = "Sem endereço: o catálogo usa só os scripts que vieram com o programa.", About = "Sobre", AllShortcuts = "Todos os atalhos", Function = "Função", Key = "Tecla", AreaTitle = "Área", General = "Geral";
     public static string RepeatedCount(int n) { return n == 0 ? "" : Many(n, "repetido", "repetidos"); }
