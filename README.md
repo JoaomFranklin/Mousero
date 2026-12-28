@@ -217,7 +217,7 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 
 São 35 modelos prontos, que funcionam sem internet. O catálogo é uma biblioteca: nada do que você faz altera um modelo.
 
-![Catálogo de modelos: lista à esquerda, instruções e tempos à direita](docs/img/mousero-catalogo-de-modelos.png)
+![Catálogo de modelos: lista à esquerda, o que cada um faz à direita](docs/img/mousero-catalogo-de-modelos.png)
 
 1. Escolha o jogo, procure por nome ou arma e selecione. Ao lado aparece, nesta ordem: o que acontece no jogo, quando usar, o que o modelo não faz, como usar e, fechados, os tempos.
 2. Para usar como está, ligue a chave na linha: o modelo passa a valer no perfil em uso. Os da internet mostram **Baixar e usar**: um clique baixa e liga. No jogo ele começa sozinho; **Como usar** diz o que segurar. A mira fixa que você já usa é mantida.
