@@ -653,18 +653,27 @@ class AimHost : Control
         else
         {
             EndCapture();
-            var result = Copy(profile);
-            Trace.Compress(raw, result);
-            if (raw.T.Count == 0 && result.Eventos.Count == 0) Say(T.NothingRecorded, Tone.Warn);
-            else Guarded(T.SaveRecording, () =>
-            {
-                store.SaveRecording(result, raw);
-                profile = result;
-                Say(T.Recorded(profile.Traco.Count));
-            });
-            ShowProfile();
+            KeepRecording(raw);
         }
         Changed();
+    }
+
+    public void KeepRecording(RawTrace raw)
+    {
+        var result = Copy(profile);
+        Trace.Compress(raw, result);
+        if (raw.T.Count == 0 && result.Eventos.Count == 0) Say(T.NothingRecorded, Tone.Warn);
+        else Guarded(T.SaveRecording, () =>
+        {
+            string name = profile.Nome, before = Files.ToJson(profile);
+            var rawBefore = store.LoadRaw(name);
+            bool had = profile.Traco.Count + profile.Eventos.Count > 0;
+            store.SaveRecording(result, raw);
+            profile = result;
+            Say(T.Recorded(profile.Traco.Count));
+            if (had) Undo.Push(T.RecordedOver(name), () => Guarded(T.RestoreFailed, () => { if (rawBefore != null) store.PutRaw(name, rawBefore); PutBack(new Dictionary<string, string> { { name, before } }); }));
+        });
+        ShowProfile();
     }
 
     public void Recompress()

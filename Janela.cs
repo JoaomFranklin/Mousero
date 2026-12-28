@@ -399,7 +399,7 @@ class MainWindow : Form
     {
         if (Host.RecordingTo != null) return true; // gravando, as teclas não podem mexer na janela
         bool text = Focused_ is TextBoxBase && !((TextBoxBase)Focused_).ReadOnly;
-        if (Host.MacroKeys().Contains(NameOf(data)) || (area == (int)Area.Moves || area == (int)Area.Look) && Host.Aim.UsedKeys().Contains(NameOf(data))) return base.ProcessCmdKey(ref msg, data); // o atalho da pessoa vence, onde ele age
+        if (Host.MacroKeys().Contains(NameOf(data)) || (area == (int)Area.Moves || area == (int)Area.Look) && Host.Aim.UsedKeys().Contains(NameOf(data)) && !Host.Aim.Settings.OnlyInGame(NameOf(data))) return base.ProcessCmdKey(ref msg, data); // o atalho da pessoa vence, onde ele age
         var a = areas[area];
         switch (data)
         {
@@ -419,9 +419,9 @@ class MainWindow : Form
 
     // ---- janela ----
 
-    // "Abrir minimizado": a primeira exibição é pulada, mas a janela já fica criada para o ícone e o fechamento funcionarem
     protected override bool ShowWithoutActivation { get { return Native.Isolated; } }
 
+    // "Abrir minimizado": a primeira exibição é pulada, mas a janela já fica criada para o ícone e o fechamento funcionarem
     protected override void SetVisibleCore(bool value)
     {
         if (startHidden)

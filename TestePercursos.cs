@@ -255,7 +255,7 @@ static class Journeys
             // o detalhe do catálogo não é refeito debaixo do dedo
             w.Go(Area.Catalog); Wait(); var c = w.AreaOf(Area.Catalog); c.View("k2"); Wait(); int names = w.Host.Aim.Names().Length; var twin = Button_(c, T.Duplicate);
             Click(twin, 20, 12, Beats, () => w.Desk.Mark(w.Desk.Items().First(s => s.Id == "k2"), i => i.Voto = 1)); Is(w.Host.Aim.Names().Length == names + 1, "botão do catálogo funciona mesmo com o detalhe mudando");
-            var table = Named<Table>(c, T.AreaName(Area.Catalog)); var other = table.GetCellDisplayRectangle(0, table.Chosen == 2 ? 3 : 2, false); int wanted = table.Chosen == 2 ? 3 : 2;
+            var table = Named<Table>(c, T.AreaName(Area.Catalog)); int wanted = table.FirstDisplayedScrollingRowIndex + 1; if (wanted == table.Chosen) wanted++; var other = table.GetCellDisplayRectangle(0, wanted, false);
             Click(table, other.X + 90, other.Y + 15, Beats, () => w.Desk.Mark(w.Desk.Items().First(s => s.Id == "k2"), i => i.Voto = 0)); Is(table.Chosen == wanted, "clique demorado na tabela do catálogo");
         }
         catch (Exception e) { Is(false, "cliques: " + e); }
@@ -308,6 +308,7 @@ static class Journeys
         Press(Keys.Control | Keys.Z); Is(w.Host.Rows.Count() == 1 && (string)w.Host.Rows.First()["Ligar"] == "F6", "Ctrl+Z traz de volta com a tecla");
 
         // aviso de tecla repetida entre áreas
+        for (int i = 0; i < 20 && macros.Chosen == null; i++) Wait(50); // a tela se atualiza 10 vezes por segundo
         w.Host.Set(macros.Chosen, "Ligar", w.Host.Aim.Settings.Gravar); string clash = T.UsedIn(w.Host.Aim.Settings.Gravar, T.AreaName(Area.Moves), "para gravar"); Func<string> shown = () => { var line = macros.Editor.LineOf("Ligar"); return line == null ? null : line.Error; }; for (int i = 0; i < 20 && shown() != clash; i++) Wait(100);
         Is(shown() == clash, "conflito: " + shown()); Shot("Conflito");
         w.Host.Set(macros.Chosen, "Ligar", "F6");
@@ -360,6 +361,10 @@ static class Journeys
         foreach (Area a in Enum.GetValues(typeof(Area))) { w.Go(a); Wait(120); all &= w.Host.Aim.Playing && moved > seen && w.Host.Enabled(macros.Chosen); seen = moved; }
         Is(all, "movimento e macro seguem em todas as áreas: " + moved + " passos"); Shot("Executando");
         w.Host.StopAll(); Wait(150); Is(!w.Host.Aim.Playing && w.Host.OnCount == 0, "Parar tudo para os dois");
+        var over = new RawTrace(); for (int i = 0; i < 20; i++) { over.T.Add(i * 10); over.Dx.Add(3); over.Dy.Add(0); }
+        w.Host.Aim.KeepRecording(over); bool replaced = w.Host.Aim.Current.Traco.Last().X > 50; Undo.Back(); Wait();
+        Is(replaced && w.Host.Aim.Current.Nome == "Rodando" && w.Host.Aim.Current.Traco.Count == 11 && w.Host.Aim.Current.Traco.Last().Y == 40, "gravar por cima se desfaz");
+        w.Go(Area.Moves); Wait(); Modal(() => Press(Keys.F2), f => Is(f.Text == T.RenameTitle, "F2 renomeia em Movimentos, mesmo sendo atalho no jogo"));
 
         // jogo em uso: nada muda, e o pedido trocado é citado
         w.Desk.InGame = () => true; var items = w.Desk.Items(); string current = w.Host.Aim.Current.Nome;
