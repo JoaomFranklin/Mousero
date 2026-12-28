@@ -59,7 +59,7 @@ X, cruz ou T por cima do jogo, com cor, tamanho e posição por perfil.
 </tr>
 </table>
 
-## <img src="docs/icones/baixar.svg" width="32" align="top" alt=""> Instalar
+## <img src="docs/icones/baixar.svg" width="32" align="top" alt="">&nbsp;Instalar
 
 [Baixe o `Instalador.exe`](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador.exe) e abra. Ele baixa a versão mais nova, instala e cria o ícone na área de trabalho. Para atualizar, abra o mesmo arquivo de novo ou use **Atualizar Mousero** no menu Iniciar.
 
@@ -69,7 +69,7 @@ Precisa de Windows 10 ou 11 de 64 bits. Não pede administrador: instala só par
 
 Prefere sem instalar? Baixe o [Mousero.zip](https://github.com/JoaomFranklin/Mousero/releases/latest/download/Mousero.zip), extraia e abra o `Mousero.exe`.
 
-## <img src="docs/icones/janela.svg" width="32" align="top" alt=""> A janela
+## <img src="docs/icones/janela.svg" width="32" align="top" alt="">&nbsp;A janela
 
 Cinco áreas no topo: **Macros**, **Movimentos**, **Mira fixa**, **Catálogo** e **Opções**. Trocar de área não interrompe nada. O que é usado menos fica em **Mais opções**.
 
@@ -87,14 +87,14 @@ Se um desses for atalho seu, o seu vence.
 
 **Escolher teclas**: clique no campo e aperte a tecla, sozinha ou com Ctrl, Shift ou Alt. Para um botão do mouse, clique dentro da área. **Escolher da lista** tem busca. Esc cancela. Uma tecla já usada em outro lugar aparece com o aviso embaixo do campo; **Opções** mostra todas, com as repetidas no topo.
 
-## <img src="docs/icones/macros.svg" width="32" align="top" alt=""> Macros
+## <img src="docs/icones/macros.svg" width="32" align="top" alt="">&nbsp;Macros
 
 - **Clique repetido**: aperta a mesma tecla várias vezes enquanto você segura outra.
 - **Sequência**: aperta várias teclas em ordem. Dá para montar passo a passo ou gravar; F12 encerra a gravação.
 
 Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (e as de **Todos**) agem. **Funciona em** limita as macros a um programa ou título de janela.
 
-## <img src="docs/icones/movimentos.svg" width="32" align="top" alt=""> Movimentos
+## <img src="docs/icones/movimentos.svg" width="32" align="top" alt="">&nbsp;Movimentos
 
 1. No jogo, com o ponteiro travado, aperte **Gravar**, atire compensando o recuo e aperte **Gravar** de novo.
 2. Escolha o modo: Uma vez, Rajada, Automático ou Segurar (padrão: move enquanto você segura o botão).
@@ -104,7 +104,7 @@ Atalhos padrão: F6 iniciar e parar, F7 pausar, F8 parar tudo, F9 gravar, F10 mi
 
 **Disparo**, em Mais opções: Só move a mira (você atira), Como gravado (repete os botões e teclas gravados), Na cadência (clica no ritmo da arma) ou Cliques repetidos (clica de novo no intervalo medido enquanto você segura o botão).
 
-## <img src="docs/icones/cadencia.svg" width="32" align="top" alt=""> Cadência
+## <img src="docs/icones/cadencia.svg" width="32" align="top" alt="">&nbsp;Cadência
 
 O anti-recuo daqui é reclique: apertos curtos e repetidos, cada um recomeçando o recuo. No disparo **Cliques repetidos**, o seu aperto é o primeiro tiro e o Mousero repete os seguintes. Soltar o botão termina no fim do pulso em andamento; se o ponteiro destravar, para e solta o botão.
 
@@ -128,7 +128,7 @@ Cada intervalo só passa com 12 de 12 tiros em duas rodadas seguidas. O valor gr
 
 O ajuste vertical é opcional: três rajadas de 10 tiros, comparando as marcas novas na parede com o centro da região do alvo.
 
-## <img src="docs/icones/mira.svg" width="32" align="top" alt=""> Mira fixa
+## <img src="docs/icones/mira.svg" width="32" align="top" alt="">&nbsp;Mira fixa
 
 Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Só aparece com o navegador em foco e o título da aba escolhido. Fica salva em cada perfil de arma: **Novo, Perfil para luneta** cria um perfil com ela ligada; os outros começam com ela desligada. Importar e exportar o perfil leva a mira junto.
 
@@ -159,7 +159,7 @@ As opções dinâmicas do CS2 (abrir ao atirar, seguir o recuo, aviso de aliado,
 
 **Medido** no Chrome em tela cheia, neste computador: mira parada, 0,031% de um núcleo (16 s); com o auto-ocultar, 0,44%. Os números são só da mira, sem o resto do Mousero. Da tecla até aparecer: até 5 ms.
 
-## <img src="docs/icones/ciclo.svg" width="32" align="top" alt=""> Ciclo de disparo
+## <img src="docs/icones/ciclo.svg" width="32" align="top" alt="">&nbsp;Ciclo de disparo
 
 Para arma de luneta: com o botão direito apertado, seu clique é o tiro e o Mousero faz o resto, faca (3) e primária (1). Com **Abrir a mira de novo** ligado, a mira abre de novo se o direito ainda estiver apertado. Sem o botão direito, o clique é só um clique. Segurar o esquerdo repete a cada ciclo.
 
@@ -196,7 +196,7 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 4. Uma falha: volte ao valor anterior. Fica o menor valor com zero falhas em 20.
 5. Repita para cada classe e confira o `mousero.log`: p95 abaixo de 2 ms.
 
-## <img src="docs/icones/catalogo.svg" width="32" align="top" alt=""> Catálogo de scripts
+## <img src="docs/icones/catalogo.svg" width="32" align="top" alt="">&nbsp;Catálogo de scripts
 
 São 35 scripts prontos, que funcionam sem internet.
 
@@ -248,12 +248,12 @@ O remoto só acrescenta: os nativos nunca somem, e entre versões do mesmo `id` 
 
 </details>
 
-## <img src="docs/icones/sensibilidade.svg" width="32" align="top" alt=""> Medir a sensibilidade
+## <img src="docs/icones/sensibilidade.svg" width="32" align="top" alt="">&nbsp;Medir a sensibilidade
 
 Em Movimentos, Ajuste fino, Mais opções, preencha a **Distância conhecida**. No jogo, segure a tecla de **Medir sensibilidade**, mova a mira exatamente essa distância e solte. O eixo é o que mais andou: faça uma vez na horizontal e outra na vertical.
 Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço antigo é reescalado sozinho.
 
-## <img src="docs/icones/limites.svg" width="32" align="top" alt=""> Limites
+## <img src="docs/icones/limites.svg" width="32" align="top" alt="">&nbsp;Limites
 
 - **Sem recentralizar o cursor.** Medido no Chrome em tela cheia: `SetCursorPos` a cada 250 ms é contado como movimento da mira (recebido -240, 436 em vez de -1184, 1872). O navegador já recentraliza sozinho.
 - **Escala de 125% e 150%**: o Chrome arredonda o movimento que entrega à página. Com a escala forçada por parâmetro, a diferença foi de até 0,9% em 4 s. Calibre na escala em que joga.
@@ -263,7 +263,7 @@ Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço an
 - Os botões laterais do mouse também chegam ao navegador.
 - Se o navegador rodar como administrador, o Mousero também precisa.
 
-## <img src="docs/icones/codigo.svg" width="32" align="top" alt=""> Compilar
+## <img src="docs/icones/codigo.svg" width="32" align="top" alt="">&nbsp;Compilar
 
 `compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Instalador.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
 Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 60 s). Para rodar por partes ao mesmo tempo: `--test macros`, `motor`, `tela`, `catalogo` ou `cadencia`.
@@ -326,7 +326,7 @@ Dados em `%APPDATA%\MacroMouse`: `config.xml` (macros), `mira.json` (ajustes), `
 
 </details>
 
-## <img src="docs/icones/apoio.svg" width="32" align="top" alt=""> Apoie o projeto
+## <img src="docs/icones/apoio.svg" width="32" align="top" alt="">&nbsp;Apoie o projeto
 
 O Mousero é gratuito. Se ele te poupou tempo, um Pix de qualquer valor ajuda.
 
@@ -341,6 +341,6 @@ O QR e o código são fixos: o programa confere os dois e, se forem trocados, a 
 
 </details>
 
-## <img src="docs/icones/licenca.svg" width="32" align="top" alt=""> Licença
+## <img src="docs/icones/licenca.svg" width="32" align="top" alt="">&nbsp;Licença
 
 Código aberto para ler, usar e adaptar, com uma condição: o QR Code e a chave Pix de doação não podem ser trocados nem removidos em cópias distribuídas. Veja [LICENSE](LICENSE).
