@@ -254,6 +254,7 @@ class MainWindow : Form
         beat.Tick += (s, e) => Beat();
         slow.Tick += (s, e) => Slow();
         slow.Start();
+        Transfer.Accept(this);
         if (!Native.Isolated) Host.Start();
         if (Host.StartWarning != null) Say(Tone.Error, Host.StartWarning); else if (Host.Aim.StartNote != null) Say(Tone.Warn, Host.Aim.StartNote);
     }

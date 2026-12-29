@@ -213,7 +213,7 @@ class MacrosArea : AreaPane
 
     // ---- ações ----
 
-    void AskNew() { Menus.Under(add, Menus.Item(T.Repeat, () => Create(Config.Mouse), null, true, T.RepeatHelp), Menus.Item(T.Sequence, () => Create(Config.Sequence), null, true, T.SequenceHelp)); }
+    void AskNew() { Menus.Under(add, Menus.Item(T.Repeat, () => Create(Config.Mouse), null, true, T.RepeatHelp), Menus.Item(T.Sequence, () => Create(Config.Sequence), null, true, T.SequenceHelp), new ToolStripSeparator(), Menus.Item(T.ImportFile, () => Transfer.Import(Window), null, true, T.ImportFileHelp)); }
 
     public void Create(string type)
     {
@@ -225,7 +225,7 @@ class MacrosArea : AreaPane
 
     public ToolStripItem[] Actions()
     {
-        return new[] { Menus.Item(T.Rename, () => Rename(), "F2"), Menus.Item(T.Duplicate, () => Copy(), "Ctrl+D"), new ToolStripSeparator(), Menus.Item(T.Remove, RemoveMacro, "Delete") };
+        return new[] { Menus.Item(T.Rename, () => Rename(), "F2"), Menus.Item(T.Duplicate, () => Copy(), "Ctrl+D"), Menus.Item(T.ExportMacro, () => Transfer.Export(Window, chosen)), new ToolStripSeparator(), Menus.Item(T.Remove, RemoveMacro, "Delete") };
     }
 
     public override bool New() { AskNew(); if (Menus.Last != null) Menus.Last.Items[0].Select(); return true; }

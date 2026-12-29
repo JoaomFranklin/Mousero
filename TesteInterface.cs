@@ -90,6 +90,14 @@ static class InterfaceTest
         if (folder != null) Shot(f, Path.Combine(folder, name + ".png"));
     }
 
+    static List<Bundle.Item> Marked(List<Bundle.Item> all) { foreach (var i in all) i.On = i.Problem == null; return all; }
+    // já responde, repete tecla de hoje, clique repetido, com defeito, sequência comprida e perfil
+    static string Foreign { get { return Files.ToJson(new Dictionary<string, object> { { "Formato", Bundle.Format }, { "Versao", 1 }, { "Macros", new[] {
+        new MacroModel { Nome = "Colar e enviar", Ligar = "Ctrl+Num 5", Passos = Keys_("Ctrl", "V", "Enter") }, new MacroModel { Nome = "Recarregar", Ligar = "F9", Passos = Keys_("R") }, new MacroModel { Nome = "Clique rápido", Tipo = Config.Mouse, Ligar = "Num 8", Gatilho = "Mouse direito" },
+        new MacroModel { Nome = "Estragada", Modo = "voar" }, new MacroModel { Nome = "Combo longo", Ligar = "Num 9", Gatilho = "Mouse lateral 1", Vezes = 3, Toque = Config.TapDouble, Passos = Keys_(Enumerable.Repeat("Seta direita", 120).ToArray()) } } },
+        { "Movimentos", new[] { new Profile { Nome = "Fuzil leve", Disparo = FireMode.Cadencia, MiraLigada = true, Traco = new List<KeyPoint> { new KeyPoint(), new KeyPoint { T = 1800, Y = 90 } } } } } }); } }
+    static List<MacroModel.Passo> Keys_(params string[] keys) { return keys.Select(k => new MacroModel.Passo { Tecla = k }).ToList(); }
+
     static void Popups(MainWindow w, string end, string folder)
     {
         w.Size = new Size(Theme.S(900), Theme.S(600));
@@ -103,6 +111,8 @@ static class InterfaceTest
             { "Janela-guia-1", () => SensForm.Sample(0) }, { "Janela-guia-2", () => SensForm.Sample(1) }, { "Janela-guia-3", () => SensForm.Sample(2) },
             { "Janela-nome", () => Dialog.ForName(T.RenameTitle, T.Name, "Troca rápida", T.Rename, out name) },
             { "Janela-pergunta", () => Dialog.ForQuestion(T.ReplaceTitle, T.Replace("Fuzil", "Quick Scope Cheytac M200"), T.ReplaceVerb) },
+            { "Janela-exportar", () => new BundleDialog(Marked(Bundle.Of(w.Host)), null, 1) }, { "Janela-importar", () => new BundleDialog(Marked(Bundle.Read(Foreign)), KeyUses.All(w.Host), 0) },
+            { "Janela-importar-defeito", () => new BundleDialog(Marked(Bundle.Read(Foreign)), KeyUses.All(w.Host), 3) }, { "Janela-importar-perfil", () => new BundleDialog(Marked(Bundle.Read(Foreign)), KeyUses.All(w.Host), 5) },
             { "Janela-conflito", () => Dialog.ForQuestion(T.ConflictTitle, T.Conflict("Fuzil", T.TheCycle, "Mouse esquerdo"), T.TurnOffOther) } };
         if (w.CanDonate) forms["Janela-apoio"] = () => new SupportForm(Support.Qr(), Support.Code(), null, true);
         foreach (var f in forms)
@@ -112,6 +122,7 @@ static class InterfaceTest
                 d.Show();
                 if (f.Key.EndsWith("lista")) d.Controls.Cast<Control>().SelectMany(c => c.Controls.Cast<Control>()).OfType<Btn>().First(b => b.Text == T.FromList).PerformClick();
                 Look(d, f.Key, end, folder);
+                if (f.Key == "Janela-importar-perfil") { var t = All(d).OfType<Table>().Single(); if (t.GetRowDisplayRectangle(t.Chosen, true).Height < t.RowTemplate.Height) Bad("linha escolhida fora da vista", f.Key + end); }
                 if (d is CalibratorForm) ((CalibratorForm)d).Shutdown();
             }
 
