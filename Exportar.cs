@@ -169,9 +169,10 @@ static class Bundle
 
     static IEnumerable<KeyUse> Uses(MacroModel x)
     {
-        yield return new KeyUse { Key = x.Ligar, For = T.ForTurnOn(x.Nome), Area = Area.Macros, Owner = x, Field = "Ligar", Set = x.Camada };
+        string tap = MacroHost.UsesTap(x.Tipo, x.Modo, x.Gatilho) ? x.Toque : Config.TapNormal;
+        yield return new KeyUse { Key = x.Ligar, For = T.ForTurnOn(x.Nome), Area = Area.Macros, Owner = x, Field = "Ligar", Set = x.Camada, Tap = x.Tipo == Config.Sequence && x.Gatilho == Config.None ? tap : Config.TapNormal };
         if (x.Tipo == Config.Mouse) yield return new KeyUse { Key = x.Desligar, For = T.ForTurnOff(x.Nome), Area = Area.Macros, Owner = x, Field = "Desligar", Set = x.Camada };
-        yield return new KeyUse { Key = x.Gatilho, For = T.ForStart(x.Nome), Area = Area.Macros, Owner = x, Field = "Gatilho", Set = x.Camada, Trigger = true };
+        yield return new KeyUse { Key = x.Gatilho, For = T.ForStart(x.Nome), Area = Area.Macros, Owner = x, Field = "Gatilho", Set = x.Camada, Trigger = true, Tap = tap };
     }
 
     // com quem cada macro marcada disputa uma tecla: as de hoje e as que entram antes dela

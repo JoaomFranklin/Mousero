@@ -346,6 +346,78 @@ static class Journeys
         Wait(30);
     }
 
+    static IntPtr Spot(int x, int y) { return (IntPtr)(y << 16 | x & 0xFFFF); }
+    // abre a janela de tecla e gira a roda nela
+    static string Turn(int delta, ICollection<string> allowed)
+    {
+        string got = null;
+        Modal(() => got = KeyDialog.Ask(w, T.TurnOn, allowed, Config.None), f => { Wait(450); Send(f.Handle, 0x20A, (IntPtr)(delta << 16), IntPtr.Zero); Wait(50); });
+        return got;
+    }
+    static void Held(params int[] keys) { var state = new byte[256]; foreach (int k in keys) state[k] = 128; SetKeyboardState(state); }
+
+    // aperta em "from", passa pelos pontos e solta no último, com a janela atualizando no meio
+    static void Drag(Control c, int ms, Action between, params Point[] way)
+    {
+        PostMessage(c.Handle, 0x201, (IntPtr)1, Spot(way[0].X, way[0].Y)); Wait(20);
+        foreach (var p in way.Skip(1)) { Held(1); PostMessage(c.Handle, 0x200, (IntPtr)1, Spot(p.X, p.Y)); Application.DoEvents(); }
+        if (between != null) between(); Wait(ms); Held();
+        PostMessage(c.Handle, 0x202, IntPtr.Zero, Spot(way.Last().X, way.Last().Y)); Wait(30);
+    }
+
+    // passos: escolher vários, mudar juntos, arrastar, apagar, momentos
+    static void ManySteps(MacrosArea area, List<DataRow> rows, int Beats)
+    {
+        var m = rows[7]; w.Host.RemoveSteps(Config.StepRows(m).ToList());
+        foreach (var k in "ABCDEF") w.Host.SetStep(w.Host.AddStep(m), "Tecla", k.ToString());
+        area.View("Macro 6"); Wait(150); Undo.Clear();
+        var t = area.Editor.StepTable; var page = (Stack)t.Parent;
+        Func<string> order = () => string.Join("", Config.StepRows(m).Select(s => (string)s["Tecla"])), picked = () => string.Join(",", t.Picked);
+        Func<int, int, Point> cell = (r, c) => { var b = t.GetCellDisplayRectangle(c, r, false); return new Point(b.X + b.Width / 2, b.Y + b.Height / 2); };
+        Action<int, int, int> click = (r, key, ms) => { if (key != 0) Held(key); Click(t, cell(r, 0).X, cell(r, 0).Y, ms, () => w.Host.Set(rows[6], "Nome", "Durante " + r + key + ms)); Held(); };
+        click(1, 0, Beats); click(3, 17, Beats); Is(picked() == "1,3", "Ctrl escolhe mais um, com clique demorado: " + picked());
+        w.Host.Set(rows[6], "Nome", "Mais um"); Wait(Beats); Is(picked() == "1,3" && area.Editor.ToolsOn && area.Editor.Tools.Visible, "a escolha sobrevive à atualização da tela, e a barra aparece");
+        click(3, 17, 0); Is(picked() == "1", "Ctrl de novo tira"); click(4, 16, Beats); Is(picked() == "1,2,3,4", "Shift escolhe até ali: " + picked());
+        Action<Keys> key_ = k => { Held(16); Send(t.Handle, 0x100, (IntPtr)(int)k, (IntPtr)1); Held(); }; key_(Keys.Up); Is(picked() == "1,2,3", "Shift+seta encolhe: " + picked()); key_(Keys.Down);
+
+        var hold = Named<TextBox>(area.Editor.Tools, T.ForPicked(T.Keep)); hold.Focus(); hold.Text = "71"; Wait(Beats); Is(hold.Text == "71", "atualizar não apaga o número da barra"); Send(hold.Handle, 0x100, (IntPtr)13, (IntPtr)1); Wait();
+        Func<string> holds = () => string.Join(" ", Config.StepRows(m).Select(s => s["Segurar"])); Is(holds() == "30 71 71 71 71 30" && picked() == "1,2,3,4", "Manter muda nos quatro: " + holds());
+        var act = Named<Choice>(area.Editor.Tools, T.Action); act.SelectedIndex = 1; Wait(); Is(Config.StepRows(m).Count(s => (string)s["Acao"] == Config.Down) == 4, "Ação muda nos quatro");
+        Undo.Back(); Wait(120); Is(Config.StepRows(m).All(s => (string)s["Acao"] == Config.Click) && holds() == "30 71 71 71 71 30", "um Desfazer volta só a última mudança"); Undo.Back(); Wait(120); Is(holds() == "30 30 30 30 30 30" && !Undo.Any, "e outro, a anterior");
+        t.Focus(); t.CurrentCell = t[1, 0]; click(0, 0, 0); click(2, 17, 0); t.CurrentCell = t.CurrentCell; hold.Focus(); hold.Text = "abc"; Send(hold.Handle, 0x100, (IntPtr)13, (IntPtr)1); Is(holds() == "30 30 30 30 30 30" && Shows(area.Editor.Tools, T.UseWhole), "número errado não vale e diz por quê"); hold.Text = "";
+
+        click(0, 0, 0); Drag(t, Beats, () => { w.Host.Set(rows[6], "Nome", "Arrastando"); Is(t.Dragging, "arrastando"); }, cell(0, 0), cell(1, 0), cell(3, 0), new Point(cell(3, 0).X, cell(3, 0).Y + 12));
+        Is(order() == "BCDAEF" && picked() == "3", "arrastar devagar leva o passo: " + order() + " " + picked()); Undo.Back(); Wait(120); Is(order() == "ABCDEF" && !Undo.Any, "um Desfazer devolve a ordem: " + order());
+        click(1, 0, 0); click(4, 17, 0); Drag(t, 0, null, cell(4, 0), cell(2, 0), new Point(cell(0, 0).X, cell(0, 0).Y - 10)); Is(order() == "BEACDF" && picked() == "0,1", "o bloco escolhido vai junto: " + order() + " " + picked());
+        Undo.Back(); Wait(120); Is(order() == "ABCDEF", "e volta com um Desfazer"); 
+        click(1, 0, 0); click(2, 17, 0); Click(t, cell(2, 0).X, cell(2, 0).Y, Beats); Is(picked() == "2" && order() == "ABCDEF", "clique simples sobre vários deixa só aquele");
+        Drag(t, 30, null, cell(2, 0), new Point(cell(2, 0).X + 9, cell(2, 0).Y + 7)); Is(order() == "ABCDEF" && picked() == "2" && !t.Dragging, "tremer o dedo não move");
+        Drag(t, 30, () => { PostMessage(t.Handle, 0x100, (IntPtr)27, (IntPtr)1); Wait(20); }, cell(2, 0), cell(5, 0)); Is(order() == "ABCDEF", "Esc no meio desiste: " + order());
+        t.Focus(); click(1, 0, 0); click(2, 17, 0); Is(area.Move_(1) && order() == "ADBCEF" && picked() == "2,3", "Alt+seta move o bloco: " + order()); area.Move_(-1); Is(order() == "ABCDEF" && picked() == "1,2", "e volta: " + order());
+        Click(t, cell(1, 5).X + 10, cell(1, 5).Y, Beats); Is(order() == "ADBCEF" && picked() == "2,3", "a seta da linha leva o bloco: " + order()); Undo.Clear();
+        t.Focus(); Is(area.Remove() && order() == "ADEF", "apagar vários: " + order()); Undo.Back(); Wait(120); Is(order() == "ADBCEF" && !Undo.Any, "um Desfazer traz todos: " + order());
+
+        // página rolada: apertar um passo não faz a página pular
+        foreach (var k in "GHIJKLMNOPQRSTUVXZ") w.Host.SetStep(w.Host.AddStep(m), "Tecla", k.ToString());
+        area.Reload(); Named<MacroList>(area, T.MacroListName).Focus(); page.AutoScrollPosition = new Point(0, 400); Wait(150); int was = page.AutoScrollPosition.Y; click(15, 0, Beats); Is(was < -100 && page.AutoScrollPosition.Y == was && picked() == "15", "página rolada fica no lugar: " + was + " " + page.AutoScrollPosition.Y + " " + picked());
+        Drag(t, 900, null, cell(15, 0), new Point(cell(15, 0).X, page.Height - t.Top - 6)); Is(page.AutoScrollPosition.Y < was && t.Picked[0] > 17, "arrastar até a borda rola a página: " + page.AutoScrollPosition.Y + " " + picked());
+
+        // três momentos
+        w.Host.RemoveSteps(Config.StepRows(m).Skip(4).ToList()); w.Host.Set(m, "Modo", Config.ByPhase); area.Reload(); Undo.Clear(); string now = order();
+        Func<string> phases = () => string.Join(" ", Config.Phases.Select(p => string.Join("", Config.StepRows(m).Where(s => (string)s["Fase"] == p).Select(s => (string)s["Tecla"]))));
+        Is(t.RowCount == 7 && !t.IsStep(0) && t.IsStep(1) && !t.IsStep(5) && !t.IsStep(6), "um título para cada momento, mesmo vazio");
+        click(2, 0, 0); page.AutoScrollPosition = new Point(0, 999); Drag(t, Beats, null, cell(2, 0), cell(4, 0), new Point(cell(5, 0).X, cell(5, 0).Y + 12)); Is(phases() == "ABC D " || phases() == "" + now[0] + now[2] + now[3] + " " + now[1] + " ", "arrastar para outro momento muda o momento: " + phases());
+        Undo.Back(); Wait(120); Is(phases() == now + "  ", "com um Desfazer: " + phases());
+        click(4, 0, 0); area.Move_(1); Is(phases() == now.Substring(0, 3) + " " + now[3] + " ", "Alt+seta passa do título: " + phases()); area.Move_(1); Is(phases() == now.Substring(0, 3) + "  " + now[3], "e do outro: " + phases()); area.Move_(1); area.Move_(-1); area.Move_(-1); Is(phases() == now + "  ", "e volta: " + phases());
+        click(1, 0, 0); click(2, 17, 0); Named<Choice>(area.Editor.Tools, T.PhaseField).SelectedIndex = 2; Wait(); Is(phases() == now.Substring(2) + "  " + now.Substring(0, 2) && t.Picked.Length == 2, "o momento muda pela barra: " + phases());
+        int plus = t.GetCellDisplayRectangle(5, 3, false).X + 20; Click(t, plus, cell(3, 0).Y, Beats); Is(phases().Split(' ')[1].StartsWith("Mouse"), "o + do título cria o passo naquele momento: " + phases());
+
+        // sem mudança, nada se redesenha
+        int painted = 0; PaintEventHandler count = (s, e) => painted++; Wait(200); t.Paint += count; area.Editor.Paint += count; list_(area).Paint += count; Wait(600); Is(painted == 0, "parada, a tela não se redesenha: " + painted); t.Paint -= count; area.Editor.Paint -= count;
+        w.Host.Set(m, "Modo", Config.Once); area.Reload(); Undo.Clear();
+    }
+    static MacroList list_(MacrosArea area) { return Named<MacroList>(area, T.MacroListName); }
+
     // também em --test macros: não depende do foco nem do mouse de verdade. Devolve quantos falharam.
     public static int Clicks(string dir)
     {
@@ -408,6 +480,19 @@ static class Journeys
             steps.CurrentCell = steps[1, 0]; Click(steps, arrows(2).X + 17, arrows(2).Y + 15, 0); Is(order() == "QWE" && steps.Chosen == 2, "clicar onde ainda não há seta só escolhe a linha: " + order());
             Click(steps, arrows(2).X + 17, arrows(2).Y + 15, Beats, () => w.Host.Set(rows[6], "Nome", "Mudou")); Is(order() == "QEW" && steps.Chosen == 1, "a seta sobe o passo: " + order());
             Click(steps, arrows(1).X + 65, arrows(1).Y + 15, 0); Is(order() == "QEW", "o vazio depois das setas não move: " + order());
+
+            ManySteps(area, rows, Beats); Click(list, 80, row(1).Y + 16, 0);
+
+            // a roda escolhe a tecla
+            Is(Turn(120, Config.Shortcuts) == "Roda para cima" && Turn(-120, Config.Shortcuts) == "Roda para baixo", "girar a roda escolhe"); Is(Turn(120, new[] { "A" }) == null, "onde ela não vale, não escolhe");
+
+            // conjuntos: programa e título ficam salvos
+            Modal(() => { using (var d = new SetShortcuts(w.Host)) d.ShowDialog(w); }, f =>
+            {
+                Is(!All(f).OfType<Choice>().Any(x => x.Visible), "sem trocar sozinho, os programas nem aparecem"); Named<Toggle>(f, T.SwitchAlone).Checked = true; Wait();
+                var pick = Named<Choice>(f, T.ProgramOf("2")); Is(pick.Items.Count > 1 || Native.Isolated, "lista os programas abertos"); if (pick.Items.Count > 1) pick.SelectedIndex = 1; Named<TextBox>(f, T.TitleOf("2")).Text = "Planilha"; Button_(f, T.Close).PerformClick();
+            });
+            Is((bool)w.Host.Settings["ConjuntoSozinho"] && (string)w.Host.Settings["Titulo2"] == "Planilha", "conjunto: chave e título salvos"); w.Host.Settings["ConjuntoSozinho"] = false; w.Host.Settings["Programa2"] = w.Host.Settings["Titulo2"] = "";
 
             // lista aberta: a opção sob o ponteiro não volta sozinha
             var set = Named<Choice>(area, T.Set); set.DroppedDown = true; Wait(50); Send(set.Handle, 0x14E, (IntPtr)2, IntPtr.Zero); w.Host.Set(rows[6], "Nome", "Mudou de novo"); Wait(Beats);
