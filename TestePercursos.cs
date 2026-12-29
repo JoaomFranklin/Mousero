@@ -127,6 +127,34 @@ static class Journeys
         w.Desk.Remove(w.Desk.Items().First(s => s.Id == "de-fora")); Wait(); clean(false, "remover desliga e devolve o perfil"); Is(!w.Desk.Items().Any(s => s.Id == "de-fora"), "e tira o item baixado");
     }
 
+    // igualar ao CS2, do botão ao resultado: o guia aparece sobre o jogo escolhido antes de qualquer tecla
+    static void Matching()
+    {
+        var find = Windows_.Open; var front = Windows_.InFront; var bring = Windows_.Bring; bool playing = false; int brought = 0;
+        using (var game = new Form { Text = "Jogo", StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(40, 40, 900, 600) })
+        using (var f = new SensForm(w.Host.Aim))
+            try
+            {
+                game.Show(); Windows_.Open = () => new List<Windows_.Item> { new Windows_.Item { Handle = w.Handle, Title = "Outra" }, new Windows_.Item { Handle = game.Handle, Title = "Jogo" } };
+                Windows_.InFront = h => playing && h == game.Handle; Windows_.Bring = h => { if (h == game.Handle) { brought++; playing = true; } };
+                f.Fill(null); f.Show(); Wait(); var go = Button_(f, T.SensMeasure);
+                go.PerformClick(); Is(Shows(f, T.SensNeedValue) && !w.Host.Aim.Turning, "sem a sensibilidade de hoje, pede o valor");
+                var now = Named<TextBox>(f, T.SensNow); now.Focus(); now.Text = "2"; go.Focus(); Send(now.Handle, 8, IntPtr.Zero, IntPtr.Zero); Wait();
+                go.PerformClick(); Is(Shows(f, T.SensNeedWindow) && !w.Host.Aim.Turning, "sem janela, pede para escolher");
+                Named<Choice>(f, T.SensWindow).SelectedIndex = 1; go.PerformClick(); Wait(200);
+                var page = game.RectangleToScreen(game.ClientRectangle); var c = f.Guide.Center;
+                Is(brought == 1 && f.Guide.Visible && f.Guide.RingVisible && f.Guide.Head == T.GuideAim && page.Contains(f.Guide.Bounds), "o jogo vem para a frente com o guia, sem apertar nada");
+                Is(Math.Abs(c.X - page.X - page.Width / 2) < 2 && Math.Abs(c.Y - page.Y - page.Height / 2) < 2, "círculo no centro do jogo");
+                f.Counter.Key(0, Keys.Insert, true); f.Counter.Key(0, Keys.Insert, false); Wait(200); Is(f.Guide.Head == T.GuideTurn, "a tecla marca o ponto e mostra o passo 2");
+                playing = false; go.FindForm().ActiveControl = null; w.Activate(); Wait(300); Is(!f.Guide.Visible, "em outro programa o guia some"); playing = true; Wait(300); Is(f.Guide.Visible, "e volta com o jogo");
+                f.Counter.Move(0, 3 * 4000, 0); f.Counter.Key(0, Keys.Insert, true); Wait(200);
+                Is(!w.Host.Aim.Turning && f.Guide.Visible && f.Guide.Head == T.SensPut("1,2222") && Shows(f, T.SensPut("1,2222")) && !f.Guide.HasPicture, "o valor aparece no jogo e na janela: " + f.Guide.Head); Picture(f, "Sensibilidade");
+                go.PerformClick(); Wait(200); game.WindowState = FormWindowState.Minimized; Wait(300); Is(!f.Guide.Visible, "jogo minimizado: o guia não fica solto");
+                go.PerformClick(); Is(!w.Host.Aim.Turning && !f.Guide.Visible && go.Text == T.SensMeasure, "Cancelar tira tudo da tela");
+            }
+            finally { Windows_.Open = find; Windows_.InFront = front; Windows_.Bring = bring; f.Shutdown(); }
+    }
+
     // duplicar: cópia da pessoa, independente do modelo, das outras cópias e do que estiver ligado
     static void Copies(string dir, string own)
     {
@@ -381,7 +409,7 @@ static class Journeys
         Modal(() => { using (var d = new WhereDialog(w.Host)) d.ShowDialog(w); }, f => Picture(f, "Onde"));
         Modal(() => w.ShowSupport(false), f => Picture(f, "Apoiar"));
         bool stop = true; Modal(() => stop = Dialog.Ask(w, T.ConflictTitle, T.Conflict("O ciclo de disparo", "a macro “Fuzil”", "Mouse esquerdo"), T.TurnOffOther), f => Picture(f, "Conflito-janela")); Is(!stop, "fechar o aviso não desliga nada");
-        Modal(() => w.Host.Aim.OpenSens(w.Icon), f => { Picture(f, "Sensibilidade"); Button_(f, T.Close).PerformClick(); });
+        Matching();
         Modal(() => w.Host.Aim.OpenCalibrator(w.Icon), f => Picture(f, "Medir-cadencia"));
         using (var h = new Hud()) { h.Display("Fuzil", "Ligado · Ferrolho", Theme.Signal, new Rectangle(0, 0, 800, 600)); Wait(); if (images != null) InterfaceTest.Shot(h, Path.Combine(images, "Aviso.png")); }
         w.Show(Tone.Error, T.TakenByOther("F9")); Wait(); Shot("Faixa-erro"); w.Show(Tone.Warn, T.PointerPrecision); Wait(); Shot("Faixa-aviso");

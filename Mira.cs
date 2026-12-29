@@ -27,6 +27,8 @@ class AimSettings
     public string Titulo { get; set; }
     public bool RetomarSozinho { get; set; }
     public bool HudVisivel { get; set; }
+    public string MarcarVolta { get; set; } // tecla da medição da sensibilidade; só vale durante ela
+    public string JanelaVolta { get; set; } // título da última janela medida
     public double DistanciaPx { get; set; }
     public int CiclosTeste { get; set; }
     public double LimiteDesvio { get; set; }
@@ -76,6 +78,7 @@ class AimSettings
         Titulo = (Titulo ?? "").Trim(); PerfilAtivo = PerfilAtivo ?? "";
         if (!(DistanciaPx >= 1 && DistanciaPx <= 100000)) DistanciaPx = 500;
         if (!(LimiteDesvio > 0)) LimiteDesvio = 3;
+        Keys mark; if (!Config.KeyMap.TryGetValue(MarcarVolta ?? "", out mark)) MarcarVolta = "Insert";
         CiclosTeste = Math.Max(1, Math.Min(10000, CiclosTeste));
         Pente = Math.Max(0, Math.Min(200, Pente)); Municao = Area(Municao); Alvo = Area(Alvo);
         return this;
@@ -304,7 +307,7 @@ class AimHost : Control
     // ---- perfis do catálogo ----
 
     public Profile Current { get { return profile; } }
-    public bool InGame { get { return player.State == PlayState.Rodando || player.State == PlayState.Pausado || cycle.Running || Foreground.Game(settings.Titulo) != IntPtr.Zero && Foreground.PointerLocked(); } }
+    public bool InGame { get { return Turning || player.State == PlayState.Rodando || player.State == PlayState.Pausado || cycle.Running || Foreground.Game(settings.Titulo) != IntPtr.Zero && Foreground.PointerLocked(); } }
     public string KeyFor(Profile p) { return p.CicloRemira || p.CicloSemMira ? settings.CicloLigar : p.Disparo == FireMode.Nenhum ? settings.MiraNaTela : settings.Iniciar; }
 
     // os que vieram do catálogo e os que estão ligados

@@ -21,6 +21,7 @@ class Crosshair : NativeWindow, IDisposable
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect r);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point p);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
@@ -131,6 +132,13 @@ class Crosshair : NativeWindow, IDisposable
         if (!scope.Enabled) { hidden = false; changing = 0; }
         Show(!hidden);
         if (shown && Covered(game)) SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); // TOPMOST sem mover nem ativar
+    }
+
+    // o mesmo, em pontos da tela; null = minimizada ou fechada
+    public static Rectangle? Page(IntPtr window)
+    {
+        Rect r; Point at;
+        return !IsIconic(window) && Area(window, out r, out at) ? new Rectangle(at.X, at.Y, r.R, r.B) : (Rectangle?)null;
     }
 
     // Área da página: em janela, o cliente do navegador inclui abas e barra de endereço, e o centro dele não é o do jogo.

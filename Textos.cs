@@ -160,13 +160,20 @@ static class T
     public static string Recorded(int points) { return "Gravado: " + Many(points, "ponto", "pontos") + "."; }
     public static string Redone(int points) { return "Refeito a partir da gravação: " + Many(points, "ponto", "pontos") + "."; }
     // sensibilidade igual à do CS2
-    public const string SensTitle = "Sensibilidade do CS2", SensOptionHelp = "Descobre o valor que deixa outro jogo com o mesmo giro.", SensOpen = "Igualar",
-        SensIntro = "Lê a sensibilidade do CS2 e calcula o valor para outro jogo girar igual, inclusive no navegador. Use o mesmo mouse e o mesmo DPI nos dois.",
-        SensCs = "Sensibilidade do CS2", SensNow = "Valor atual no outro jogo", SensNowHelp = "O número que está agora nas opções dele.",
-        SensSteps = "1. Clique em Medir e volte ao jogo.\n2. Mire num ponto fácil de reconhecer e aperte Insert.\n3. Gire 5 voltas completas para o mesmo lado, sem abrir a mira.\n4. Pare exatamente no mesmo ponto e aperte Insert de novo.",
-        SensMeasure = "Medir", SensCopy = "Copiar valor", SensCopied = "Copiado. Cole nas opções do jogo e meça de novo para conferir.",
-        SensWaiting = "No jogo, mire no ponto e aperte Insert.", SensCanceled = "Medição cancelada.", SensNoCs = "Não achei o CS2 neste computador. Digite o seu valor.",
-        TurnGo = "Contando: 5 voltas e Insert de novo", TurnNotInGame = "Entre na partida, com o ponteiro preso, e aperte Insert", SensTooShort = "Giro muito curto. Meça de novo com 5 voltas.", SensEqual = "Igual ao CS2";
+    public const string SensTitle = "Sensibilidade do CS2", SensOptionHelp = "Deixa outro jogo girando igual ao CS2.", SensOpen = "Igualar",
+        SensIntro = "Copia o giro do CS2 para outro jogo, como um jogo no navegador. Você escolhe a janela dele, e um guia aparece por cima do jogo com o que fazer.",
+        SensCs = "Sensibilidade do CS2", SensWindow = "Janela do outro jogo", SensWindowHelp = "No Chrome ou Brave, deixe a aba do jogo na frente: a lista mostra a aba aberta em cada janela.",
+        SensNow = "Sensibilidade nele hoje", SensNowHelp = "O número que está agora nas opções do outro jogo.",
+        SensKey = "Tecla para marcar", SensKeyHelp = "Marca o começo e o fim do giro. Escolha uma que o jogo não use.",
+        SensMeasure = "Mostrar no jogo", SensCopy = "Copiar valor", SensCopied = "Copiado. Coloque nas opções do jogo e meça de novo para conferir.",
+        SensReady = "Entre em uma sala e clique em Mostrar no jogo", SensReadyHelp = "O jogo vem para a frente com um círculo no centro e as instruções no alto.",
+        SensNeedValue = "Digite a sensibilidade que está hoje no outro jogo", SensNeedWindow = "Escolha a janela do outro jogo",
+        SensWaiting = "Siga o guia que está por cima do jogo", SensWaitingHelp = "Se o jogo não veio para a frente, clique nele.",
+        GuideAim = "1 de 2: escolha um ponto do cenário", GuideTurn = "2 de 2: gire 3 voltas completas",
+        SensCanceled = "Medição cancelada", SensNoCs = "Não achei o CS2 neste computador. Digite o seu valor.",
+        SensTooShort = "Giro muito curto", SensTooShortHelp = "Meça de novo, com 3 voltas completas.", SensEqual = "Igual ao CS2";
+    public static string GuideAimHelp(string key) { return "Pode ser a quina de uma parede, um poste ou uma janela. Deixe esse detalhe dentro do círculo, bem na mira, e aperte " + key + "."; }
+    public static string GuideTurnHelp(string key, bool picture) { return "Sempre para o mesmo lado, sem abrir a mira. Na terceira volta, pare " + (picture ? "com a tela igual à imagem abaixo" : "com o mesmo ponto dentro do círculo") + " e aperte " + key + "."; }
     public static string SensTurn(double yaw, double counts) { return "m_yaw " + yaw.ToString("0.####", Br) + ". Uma volta usa " + counts.ToString("0", Br) + " contagens do mouse."; }
     public static string SensPut(string value) { return "Coloque " + value + " no jogo"; }
     public static string SensOff(double percent, double got, double want) { return "Com o valor atual, o jogo gira " + Math.Abs(percent).ToString("0.0", Br) + "% " + (percent > 0 ? "a mais" : "a menos") + " que o CS2: " + got.ToString("0", Br) + " contagens por volta, contra " + want.ToString("0", Br) + "."; }

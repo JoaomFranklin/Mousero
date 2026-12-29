@@ -592,11 +592,14 @@ static class AimTest
         Assert(Math.Abs(Sens.Suggest(want, 1, 360 / 0.1) - 0.55) < 1e-9, "proporcional");
         Func<double, double> odd = v => 360 / (0.01 + 0.02 * v); double first = Sens.Suggest(want, 5, odd(5)), second = Sens.Suggest(want, first, odd(first), 5, odd(5));
         Assert(Math.Abs(odd(second) - want) < 0.01, "com deslocamento, a segunda medida acerta: " + odd(second));
-        // Insert marca começo e fim; segurar não conta duas vezes, e sem ponteiro preso não começa
-        bool locked = false; long n = -1; var said = new List<string>(); var c = new TurnCounter(() => locked, said.Add, v => n = v);
-        c.Key(0, Keys.Insert, true); c.Key(0, Keys.Insert, false); c.Move(0, 500, 0); Assert(said.Last() == T.TurnNotInGame && n == -1, "fora do jogo não conta");
-        locked = true; c.Key(0, Keys.Insert, true); c.Key(0, Keys.Insert, true); c.Move(0, -1010, 7); c.Move(0, 10, 0); Assert(n == -1 && said.Last() == T.TurnGo, "segurar a tecla não encerra");
-        c.Key(0, Keys.Insert, false); c.Key(0, Keys.Insert, true); Assert(n == 1000, "voltas para a esquerda, com correção: " + n);
+        // a tecla marca começo e fim; segurar não conta duas vezes, e fora do jogo não começa
+        bool ready = false; long n = -1; int away = 0, began = 0; var c = new TurnCounter(Keys.Insert, () => ready, () => away++, () => began++, v => n = v);
+        c.Key(0, Keys.Insert, true); c.Key(0, Keys.Insert, false); c.Move(0, 500, 0); Assert(away == 1 && began == 0 && c.Count == 0, "fora do jogo não conta");
+        ready = true; c.Key(0, Keys.Insert, true); c.Key(0, Keys.Insert, true); c.Move(0, -1010, 7); c.Move(0, 10, 0); Assert(n == -1 && began == 1, "segurar a tecla não encerra");
+        c.Key(0, Keys.Insert, false); c.Key(0, Keys.End, true); c.Key(0, Keys.Insert, true); Assert(n == 1000, "voltas para a esquerda, com correção: " + n);
+        var titles = new[] { "Bloco de Notas", "Vídeos - Google Chrome", "Pb Web - Google Chrome" };
+        Assert(Windows_.Guess(titles, null, "") == -1 && Windows_.Guess(titles.Take(2).ToList(), null, "") == 1 && Windows_.Guess(titles, null, "pb web") == 2 && Windows_.Guess(titles, titles[2], "vídeos") == 2 && Windows_.Guess(new[] { "Calculadora" }, "sumiu", "") == -1, "escolhe a janela do jogo");
+        Assert(new AimSettings { MarcarVolta = "xx" }.Normalize().MarcarVolta == "Insert", "tecla inválida volta para Insert");
     }
 
     static void Conflict()

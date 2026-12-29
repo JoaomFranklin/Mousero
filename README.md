@@ -136,11 +136,13 @@ São cliques consecutivos: enquanto você segura o botão, o Mousero solta e ape
 
 Em Opções, No jogo, **Igualar**. O Mousero lê `sensitivity` e `m_yaw` da pasta do CS2 na Steam, sem alterar nada, e calcula o valor para outro jogo girar igual, inclusive no navegador.
 
-1. Digite o valor que está agora nas opções do outro jogo e clique em **Medir**.
-2. No jogo, mire num ponto, aperte **Insert**, gire 5 voltas completas para o mesmo lado, pare no mesmo ponto e aperte **Insert** de novo.
-3. Coloque no jogo o valor mostrado e meça mais uma vez para conferir.
+1. Escolha a **janela do outro jogo**. No navegador, deixe a aba do jogo na frente.
+2. Digite a sensibilidade que está hoje nele e clique em **Mostrar no jogo**. O jogo vem para a frente com um círculo no centro e as instruções no alto.
+3. Coloque um detalhe fixo do cenário dentro do círculo e aperte **Insert** (dá para trocar a tecla). O guia guarda uma imagem desse ponto.
+4. Gire 3 voltas completas para o mesmo lado, pare com a tela igual à imagem e aperte a tecla de novo.
+5. Coloque no jogo o valor mostrado e meça mais uma vez para conferir.
 
-O Mousero só lê o mouse durante a medição: não escreve no jogo nem na página. Vale para o giro horizontal, com o mesmo mouse e o mesmo DPI. Se o campo de visão for diferente, a volta completa fica igual, mas a sensação na mira pode mudar.
+O Mousero só lê o mouse durante a medição: não escreve no jogo nem na página. A imagem do ponto some ao terminar. Vale para o giro horizontal, com o mesmo mouse e o mesmo DPI. Se o campo de visão for diferente, a volta completa fica igual, mas a sensação na mira pode mudar.
 
 ### Medir cadência
 
