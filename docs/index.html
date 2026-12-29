@@ -28,21 +28,21 @@
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://joaomfranklin.github.io/Mousero/#site","name":"Mousero","url":"https://joaomfranklin.github.io/Mousero/","inLanguage":["pt-BR","en"],"publisher":{"@id":"https://github.com/JoaomFranklin#autor"}},
 {"@type":"Person","@id":"https://github.com/JoaomFranklin#autor","name":"JoaomFranklin","url":"https://github.com/JoaomFranklin"},
-{"@type":"SoftwareApplication","@id":"https://joaomfranklin.github.io/Mousero/#app","name":"Mousero","description":"Programa gratuito de macros de mouse e teclado para Windows, com gravação de movimento relativo, catálogo de modelos e mira na tela.","url":"https://joaomfranklin.github.io/Mousero/","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11 (64 bits)","inLanguage":"pt-BR","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"author":{"@id":"https://github.com/JoaomFranklin#autor"},"downloadUrl":"https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador-Atualizador.Mousero.exe","releaseNotes":"https://github.com/JoaomFranklin/Mousero/releases/latest","license":"https://github.com/JoaomFranklin/Mousero/blob/main/LICENSE","softwareHelp":{"@type":"CreativeWork","url":"https://joaomfranklin.github.io/Mousero/guia/"},"screenshot":["https://joaomfranklin.github.io/Mousero/img/mousero-editor-de-macros.png","https://joaomfranklin.github.io/Mousero/img/mousero-catalogo-de-modelos.png","https://joaomfranklin.github.io/Mousero/img/mousero-mira-na-tela.png"],"sameAs":"https://github.com/JoaomFranklin/Mousero"}
+{"@type":"SoftwareApplication","@id":"https://joaomfranklin.github.io/Mousero/#app","name":"Mousero","description":"Programa gratuito de macros de mouse e teclado para Windows, com macros prontas, gravação de movimento relativo e mira na tela.","url":"https://joaomfranklin.github.io/Mousero/","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11 (64 bits)","inLanguage":"pt-BR","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"author":{"@id":"https://github.com/JoaomFranklin#autor"},"downloadUrl":"https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador-Atualizador.Mousero.exe","releaseNotes":"https://github.com/JoaomFranklin/Mousero/releases/latest","license":"https://github.com/JoaomFranklin/Mousero/blob/main/LICENSE","softwareHelp":[{"@type":"CreativeWork","name":"Guia de primeiros passos","url":"https://joaomfranklin.github.io/Mousero/guia/"},{"@type":"CreativeWork","name":"Macros prontas","url":"https://joaomfranklin.github.io/Mousero/macros-prontas/"},{"@type":"CreativeWork","name":"Jogos que permitem ou proíbem macros","url":"https://joaomfranklin.github.io/Mousero/regras-dos-jogos/"}],"screenshot":["https://joaomfranklin.github.io/Mousero/img/mousero-editor-de-macros.png","https://joaomfranklin.github.io/Mousero/img/mousero-catalogo-de-modelos.png","https://joaomfranklin.github.io/Mousero/img/mousero-mira-na-tela.png"],"sameAs":"https://github.com/JoaomFranklin/Mousero"}
 ]}
 </script>
 <script src="versao.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
-<header><nav class="wrap" aria-label="Principal"><a class="brand" href="./">MOUSERO</a><a href="#recursos">Recursos</a><a href="#baixar">Baixar</a><a href="guia/">Guia</a><a href="#perguntas">Perguntas</a><a href="en/" lang="en" hreflang="en">English</a></nav></header>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="./">MOUSERO</a><a href="#recursos">Recursos</a><a href="#baixar">Baixar</a><a href="guia/">Guia</a><a href="macros-prontas/">Macros prontas</a><a href="regras-dos-jogos/">Regras dos jogos</a><a href="#perguntas">Perguntas</a><a href="en/" lang="en" hreflang="en">English</a></nav></header>
 <main id="conteudo">
 <section class="hero"><div class="wrap">
 <h1>Mousero: macros de mouse e teclado para Windows</h1>
 <p class="lead">O Mousero repete cliques, aperta teclas em sequência e reproduz movimentos do mouse, inclusive em jogos de navegador que prendem o ponteiro. É gratuito e está em português.</p>
 <div class="go"><a class="btn main" href="https://github.com/JoaomFranklin/Mousero/releases/latest/download/Instalador-Atualizador.Mousero.exe">Baixar o Mousero</a><a class="btn" href="https://github.com/JoaomFranklin/Mousero">Ver no GitHub</a></div>
 <p class="small">Versão <a href="https://github.com/JoaomFranklin/Mousero/releases/latest"><span data-versao>mais nova</span></a>, para Windows 10 e 11 de 64 bits. Não pede administrador.</p>
-<img class="shot" src="img/mousero-editor-de-macros.png" width="1164" height="721" fetchpriority="high" alt="Janela do Mousero na área Macros: à esquerda, a lista de macros; à direita, uma sequência com três passos, a tecla de cada um e os tempos em milissegundos">
+<img class="shot" src="img/mousero-editor-de-macros.png" width="1164" height="721" fetchpriority="high" alt="Janela do Mousero na área Macros: à esquerda, a lista de macros; à direita, uma sequência com o atalho, quantas vezes repete e três passos com tecla e tempos em milissegundos">
 </div></section>
 
 <section class="green"><div class="wrap">
@@ -55,19 +55,23 @@
 <h2>O que ele faz</h2>
 <div class="list">
 <div><h3>Clique repetido</h3><p>Funciona como um autoclicker: enquanto você segura uma tecla ou botão, ele aperta outra no intervalo que você escolher.</p></div>
-<div><h3>Sequências</h3><p>Aperta várias teclas e botões em ordem, com tempos em milissegundos. Monte passo a passo ou grave.</p></div>
+<div><h3>Sequências</h3><p>Aperta várias teclas e botões em ordem, com tempos em milissegundos. Monte passo a passo ou grave, e repita quantas vezes quiser.</p></div>
 <div><h3>Movimentos gravados</h3><p>Grava o quanto o mouse andou, não onde ele estava. Por isso funciona com o ponteiro travado. <a href="gravador-de-macro/">Como gravar</a></p></div>
 <div><h3>Cadência</h3><p>Cliques consecutivos em um intervalo fixo. Não lê o recuo da arma, não corrige a mira e não reduz o espalhamento.</p></div>
-<div><h3>Conjuntos e filtros</h3><p>Quatro conjuntos de macros, trocados por atalho. Dá para limitar tudo a um programa ou título de janela.</p></div>
+<div><h3>Toque duplo, toque longo e roda</h3><p>A mesma tecla pode ter uma macro no toque duplo e outra no longo. A roda do mouse também serve de atalho.</p></div>
+<div><h3>Apertar, segurar e soltar</h3><p>Uma ação ao apertar, outra enquanto você segura e outra ao soltar.</p></div>
+<div><h3>Um conjunto por programa</h3><p>Quatro conjuntos de macros, trocados por atalho ou sozinhos, quando você entra no programa de cada um. <a href="guia/#conjuntos">Como configurar</a></p></div>
+<div><h3>Importar e exportar</h3><p>Leve macros e perfis para outro computador num arquivo. Antes de entrar, você vê o que cada item faz.</p></div>
 <div><h3>Aviso de teclas repetidas</h3><p>Se dois recursos usam o mesmo atalho, o Mousero mostra qual e onde.</p></div>
 </div>
 </div></section>
 
 <section><div class="wrap pair">
-<div><h2>35 modelos para começar</h2>
-<p>O catálogo vem dentro do programa e funciona sem internet. Uma chave liga o modelo. Para mudar os tempos, <strong>Duplicar</strong> cria uma cópia sua, e o original fica intacto.</p>
-<p class="small">Os tempos dos modelos são padrões por classe de arma. Eles não foram medidos em cada jogo.</p></div>
-<img src="img/mousero-catalogo-de-modelos.png" width="1350" height="729" loading="lazy" alt="Catálogo do Mousero: lista de modelos por nome e jogo e, ao lado, o que o modelo faz, quando usar e o que não faz">
+<div><h2>109 macros prontas</h2>
+<p>O catálogo vem dentro do programa e funciona sem internet. Tem macros para jogos, Excel, Word, Chrome, sites de vídeo, emuladores e acessibilidade. Cada uma mostra os passos, do que precisa e a fonte das teclas. <a href="macros-prontas/">Veja a lista</a>.</p>
+<p>Há também 35 modelos para jogos de tiro. Uma chave liga, e <strong>Duplicar</strong> cria uma cópia sua para editar.</p>
+<p class="small">As macros prontas não foram testadas em cada jogo ou programa real, e os tempos dos modelos são padrões, não medidas. <a href="regras-dos-jogos/">Muitos jogos proíbem macros</a>.</p></div>
+<img src="img/mousero-catalogo-de-modelos.png" width="1350" height="729" loading="lazy" alt="Catálogo do Mousero: lista de macros prontas por nome e programa e, ao lado, quando usar a escolhida, o que ela não faz, do que precisa e o botão Adicionar às minhas macros">
 </div></section>
 
 <section><div class="wrap pair">
@@ -93,7 +97,7 @@
 <div><h3>O Mousero é gratuito?</h3><p>Sim. Não há versão paga. O programa aceita doações por Pix, sempre opcionais.</p></div>
 <div><h3>Onde está o repositório oficial?</h3><p>Em <a href="https://github.com/JoaomFranklin/Mousero">github.com/JoaomFranklin/Mousero</a>. É o único endereço oficial de download. Cópias de outros lugares podem ter sido alteradas.</p></div>
 <div id="pb-web"><h3>Existe macro para PB Web? Posso usar o Mousero lá?</h3><p>Não indicamos. O <a href="https://pbweb.app/" rel="nofollow">PB Web</a> (também escrito PBWeb ou PBWebb) é um jogo de tiro no navegador. O aviso no código da página do jogo diz que o dono não autoriza macros e que contas e aparelhos ligados a isso são banidos. O Mousero não tem vínculo com o PB Web nem foi aprovado por ele.</p></div>
-<div><h3>Posso ser banido por usar macro em jogo online?</h3><p>Pode. Muitos jogos online proíbem macros. Leia as regras antes e não use onde for proibido. O Mousero não esconde que está em uso.</p></div>
+<div><h3>Posso ser banido por usar macro em jogo online?</h3><p>Pode. Muitos jogos online proíbem macros. Veja <a href="regras-dos-jogos/">o que diz a regra de cada jogo</a>, leia a página oficial antes e não use onde for proibido. O Mousero não esconde que está em uso.</p></div>
 <div><h3>Em quais navegadores funciona?</h3><p>As macros agem em qualquer programa. Movimentos, mira na tela e os recursos que dependem do ponteiro travado reconhecem Chrome, Edge, Brave, Vivaldi, Opera e Chromium.</p></div>
 <div><h3>Funciona no Mac, no Linux ou no celular?</h3><p>Não. Só no Windows 10 e 11 de 64 bits.</p></div>
 <div><h3>O Mousero mira sozinho ou controla o recuo?</h3><p>Não. Ele não lê a memória do jogo e não encontra alvos. Só repete cliques, teclas e movimentos que você definiu.</p></div>
@@ -116,6 +120,6 @@
 </dl>
 </div></section>
 </main>
-<footer><div class="wrap"><nav aria-label="Rodapé"><a href="guia/">Guia</a><a href="gravador-de-macro/">Gravador de macro</a><a href="https://github.com/JoaomFranklin/Mousero">Repositório oficial</a><a href="https://github.com/JoaomFranklin/Mousero/releases">Versões</a><a href="https://github.com/JoaomFranklin/Mousero/issues">Relatar um problema</a><a href="en/" lang="en" hreflang="en">English</a></nav></div></footer>
+<footer><div class="wrap"><nav aria-label="Rodapé"><a href="guia/">Guia</a><a href="macros-prontas/">Macros prontas</a><a href="regras-dos-jogos/">Regras dos jogos</a><a href="gravador-de-macro/">Gravador de macro</a><a href="https://github.com/JoaomFranklin/Mousero">Repositório oficial</a><a href="https://github.com/JoaomFranklin/Mousero/releases">Versões</a><a href="https://github.com/JoaomFranklin/Mousero/issues">Relatar um problema</a><a href="en/" lang="en" hreflang="en">English</a></nav></div></footer>
 </body>
 </html>

@@ -17,7 +17,7 @@
 
 - Não roda em macOS, Linux ou celular.
 - Não lê a memória de jogos, não encontra alvos e não controla o recuo da arma.
-- Os tempos dos 35 modelos são padrões por classe, não medidos em cada jogo.
+- O catálogo tem 109 macros prontas e 35 modelos para jogos de tiro. As macros prontas não foram testadas no jogo ou programa real, e os tempos dos modelos são padrões por classe.
 - Muitos jogos online proíbem macros. Não use onde for proibido.
 - PB Web (pbweb.app, também escrito PBWeb ou PBWebb): o aviso na página do jogo diz que macros não são autorizadas e que contas e aparelhos são banidos. O Mousero não tem vínculo com o jogo e não é indicado para ele.
 
@@ -25,6 +25,8 @@
 
 - [Apresentação e perguntas frequentes](https://joaomfranklin.github.io/Mousero/): o que é, recursos, download
 - [Guia de primeiros passos](https://joaomfranklin.github.io/Mousero/guia/): criar a primeira macro e resolver problemas
+- [Macros prontas](https://joaomfranklin.github.io/Mousero/macros-prontas/): lista por jogo, programa, site e acessibilidade, e como adicionar
+- [Jogos que permitem ou proíbem macros](https://joaomfranklin.github.io/Mousero/regras-dos-jogos/): tabela com fonte e data de leitura
 - [Gravador de macro](https://joaomfranklin.github.io/Mousero/gravador-de-macro/): gravar teclas, cliques e movimento relativo
 - [Manual completo](https://raw.githubusercontent.com/JoaomFranklin/Mousero/main/README.md): todos os recursos, ajustes, limites e compilação
 - [English overview](https://joaomfranklin.github.io/Mousero/en/)
