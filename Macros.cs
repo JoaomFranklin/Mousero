@@ -269,7 +269,8 @@ class MacroHost
     public static bool UsesTimes(DataRow m) { return (string)m["Tipo"] == Config.Sequence && new[] { Config.Once, Config.Instead, Config.Release }.Contains((string)m["Modo"]); }
 
     // Em No lugar do clique, o aperto seria engolido antes de se saber se o toque é duplo ou longo. Clique repetido sem tecla de segurar não tem o que tocar.
-    public static bool UsesTap(DataRow m) { return (string)m["Tipo"] == Config.Sequence ? (string)m["Modo"] != Config.Instead : (string)m["Gatilho"] != Config.None; }
+    public static bool UsesTap(DataRow m) { return UsesTap((string)m["Tipo"], (string)m["Modo"], (string)m["Gatilho"]); }
+    public static bool UsesTap(string kind, string mode, string trigger) { return kind == Config.Sequence ? mode != Config.Instead : trigger != Config.None; }
     public static string TapOf(DataRow m) { return UsesTap(m) ? (string)m["Toque"] : Config.TapNormal; }
 
     // null = pronta para ligar

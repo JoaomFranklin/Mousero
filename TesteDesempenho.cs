@@ -121,17 +121,14 @@ static class PerfTest
             w.WindowState = FormWindowState.Minimized; Rest("minimizada", 10);
             w.WindowState = FormWindowState.Normal; Application.DoEvents(); w.Hide(); Rest("na bandeja", 10);
 
-            using (var t = new Timer { Interval = 10 })
-            {
-                t.Tick += (s, e) => w.Host.Poll(); t.Start();
-                Rest("na bandeja, com o Poll de 10 ms", 30);
-                Native.timeEndPeriod(1); Rest("o mesmo, sem o relógio de 1 ms do Windows", 30); Native.timeBeginPeriod(1);
-            }
+            w.Host.Start(); // o relógio de verdade; isolado, não instala ganchos nem atalhos
+            Rest("na bandeja, com as macros valendo", 30);
+            Native.timeEndPeriod(1); Rest("o mesmo, sem o relógio de 1 ms do Windows", 30); Native.timeBeginPeriod(1);
             w.Show(); Application.DoEvents();
 
             Cost("Poll, nada apertado", 1000, 100, w.Host.Poll);
-            var hook = (Func<int, IntPtr, IntPtr, IntPtr>)Delegate.CreateDelegate(typeof(Func<int, IntPtr, IntPtr, IntPtr>), typeof(Input).GetMethod("OnMouse", BindingFlags.NonPublic | BindingFlags.Static));
-            var keys = (Func<int, IntPtr, IntPtr, IntPtr>)Delegate.CreateDelegate(typeof(Func<int, IntPtr, IntPtr, IntPtr>), typeof(Input).GetMethod("OnKey", BindingFlags.NonPublic | BindingFlags.Static));
+            var hook = (Func<int, IntPtr, IntPtr, IntPtr>)Delegate.CreateDelegate(typeof(Func<int, IntPtr, IntPtr, IntPtr>), typeof(Input).GetMethod("OnMouse", BindingFlags.Public | BindingFlags.Static));
+            var keys = (Func<int, IntPtr, IntPtr, IntPtr>)Delegate.CreateDelegate(typeof(Func<int, IntPtr, IntPtr, IntPtr>), typeof(Input).GetMethod("OnKey", BindingFlags.Public | BindingFlags.Static));
             var data = Marshal.AllocHGlobal(64);
             for (int i = 0; i < 64; i += 4) Marshal.WriteInt32(data, i, 0);
             Cost("gancho, mouse andando", 20000, 5, () => hook(0, (IntPtr)0x200, data));

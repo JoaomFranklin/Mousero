@@ -173,6 +173,8 @@ static class BundleTest
         Assert(string.Join("|", clash.Keys.Select(i => i.Name)) == "repete a de hoje|repete a do arquivo|gatilho repetido|movimentos|mouse", "conflitos: " + string.Join("|", clash.Keys.Select(i => i.Name)));
         Assert(clash.Values.First() == T.UsedIn("Num 1", "Macros", T.ForTurnOn("Já existe")), "diz com quem: " + clash.Values.First());
         items[0].On = false; Assert(!Bundle.Clashes(KeyUses.All(to), items).ContainsKey(items[2]), "desmarcar a primeira libera a tecla para a outra"); items[0].On = true;
+        var taps = Chosen(Pack(string.Join(",", seq("toque longo", "Num 7", ",\"Toque\":\"Longo\""), seq("toque duplo", "Num 7", ",\"Toque\":\"Duplo\""), seq("outro duplo", "Num 7", ",\"Toque\":\"Duplo\""))));
+        Assert(string.Join("|", Bundle.Clashes(KeyUses.All(to), taps).Keys.Select(x => x.Name)) == "outro duplo", "toque duplo e longo dividem a tecla; dois duplos, não");
         Bundle.Add(to, items, false);
         Func<string, DataRow> row = n => to.Rows.First(m => (string)m["Nome"] == n);
         Assert((string)row("livre")["Ligar"] == "Num 3" && clash.Keys.All(i => (string)row(i.Name)["Ligar"] == Config.None && (string)row(i.Name)["Desligar"] == Config.None && !to.Enabled(row(i.Name))), "a repetida entra sem atalho e parada");
