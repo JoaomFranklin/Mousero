@@ -54,6 +54,7 @@ class Crosshair : NativeWindow, IDisposable
             old = SelectObject(Dc, bitmap);
         }
 
+        public void CopyTo(IntPtr dc, Rectangle at, int x, int y) { BitBlt(dc, at.X, at.Y, at.Width, at.Height, Dc, x, y, 0xCC0020); }
         public void Dispose() { SelectObject(Dc, old); DeleteObject(bitmap); DeleteDC(Dc); }
     }
 

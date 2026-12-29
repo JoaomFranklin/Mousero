@@ -41,6 +41,7 @@ static class AimTest
         if (part == null || part == "motor") { Motor(dir); Store(dir); }
         if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
+        if (part == "desempenho") PerfTest.Run(dir); // só a pedido: leva quase um minuto
         if (part == null || part == "cadencia") { Turns(); Conflict(); Pulses(); Ammo(); Calibrate(); }
     }
 
