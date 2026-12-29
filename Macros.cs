@@ -110,6 +110,20 @@ class MacroHost
         return m;
     }
 
+    // várias de uma vez, desligadas: uma gravação; devolve como tirar todas, sem criar outro Desfazer
+    public Action Insert(ICollection<MacroModel> all)
+    {
+        var ids = new List<int>(); // a linha muda quando uma remoção é desfeita; o número, não
+        Together(() => { foreach (var x in all) ids.Add((int)x.AddTo(Ds, FreeName(x.Nome))["id"]); });
+        return () =>
+        {
+            var left = Rows.Where(m => ids.Contains((int)m["id"])).ToList();
+            if (left.Contains(RecordingTo)) StopRecording();
+            foreach (int id in left.Select(m => (int)m["id"])) { armed.Remove(id); pressing.Remove(id); StopRunner(id); }
+            Together(() => { foreach (var m in left) { foreach (var s in Config.StepRows(m).ToList()) s.Delete(); m.Delete(); } });
+        };
+    }
+
     public void Remove(DataRow m)
     {
         if (!Alive(m)) return;

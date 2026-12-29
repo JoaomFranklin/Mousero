@@ -619,7 +619,9 @@ static class Tip
         return t;
     }
 
-    public static void Set(Control c, string text) { tip.SetToolTip(c, text); }
+    // o ToolTip guarda cada controle até o fim do programa: descartado, ele precisa sair da lista, ou leva junto a tela inteira em que estava
+    static readonly EventHandler forget = (s, e) => tip.SetToolTip((Control)s, null);
+    public static void Set(Control c, string text) { c.Disposed -= forget; c.Disposed += forget; tip.SetToolTip(c, text); }
     // o botão pode sumir antes dos 12 s; sem o Hide, o relógio da dica quebra ao achar um botão descartado
     public static void Pop(Control c) { c.HandleDestroyed += (s, e) => tip.Hide(c); tip.Show(tip.GetToolTip(c), c, 0, c.Height + Theme.S(4), 12000); } // na hora, para quem clica ou usa o teclado
 }

@@ -31,28 +31,33 @@ class TabBtn : Button, IRing
     }
 }
 
-// Chuva discreta da faixa: até 12 quadros por segundo, só com a janela em uso
+// Chuva discreta da faixa: menos de 4 quadros por segundo, só com a janela em uso
 class Rain : Control
 {
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, out bool value, uint flags);
     readonly Random random = new Random();
-    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 90 };
+    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 270 };
     static readonly Color[] fade = { Color.FromArgb(46, 110, 66), Color.FromArgb(38, 88, 54), Color.FromArgb(30, 68, 42), Color.FromArgb(24, 52, 33), Color.FromArgb(18, 38, 25) };
-    int[] heads = new int[0], wait = new int[0];
+    int[] heads = new int[0];
     char[,] chars = new char[0, 0];
+    Crosshair.Surface sheet; // cada letra já desenhada em cada tom: escrever de novo a cada quadro custava quase todo o processador da janela parada
+    const string Letters = "0123456789";
+    const int Kana = 0xFF66, KanaEnd = 0xFF9E;
 
     public Rain()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         AccessibleRole = AccessibleRole.Graphic; AccessibleName = T.RainName; TabStop = false;
-        timer.Tick += (s, e) => { if (!Running) return; Step(); Invalidate(); };
-        timer.Start();
+        timer.Tick += (s, e) => { if (!Running) { timer.Stop(); return; } Step(); Invalidate(); };
     }
+
+    // com a janela fechada ou fora de uso o relógio fica parado; quem o religa é o Slow da janela
+    public void Wake() { if (!timer.Enabled && Running) timer.Start(); }
 
     static bool WindowsAnimates { get { bool on; return !SystemParametersInfo(0x1042, 0, out on, 0) || on; } } // GETCLIENTAREAANIMATION
     bool Running { get { var f = FindForm(); return Prefs.Now.Chuva && Visible && f != null && Form.ActiveForm == f && f.WindowState != FormWindowState.Minimized && WindowsAnimates; } }
 
-    char Glyph() { return random.Next(4) == 0 ? (char)random.Next('0', '9' + 1) : (char)random.Next(0xFF66, 0xFF9E); }
+    char Glyph() { return random.Next(4) == 0 ? (char)random.Next('0', '9' + 1) : (char)random.Next(Kana, KanaEnd); }
 
     protected override void OnSizeChanged(EventArgs e)
     {
@@ -61,7 +66,6 @@ class Rain : Control
         heads = Enumerable.Range(0, cols).Select(i => random.Next(-3 * rows, rows + fade.Length)).ToArray();
         chars = new char[cols, rows];
         for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) chars[c, r] = Glyph();
-        wait = new int[cols];
     }
 
     void Step()
@@ -69,26 +73,44 @@ class Rain : Control
         int rows = chars.GetLength(1);
         for (int c = 0; c < heads.Length; c++)
         {
-            if (wait[c]-- > 0) continue;
-            wait[c] = 2;
             if (++heads[c] > rows + fade.Length) heads[c] = -random.Next(0, 4 * rows);
             chars[c, random.Next(rows)] = Glyph();
         }
+    }
+
+    static Size Cell { get { return new Size(Theme.S(16), Theme.S(13)); } }
+
+    static Crosshair.Surface Sheet()
+    {
+        var all = Letters + new string(Enumerable.Range(Kana, KanaEnd - Kana).Select(k => (char)k).ToArray());
+        var s = new Crosshair.Surface(all.Length * Cell.Width, fade.Length * Cell.Height);
+        using (var g = Graphics.FromHdc(s.Dc))
+        {
+            g.Clear(Theme.Back);
+            for (int i = 0; i < all.Length; i++) for (int f = 0; f < fade.Length; f++) TextRenderer.DrawText(g, all[i].ToString(), Theme.Rain, new Point(i * Cell.Width, f * Cell.Height), fade[f], TextFormatFlags.NoPadding);
+        }
+        return s;
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(Theme.Back);
         if (!Prefs.Now.Chuva) return;
+        if (sheet == null) sheet = Sheet();
+        var cell = Cell;
+        var dc = e.Graphics.GetHdc();
         for (int c = 0; c < heads.Length; c++)
             for (int i = 0; i < fade.Length; i++)
             {
                 int r = heads[c] - i;
-                if (r >= 0 && r < chars.GetLength(1)) TextRenderer.DrawText(e.Graphics, chars[c, r].ToString(), Theme.Rain, new Point(c * Theme.S(16), r * Theme.S(13) + Theme.S(2)), fade[i], TextFormatFlags.NoPadding);
+                if (r < 0 || r >= chars.GetLength(1)) continue;
+                char k = chars[c, r];
+                sheet.CopyTo(dc, new Rectangle(c * cell.Width, r * cell.Height + Theme.S(2), cell.Width, cell.Height), (k < Kana ? k - '0' : k - Kana + Letters.Length) * cell.Width, i * cell.Height);
             }
+        e.Graphics.ReleaseHdc(dc);
     }
 
-    protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
+    protected override void Dispose(bool disposing) { if (disposing) { timer.Dispose(); if (sheet != null) sheet.Dispose(); } base.Dispose(disposing); }
 }
 
 // Uma das cinco áreas. Título e ações em cima, conteúdo embaixo.
@@ -232,6 +254,7 @@ class MainWindow : Form
         beat.Tick += (s, e) => Beat();
         slow.Tick += (s, e) => Slow();
         slow.Start();
+        Transfer.Accept(this);
         if (!Native.Isolated) Host.Start();
         if (Host.StartWarning != null) Say(Tone.Error, Host.StartWarning); else if (Host.Aim.StartNote != null) Say(Tone.Warn, Host.Aim.StartNote);
     }
@@ -366,6 +389,7 @@ class MainWindow : Form
         if (tray.Text != tip) tray.Text = tip;
         bool shown = Visible && WindowState != FormWindowState.Minimized;
         if (shown != beat.Enabled) beat.Enabled = shown;
+        rain.Wake();
     }
 
     // ir para o jogo com Alt+Tab não tira o foco do campo: o que foi digitado passa a valer aqui

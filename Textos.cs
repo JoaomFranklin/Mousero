@@ -234,7 +234,7 @@ static class T
     public static string UseThis(string key) { return "Usar " + key; }
     public static string SetOf(string set, string program) { return SetName(set) + " (" + program + ")"; }
     // o que passa a valer assim que ela entra. live: responde ao atalho sem precisar ligar
-    public static string Enters(string key, bool live, string set) { return key == Config.None ? "Entra em Macros sem atalho: não faz nada até você definir um." : (live ? "Assim que entrar, responde a {" + key + "}" : "Entra desligada; {" + key + "} liga e desliga") + (set == null ? " em todos os programas." : ", só com o " + SetName(set).ToLower() + " em uso."); }
+    public static string MacroEnters(string key, bool live, string set) { return key == Config.None ? "Entra em Macros sem atalho: não faz nada até você definir um." : (live ? "Assim que entrar, responde a {" + key + "}" : "Entra desligada; {" + key + "} liga e desliga") + (set == null ? " em todos os programas." : ", só com o " + SetName(set).ToLower() + " em uso."); }
     public static string AlreadyUsed(string key, string area, string what) { return key + " já é usado em " + area + ", " + what + "."; }
     public static string MacroAdded(string name, string key, bool live) { return Q(name) + (key == Config.None ? " está em Macros, sem tecla. Defina uma em Ligar." : live ? " está em Macros e já responde a " + key + "." : " está em Macros, desligada. " + key + " liga e desliga."); }
 
@@ -384,6 +384,68 @@ static class T
         StopAllHelp = "Para macros, movimentos e o ciclo na hora.", OnlineCatalog = "Catálogo na internet", OnlineHelp = "Endereço https de uma lista de modelos. Vazio, o programa usa só os que já vieram com ele.", OnlineAddress = "Endereço do catálogo na internet", FetchScripts = "Buscar scripts", Fetching = "Buscando scripts...",
         OnlineOff = "Sem endereço: o catálogo usa só os modelos que vieram com o programa.", About = "Sobre", AllShortcuts = "Todos os atalhos", Function = "Função", Key = "Tecla", AreaTitle = "Área", General = "Geral";
     public static string RepeatedCount(int n) { return n == 0 ? "" : Many(n, "repetido", "repetidos"); }
+
+    // ---- importar e exportar ----
+    public const string YourData = "Seus dados", ExportAll = "Exportar tudo", ExportAllHelp = "Guarda suas macros e seus perfis num arquivo, como cópia de segurança.", ImportFile = "Importar de um arquivo", ImportFileHelp = "Mostra o que há num arquivo .mousero antes de entrar.", ExportMacro = "Exportar...",
+        BundleFilter = "Arquivo do Mousero|*.mousero", ExportTitle = "Exportar", ImportTitle = "Importar", BundleItems = "Itens do arquivo", KindColumn = "O que é", HowItEnters = "Como entra", Marked = "Marcado", Unmarked = "Desmarcado", MarkAll = "Marcar todos", UnmarkAll = "Desmarcar todos",
+        ExportIntro = "Marque o que vai para o arquivo. Vão os nomes que você deu, as teclas, os tempos e os movimentos. Não vão as opções, os programas, os títulos de janela nem a gravação original dos movimentos.",
+        ImportIntro = "Escolha uma linha para ver o que ela faz e desmarque o que não quiser.", BareKeys = "Importar sem atalhos", BareKeysHelp = "As macros ficam paradas até você escolher um atalho para cada uma.",
+        FileTooBig = "o arquivo é grande demais", NotOurs = "o arquivo está incompleto ou não é do Mousero", FromNewer = "o arquivo é de uma versão mais nova do Mousero", NothingInside = "o arquivo está vazio", Unreadable = "não deu para ler", BadName = "o nome tem um caractere inválido";
+    public static readonly string[] Enters = { "Não entra", "Fica de fora", "Guardado", "Já responde", "Sem atalho", "Desligada" };
+    public static string TooManyItems(int max) { return "o arquivo passa de " + max + " itens"; }
+    public static string TooManySteps(int n, int max) { return "tem " + n + " passos e o limite é " + max; }
+    public static string StepTooLong(int step, int max) { return "o passo " + step + " passa de " + max / 60000 + " minutos"; }
+    public static string WrongField(string field) { return "o campo " + field + " tem um valor de tipo errado"; }
+    public static string MacroNumber(int n) { return "Macro " + n; }
+    public static string ProfileNumber(int n) { return "Perfil " + n; }
+    public static string WithCount(string verb, int n) { return n == 0 ? verb : verb + " " + n; }
+    static string Moved(int macros, int profiles, string verb)
+    {
+        var parts = new[] { macros > 0 ? Many(macros, "macro", "macros") : null, profiles > 0 ? Many(profiles, "perfil", "perfis") : null }.Where(x => x != null);
+        return string.Join(And, parts) + " " + verb + (profiles > 0 ? "o" : "a") + (macros + profiles == 1 ? "." : "s.");
+    }
+    public static string Imported(int macros, int profiles) { return Moved(macros, profiles, "importad"); }
+    public static string Exported(int macros, int profiles) { return Moved(macros, profiles, "exportad"); }
+    public static string BundleKind(Bundle.Item i) { return i.Moves != null ? "Perfil de Movimentos" : i.Macro == null ? "Com defeito" : i.Macro.Tipo == Config.Mouse ? Repeat : Sequence + " · " + Steps(i.Macro.Passos.Count); }
+    public static string ImportNote(int answers, int clashes, int bad)
+    {
+        var parts = new List<string>();
+        if (answers > 0) parts.Add(answers == 1 ? "1 macro responde ao atalho assim que entra, sem precisar ligar." : answers + " macros respondem ao atalho assim que entram, sem precisar ligar.");
+        if (clashes > 0) parts.Add(clashes == 1 ? "1 entra sem atalho, porque a tecla já é usada." : clashes + " entram sem atalho, porque a tecla já é usada.");
+        if (bad > 0) parts.Add(bad == 1 ? "1 item tem defeito e não entra." : bad + " itens têm defeito e não entram.");
+        return string.Join(" ", parts);
+    }
+    public static string ExportNote(int bad) { return (bad == 1 ? "1 item não pode ir para o arquivo." : bad + " itens não podem ir para o arquivo.") + " Escolha a linha para ver por quê."; }
+    public static string LeftOut(string why, bool importing) { return (importing ? "Não entra: " : "Não pode ir: ") + why.TrimEnd('.') + "."; }
+    public static string AnswersNow(string key) { return "Assim que entrar, já responde a " + key + ", sem precisar ligar."; }
+    public static string EntersBare(string clash) { return clash + " Entra sem atalho."; }
+
+    // o que a macro faz, em palavras
+    public static string Tells(MacroModel x)
+    {
+        if (x.Tipo == Config.Mouse) return "Depois de ligada, aperta " + x.Botao + (x.Gatilho == Config.None ? " sem parar" : " enquanto você segura " + x.Gatilho) + ", um aperto a cada " + Math.Max(10, x.Intervalo) + " ms.";
+        string key = x.Gatilho != Config.None ? x.Gatilho : x.Ligar != Config.None ? x.Ligar : "o atalho", tap = x.Toque == Config.TapDouble ? ", com toque duplo" : x.Toque == Config.TapLong ? ", com toque longo" : "", times = x.Vezes > 1 ? ", " + x.Vezes + " vezes" : "";
+        Func<string, string> order = phase => { var some = x.Passos.Where(p => phase == null || p.Fase == phase).ToList(); return some.Count == 0 ? "nada" : string.Join(", ", some.Select(StepWords)); };
+        if (x.Modo == Config.ByPhase) return "Ao apertar " + key + tap + ": " + order(Config.PhaseDown) + ". Enquanto segura: " + order(Config.PhaseHold) + ". Ao soltar: " + order(Config.PhaseUp) + ".";
+        string start = x.Modo == Config.WhileHeld ? "Enquanto você segura " + key + ", repete" : x.Modo == Config.Toggle ? "Começa com " + key + " e repete até apertar de novo" : x.Modo == Config.Instead ? "No jogo, no lugar do clique de " + key + times : x.Modo == Config.Release ? "No jogo, quando você solta " + key + times : "Ao apertar " + key + times;
+        return start + tap + ": " + order(null) + ".";
+    }
+    static string StepWords(MacroModel.Passo p) { return p.Acao == Config.Pause ? "espera " + p.Esperar + " ms" : p.Acao == Config.Down ? "aperta " + p.Tecla : p.Acao == Config.Up ? "solta " + p.Tecla : p.Tecla; }
+    public static string TellsMore(MacroModel x)
+    {
+        long ms = x.Passos.Sum(p => (long)p.Esperar + (p.Acao == Config.Click ? p.Segurar : 0));
+        return (x.Tipo == Config.Mouse ? "" : Duration((int)Math.Min(int.MaxValue, ms)) + ". ") + (x.Gatilho != Config.None && x.Ligar != Config.None ? "Liga com " + x.Ligar + ". " : "") + (x.Camada == Config.AllLayers ? "Vale em todos os conjuntos." : "Vale no conjunto " + x.Camada + ".");
+    }
+    public static string Tells(Profile p)
+    {
+        var parts = new List<string>();
+        if (p.Traco.Count > 1) parts.Add("Move o mouse por " + (p.Traco.Last().T / 1000.0).ToString("0.0", Br) + " s.");
+        if (p.Disparo != FireMode.Nenhum) parts.Add("Disparo: " + FireModes[(int)p.Disparo].ToLower() + ", com " + p.BotaoDisparo + ".");
+        if (Catalog.UsesCycle(p)) parts.Add("Usa o ciclo de disparo.");
+        if (p.MiraLigada) parts.Add("Mostra uma mira fixa na tela.");
+        parts.Add("Fica guardado em Movimentos e só age quando você escolher.");
+        return string.Join(" ", parts);
+    }
 
     // ---- apoio ----
     public const string SupportTitle = "Apoiar o Mousero", SupportHead = "Este programa é gratuito.", SupportText = "Sem anúncios, sem assinatura e sem coleta de dados. Se ele te poupou tempo, o Pix ao lado é a forma mais direta de retribuir: qualquer valor, uma vez só, sem contrapartida.", SupportBank = "Funciona com qualquer banco.",

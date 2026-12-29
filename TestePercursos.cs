@@ -251,6 +251,43 @@ static class Journeys
         var table = Named<Table>(c, T.AreaName(Area.Catalog)); had = w.Host.Rows.Count(); table.Focus(); Press(Keys.Space); Wait(100); Is(w.Host.Rows.Count() == had && w.Desk.OnCount == 0, "Espaço não faz nada em macro pronta"); w.Go(Area.Macros); Undo.Clear();
     }
 
+    // guardar num arquivo e trazer de volta, pelos botões
+    static void Carry(string dir)
+    {
+        var open = Transfer.AskOpen; var save = Transfer.AskSave; string file = Path.Combine(dir, "ida e volta.mousero"), offered = null; var macros = (MacrosArea)w.AreaOf(Area.Macros);
+        Action<Control, string> press = (c, name) => Named<Btn>(c, name).PerformClick(); Func<Form, Table> list = f => Named<Table>(f, T.BundleItems);
+        try
+        {
+            Transfer.AskSave = (o, name) => { offered = name; return file; }; Transfer.AskOpen = o => file;
+            w.Go(Area.Macros); macros.View("Minha sequência"); Wait(); int count = w.Host.Rows.Count(), profiles = w.Host.Aim.Names().Length;
+            Modal(() => macros.Actions().First(i => i.AccessibleName == T.ExportMacro).PerformClick(), f => { Is(Button_(f, "Exportar 1").Enabled, "só a macro escolhida vem marcada"); Picture(f, "Exportar"); Button_(f, "Exportar 1").PerformClick(); });
+            Is(offered == "Minha sequência.mousero" && Bundle.Open(file).Single().Name == "Minha sequência" && Shows(w, T.Exported(1, 0)), "uma macro no arquivo, com o nome dela");
+            w.Go(Area.Options); Wait(); Named<Btn>(w.AreaOf(Area.Options), T.ImportFile).Focus(); Wait(); Shot("Seus-dados"); Modal(() => press(w.AreaOf(Area.Options), T.ExportAll), f => Button_(f, "Exportar " + (count + profiles)).PerformClick());
+            Is(File.Exists(file) && Bundle.Open(file).Count == count + profiles && Shows(w, T.Exported(count, profiles)), "Exportar tudo leva macros e perfis");
+            Modal(() => press(w.AreaOf(Area.Options), T.ImportFile), f => { }); Is(w.Host.Rows.Count() == count, "fechar a janela não importa nada");
+
+            Files.WriteAtomic(file, "{\"Formato\":\"mousero\",\"Versao\":1,\"Macros\":[{\"Nome\":\"De fora\",\"Tipo\":\"passos\",\"Ligar\":\"Num 5\",\"Passos\":[{\"Tecla\":\"Q\"}]},{\"Nome\":\"Outra de fora\",\"Ligar\":\"Num 6\"},{\"Nome\":\"Quebrada\",\"Vezes\":-1}]}");
+            string before = Values(Path.Combine(dir, "iniciante", "config.xml"));
+            Modal(() => Transfer.Import(w), f =>
+            {
+                Is(Shows(f, T.ImportNote(1, 0, 1)) && Shows(f, T.AnswersNow("Num 5")) && Shows(f, "Ao apertar Num 5: Q."), "avisa a que já responde, a que tem defeito, e diz o que a escolhida faz"); Picture(f, "Importar");
+                f.Activate(); var t = list(f); t.Focus(); t.Chosen = 2; Is(Shows(f, "Não entra: repetições fora da faixa."), "diz por que a quebrada não entra"); Press(Keys.Space); Is(Button_(f, "Importar 2").Enabled, "e não deixa marcar");
+                t.Chosen = 1; Press(Keys.Space); Is(Button_(f, "Importar 1").Enabled, "espaço desmarca");
+                Named<Toggle>(f, T.BareKeys).Checked = true; Is(!Shows(f, "assim que entra"), "sem atalhos, o aviso sai"); Picture(f, "Importar-sem-atalhos");
+                Button_(f, "Importar 1").PerformClick();
+            }); Wait(150);
+            var got = w.Host.Rows.Where(m => ((string)m["Nome"]).Contains("de fora") || (string)m["Nome"] == "De fora").ToList();
+            Is(got.Count == 1 && (string)got[0]["Ligar"] == Config.None && !w.Host.Enabled(got[0]) && Shows(w, T.Imported(1, 0)), "entrou só a marcada, sem atalho e parada"); Shot("Importado");
+            Button_(w, T.UndoAction).PerformClick(); Wait(150); Is(Values(Path.Combine(dir, "iniciante", "config.xml")) == before, "Desfazer na faixa devolve tudo como estava");
+
+            File.WriteAllText(file, "{\"Formato\":"); Transfer.Import(w); Wait(); Is(Shows(w, T.Failed(T.ImportFailed, T.NotOurs)), "arquivo cortado: a faixa diz"); Shot("Importar-erro");
+            Transfer.Import(w, Path.Combine(dir, "nao-existe.mousero")); Wait(); Is(Application.OpenForms.Cast<Form>().All(f => !f.Modal), "arquivo que sumiu não abre janela");
+            Func<string[], string> drop = names => Transfer.Dropped(new DataObject(DataFormats.FileDrop, names));
+            Is(w.AllowDrop && drop(new[] { file }) == file && drop(new[] { file, file }) == null && drop(new[] { "x.exe" }) == null && Transfer.Dropped(new DataObject("texto")) == null, "soltar na janela: só um arquivo .mousero");
+        }
+        finally { Transfer.AskOpen = open; Transfer.AskSave = save; }
+    }
+
     // duplicar: cópia da pessoa, independente do modelo, das outras cópias e do que estiver ligado
     static void Copies(string dir, string own)
     {
@@ -505,7 +542,7 @@ static class Journeys
         Modal(() => { using (var d = new WhereDialog(w.Host)) d.ShowDialog(w); }, f => Picture(f, "Onde"));
         Modal(() => w.ShowSupport(false), f => Picture(f, "Apoiar"));
         bool stop = true; Modal(() => stop = Dialog.Ask(w, T.ConflictTitle, T.Conflict("O ciclo de disparo", "a macro “Fuzil”", "Mouse esquerdo"), T.TurnOffOther), f => Picture(f, "Conflito-janela")); Is(!stop, "fechar o aviso não desliga nada");
-        Matching();
+        Matching(); Carry(dir);
         Modal(() => w.Host.Aim.OpenCalibrator(w.Icon), f => Picture(f, "Medir-cadencia"));
         using (var h = new Hud()) { h.Display("Fuzil", "Ligado · Ferrolho", Theme.Signal, new Rectangle(0, 0, 800, 600)); Wait(); if (images != null) InterfaceTest.Shot(h, Path.Combine(images, "Aviso.png")); }
         w.Show(Tone.Error, T.TakenByOther("F9")); Wait(); Shot("Faixa-erro"); w.Show(Tone.Warn, T.PointerPrecision); Wait(); Shot("Faixa-aviso");

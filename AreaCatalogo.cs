@@ -797,7 +797,7 @@ class CatalogArea : AreaPane
             page.Add(new Line_(T.Set, pick, 76));
         }
         bool live = m.Tipo == Config.Sequence && m.Gatilho == Config.None && m.Modo != Config.Toggle;
-        page.Add(new StepList(new[] { T.Enters(used, live, plannedSet == Config.AllLayers ? null : plannedSet) }.Concat(T.MacroUse(m, used)).ToArray()));
+        page.Add(new StepList(new[] { T.MacroEnters(used, live, plannedSet == Config.AllLayers ? null : plannedSet) }.Concat(T.MacroUse(m, used)).ToArray()));
         if (Catalog.Types(m)) page.Add(new Txt(a.For == "game" ? T.TypesGame : T.TypesProgram, null, Theme.Wait));
         string notes = (plannedSet == Config.AllLayers ? T.EverywhereNote : "") + (key.StartsWith("Mouse lateral") ? " " + T.SideNote : "") + (a.Process == "" ? "" : " " + T.InProgram(a.Process));
         if (notes != "") page.Add(new Txt(notes.Trim(), Theme.Small, Theme.Dim));
