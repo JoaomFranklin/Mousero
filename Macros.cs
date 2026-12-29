@@ -102,6 +102,14 @@ class MacroHost
         return copy;
     }
 
+    // de arquivo ou do catálogo, já conferido; entra desligada
+    public DataRow Insert(MacroModel x)
+    {
+        DataRow m = null;
+        Together(() => m = x.AddTo(Ds, FreeName(x.Nome)));
+        return m;
+    }
+
     public void Remove(DataRow m)
     {
         if (!Alive(m)) return;

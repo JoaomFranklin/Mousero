@@ -197,7 +197,14 @@ static class Config
 {
     public const string None = "(nenhuma)", Click = "Clicar", Down = "Pressionar", Up = "Soltar", Pause = "Pausa";
     public const string AllLayers = "Todas", Mouse = "mouse", Sequence = "passos";
-    public const string Once = "Uma vez", WhileHeld = "Enquanto segurar", Toggle = "Liga/desliga", Instead = "No lugar do clique", Release = "Ao soltar";
+    public const string Once = "Uma vez", WhileHeld = "Enquanto segurar", Toggle = "Liga/desliga", Instead = "No lugar do clique", Release = "Ao soltar", ByPhase = "Apertar, segurar e soltar";
+    public static readonly string[] Modes = { Once, WhileHeld, Toggle, Instead, Release, ByPhase }, Actions = { Click, Down, Up, Pause };
+    // como o gatilho é apertado; e, no modo ByPhase, em que momento cada passo sai
+    public const string TapNormal = "Normal", TapDouble = "Duplo", TapLong = "Longo";
+    public const string PhaseDown = "Ao apertar", PhaseHold = "Enquanto segurar", PhaseUp = "Ao soltar";
+    public static readonly string[] Taps = { TapNormal, TapDouble, TapLong }, Phases = { PhaseDown, PhaseHold, PhaseUp };
+    // a roda não tem código de tecla no Windows: usa dois códigos que ele deixa vagos
+    public const Keys WheelUp = (Keys)0x9E, WheelDown = (Keys)0x9F;
     public static readonly string DefaultPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MacroMouse", "config.xml");
     public static readonly Dictionary<string, Keys> KeyMap = BuildKeys();
@@ -218,6 +225,10 @@ static class Config
         m.Add("Page Up", Keys.PageUp); m.Add("Page Down", Keys.PageDown);
         for (int i = 0; i <= 9; i++) m.Add("Num " + i, Keys.NumPad0 + i);
         m.Add("Num +", Keys.Add); m.Add("Num -", Keys.Subtract); m.Add("Num *", Keys.Multiply); m.Add("Num /", Keys.Divide);
+        m.Add("Win", Keys.LWin); m.Add("Print Screen", Keys.PrintScreen);
+        m.Add("Tocar ou pausar", Keys.MediaPlayPause); m.Add("Próxima faixa", Keys.MediaNextTrack); m.Add("Faixa anterior", Keys.MediaPreviousTrack);
+        m.Add("Mudo", Keys.VolumeMute); m.Add("Aumentar volume", Keys.VolumeUp); m.Add("Diminuir volume", Keys.VolumeDown);
+        m.Add("Roda para cima", WheelUp); m.Add("Roda para baixo", WheelDown);
         return m;
     }
 
@@ -245,12 +256,13 @@ static class Config
         DataTable m = ds.Tables["macro"], p = ds.Tables["passo"];
         Col(m, "Tipo", Mouse); Col(m, "Camada", AllLayers); Col(m, "Nome", "Nova macro"); Col(m, "Ligar", None);
         Col(m, "Desligar", None); Col(m, "Gatilho", None); Col(m, "Botao", "Mouse esquerdo"); Col(m, "Intervalo", 100); Col(m, "Segurar", 20); // só mouse
-        Col(m, "Modo", Once); // só passos
+        Col(m, "Modo", Once); Col(m, "Vezes", 1); // só passos; Vezes vale em Uma vez
+        Col(m, "Toque", TapNormal);
         p.Columns.Add("macro", typeof(int));
-        Col(p, "Tecla", "Mouse esquerdo"); Col(p, "Acao", Click); Col(p, "Segurar", 30); Col(p, "Esperar", 100);
+        Col(p, "Tecla", "Mouse esquerdo"); Col(p, "Acao", Click); Col(p, "Segurar", 30); Col(p, "Esperar", 100); Col(p, "Fase", PhaseDown);
         var a = ds.Tables.Add("ajuste"); // uma linha só
-        Col(a, "Camada", "1"); Col(a, "Programa", ""); Col(a, "Titulo", ""); Col(a, "Minimizado", false);
-        foreach (var layer in Layers) Col(a, "Atalho" + layer, None);
+        Col(a, "Camada", "1"); Col(a, "Programa", ""); Col(a, "Titulo", ""); Col(a, "Minimizado", false); Col(a, "ConjuntoSozinho", false);
+        foreach (var layer in Layers) { Col(a, "Atalho" + layer, None); Col(a, "Programa" + layer, ""); Col(a, "Titulo" + layer, ""); } // programa que traz o conjunto
         ds.Relations.Add("passos", m.Columns["id"], p.Columns["macro"]);
         return ds;
     }
