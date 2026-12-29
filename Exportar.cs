@@ -148,7 +148,8 @@ static class Bundle
     {
         if (x.Passos.Count > MacroModel.MaxSteps) return T.TooManySteps(x.Passos.Count, MacroModel.MaxSteps);
         if (x.Nome.Any(c => c == 0xFFFE || c == 0xFFFF)) return T.BadName; // o config.xml não aceitaria, e nada mais seria salvo
-        return x.Problem();
+        int late = x.Passos.FindIndex(p => Math.Max(p.Segurar, p.Esperar) > MacroModel.MaxMs); // gravação longa: diz qual passo encurtar
+        return late >= 0 ? T.StepTooLong(late + 1, MacroModel.MaxMs) : x.Problem();
     }
 
     static readonly Regex reserved = new Regex(@"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9¹²³])\s*(\.|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

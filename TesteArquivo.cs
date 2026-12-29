@@ -188,6 +188,9 @@ static class BundleTest
         Clear(to); var x = new MacroModel { Nome = "Comprida" }; for (int i = 0; i <= MacroModel.MaxSteps; i++) x.Passos.Add(new MacroModel.Passo());
         to.Insert(x); to.Insert(new MacroModel { Nome = new string('c', 75) });
         var all = Bundle.Of(to); Assert(all[0].Problem != null && all[1].Problem == null && all[1].Name.Length == 60, "passos demais é dito; nome comprido é cortado");
+        var slow = new MacroModel { Nome = "Demorada" }; slow.Passos.Add(new MacroModel.Passo()); slow.Passos.Add(new MacroModel.Passo { Esperar = MacroModel.MaxMs + 1 }); to.Insert(slow);
+        Assert(Bundle.Of(to)[2].Problem == T.StepTooLong(2, MacroModel.MaxMs), "gravação com espera longa demais: diz o passo");
+        slow.Passos[1].Esperar = MacroModel.MaxMs; Assert(Bundle.Read(Bundle.Write(new[] { new Bundle.Item { Macro = slow } }))[0].Problem == null, "no limite, vai e volta");
         try { Bundle.Write(all); Assert(false, "não grava arquivo que não abre"); } catch (InvalidDataException) { }
         Clear(to);
     }

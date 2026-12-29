@@ -331,6 +331,7 @@ static class T
     public static readonly string[] Enters = { "Não entra", "Fica de fora", "Guardado", "Já responde", "Sem atalho", "Desligada" };
     public static string TooManyItems(int max) { return "o arquivo passa de " + max + " itens"; }
     public static string TooManySteps(int n, int max) { return "tem " + n + " passos e o limite é " + max; }
+    public static string StepTooLong(int step, int max) { return "o passo " + step + " passa de " + max / 60000 + " minutos"; }
     public static string WrongField(string field) { return "o campo " + field + " tem um valor de tipo errado"; }
     public static string MacroNumber(int n) { return "Macro " + n; }
     public static string ProfileNumber(int n) { return "Perfil " + n; }
