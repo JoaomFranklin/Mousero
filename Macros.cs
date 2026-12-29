@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 enum MacroState { Off, On, Running, Waiting, Broken }
@@ -11,17 +12,26 @@ enum MacroState { Off, On, Running, Waiting, Broken }
 class MacroHost
 {
     const int TapMs = 200; // aperto do mouse mais curto que isto é um clique normal, a macro não interfere
+    public const int LongMs = 500; // toque longo; o padrão de "segurar a letra" do Quick Accent, da Microsoft (learn.microsoft.com/windows/powertoys/quick-accent)
+    public const int FastMs = 10, SlowMs = 250; // com nada ligado nem rodando, o relógio só serve ao conjunto automático; um aperto o acelera
+    volatile bool slow;
     readonly string path;
     public readonly DataSet Ds;
     public readonly DataRow Settings;
     public readonly AimHost Aim;
-    readonly Timer timer = new Timer { Interval = 10 };
+    readonly Timer timer = new Timer { Interval = FastMs };
     readonly Dictionary<int, Runner> running = new Dictionary<int, Runner>();
-    readonly HashSet<int> armed = new HashSet<int>(); // ligadas: de mouse com gatilho, ou de passos em Liga/desliga
+    readonly HashSet<int> armed = new HashSet<int>(); // ligadas: de mouse com gatilho, ou de passos em Liga/desliga; mudar só por Arm
+    readonly HashSet<int> again = new HashSet<int>(); // por momentos: apertada de novo antes de acabar os passos de soltar
     readonly Dictionary<int, System.Diagnostics.Stopwatch> pressing = new Dictionary<int, System.Diagnostics.Stopwatch>();
     readonly List<InputEvent> recorded = new List<InputEvent>();
     System.Diagnostics.Stopwatch recordClock;
     bool programOk = true, loading;
+    bool stale = true, replan = true, watching, auto; // stale: os dados mudaram; replan: refazer instead; watching: algum ajuste depende da janela da frente
+    DataRow[] rows = new DataRow[0]; int[] ids = new int[0]; // as macros, sem consultar a tabela a cada volta
+    static readonly HashSet<string> nothing = new HashSet<string>(); // volta sem tecla: não alterar
+    readonly Front front = new Front();
+    IntPtr seen; string picked; // última janela de fora e o conjunto que as regras deram a ela
     int[] rearm = new int[0]; // ligadas antes de gravar passos; voltam no fim
     public readonly string StartWarning;
     public DataRow RecordingTo { get; private set; }
@@ -42,16 +52,34 @@ class MacroHost
         Input.Replace = Replaces;
         Armed.Sources.Add(Arms);
         foreach (DataTable t in Ds.Tables) { t.RowChanged += (s, e) => Save(); t.RowDeleted += (s, e) => Save(); }
+        Ds.Tables["ajuste"].ColumnChanged += (s, e) => { if (e.Column.ColumnName == "ConjuntoSozinho" || Config.Layers.Any(l => e.Column.ColumnName == "Programa" + l || e.Column.ColumnName == "Titulo" + l)) seen = IntPtr.Zero; }; // regra nova vale na volta ao programa
         timer.Tick += (s, e) => Poll();
     }
 
-    public void Start() { Input.Start(); timer.Start(); }
+    public void Start()
+    {
+        var ui = System.Threading.SynchronizationContext.Current;
+        Input.Woke = () => { if (slow) ui.Post(o => Hurry(), null); };
+        Input.Start(); timer.Start();
+    }
+
+    public int Pace { get { return timer.Interval; } }
+    void Hurry() { slow = false; if (timer.Interval != FastMs) timer.Interval = FastMs; }
+
+    void Rest()
+    {
+        if (slow) return;
+        timer.Interval = SlowMs; slow = true;
+        System.Threading.Thread.MemoryBarrier();
+        if (Input.Waiting) Hurry(); // apertaram bem no meio
+    }
 
     public IEnumerable<DataRow> Rows { get { return Ds.Tables["macro"].Rows.Cast<DataRow>().Where(r => r.RowState != DataRowState.Deleted && r.RowState != DataRowState.Detached); } }
     static bool Alive(DataRow m) { return m != null && m.RowState != DataRowState.Detached && m.RowState != DataRowState.Deleted; }
 
     void Save()
     {
+        stale = replan = true; Hurry();
         if (loading) return;
         try { Config.Save(Ds, path); }
         catch (Exception e) { Said(Tone.Error, T.Failed(T.SaveSettings, e.Message)); }
@@ -85,7 +113,7 @@ class MacroHost
     public void Set(DataRow m, string field, object value)
     {
         if (!Alive(m) || Equals(m[field], value)) return;
-        if (field == "Gatilho" && (string)m["Tipo"] == Config.Mouse) armed.Remove((int)m["id"]); // sem tecla de segurar ela clicaria sozinha: pede para ligar de novo
+        if (field == "Gatilho" && (string)m["Tipo"] == Config.Mouse) Arm((int)m["id"], false); // sem tecla de segurar ela clicaria sozinha: pede para ligar de novo
         // mesma tecla para ligar e desligar continua assim
         Together(() => { if (field == "Ligar" && (string)m["Tipo"] == Config.Mouse && Equals(m["Desligar"], m["Ligar"])) m["Desligar"] = value; m[field] = value; });
     }
@@ -93,12 +121,7 @@ class MacroHost
     public DataRow Duplicate(DataRow m)
     {
         DataRow copy = null;
-        Together(() =>
-        {
-            if ((string)m["Tipo"] == Config.Sequence) { copy = Config.Duplicate(Ds, m); copy["Gatilho"] = m["Gatilho"]; return; }
-            copy = Config.AddMacro(Ds, Config.Mouse, m["Nome"] + T.CopySuffix);
-            foreach (var c in new[] { "Gatilho", "Botao", "Intervalo", "Segurar", "Camada" }) copy[c] = m[c]; // sem atalho, para não ligar junto com a original
-        });
+        Together(() => copy = Config.Duplicate(Ds, m));
         return copy;
     }
 
@@ -115,7 +138,7 @@ class MacroHost
         if (!Alive(m)) return;
         if (RecordingTo == m) StopRecording();
         int id = (int)m["id"];
-        armed.Remove(id); StopRunner(id);
+        Arm(id, false); StopRunner(id);
         var row = m.ItemArray;
         var children = Config.StepRows(m).Select(s => s.ItemArray).ToList();
         string name = (string)m["Nome"];
@@ -132,22 +155,62 @@ class MacroHost
 
     public void SetStep(DataRow s, string field, object value) { if (Alive(s) && !Equals(s[field], value)) Together(() => s[field] = value); }
 
-    public void RemoveStep(DataRow s)
+    public void RemoveStep(DataRow s) { RemoveSteps(new[] { s }); }
+
+    public void RemoveSteps(IEnumerable<DataRow> passos)
     {
-        if (!Alive(s)) return;
-        var row = s.ItemArray;
-        int number = Config.StepRows(s.GetParentRow("passos")).ToList().IndexOf(s) + 1;
-        Together(s.Delete);
-        Undo.Push(T.StepRemoved(number), () => { if (Rows.Any(r => Equals(r["id"], row[Ds.Tables["passo"].Columns["macro"].Ordinal]))) Together(() => Ds.Tables["passo"].Rows.Add(row)); });
+        var gone = passos.Where(Alive).ToList();
+        if (gone.Count == 0) return;
+        var rows = gone.Select(s => s.ItemArray).ToList();
+        string what = gone.Count == 1 ? T.StepRemoved(Config.StepRows(gone[0].GetParentRow("passos")).ToList().IndexOf(gone[0]) + 1) : T.StepsRemoved(gone.Count);
+        Together(() => { foreach (var s in gone) s.Delete(); });
+        int macro = Ds.Tables["passo"].Columns["macro"].Ordinal;
+        Undo.Push(what, () => Together(() => { foreach (var row in rows) if (Rows.Any(r => Equals(r["id"], row[macro]))) Ds.Tables["passo"].Rows.Add(row); }));
     }
 
-    public bool MoveStep(DataRow m, int from, int delta)
+    // o mesmo valor em vários passos: uma gravação, um Desfazer
+    public void SetSteps(IEnumerable<DataRow> passos, string campo, object valor)
     {
-        var steps = Config.StepRows(m).ToList();
-        int to = from + delta;
-        if (from < 0 || to < 0 || from >= steps.Count || to >= steps.Count) return false;
-        Together(() => { foreach (var c in new[] { "Tecla", "Acao", "Segurar", "Esperar" }) { var t = steps[from][c]; steps[from][c] = steps[to][c]; steps[to][c] = t; } });
+        var old = passos.Where(s => Alive(s) && !Equals(s[campo], valor)).ToDictionary(s => (int)s["id"], s => s[campo]);
+        if (old.Count == 0) return;
+        Action<Func<int, object>> put = value => Together(() => { foreach (int id in old.Keys) { var s = Ds.Tables["passo"].Rows.Find(id); if (s != null) s[campo] = value(id); } });
+        put(id => valor);
+        Undo.Push(T.StepsChanged(old.Count), () => put(id => old[id]));
+    }
+
+    public bool MoveStep(DataRow m, int from, int delta) { return MoveSteps(m, new[] { from }, delta > 0 ? from + delta + 1 : from + delta); }
+
+    // para: antes de qual passo da lista de agora o bloco entra, de 0 ao total de passos (no fim); fase: o momento que os levados passam a ter. false = nada mudou
+    public bool MoveSteps(DataRow macro, int[] de, int para, string fase = null)
+    {
+        var steps = Config.StepRows(macro).ToList();
+        if (para < 0 || para > steps.Count || de.Any(i => i < 0 || i >= steps.Count)) return false;
+        var all = Enumerable.Range(0, steps.Count);
+        var order = all.Where(i => i < para && !de.Contains(i)).Concat(all.Where(de.Contains)).Concat(all.Where(i => i >= para && !de.Contains(i))).ToArray(); // quem fica em cada lugar
+        if (order.SequenceEqual(all) && (fase == null || de.All(i => (string)steps[i]["Fase"] == fase))) return false;
+        var ids = steps.Select(s => (int)s["id"]).ToArray(); // a ordem é a do id: troca-se o conteúdo, não a linha
+        var before = all.Select(i => fase != null && de.Contains(i) ? (string)steps[i]["Fase"] : null).ToArray();
+        Shuffle(ids, order, order.Select(i => de.Contains(i) ? fase : null).ToArray());
+        Undo.Push(T.StepsMoved(de.Distinct().Count()), () => Shuffle(ids, all.Select(i => Array.IndexOf(order, i)).ToArray(), before));
         return true;
+    }
+
+    // fases: o momento de cada lugar depois da troca; null = o que o passo já tinha
+    void Shuffle(int[] ids, int[] order, string[] fases)
+    {
+        var t = Ds.Tables["passo"];
+        var rows = ids.Select(id => t.Rows.Find(id)).ToArray();
+        if (rows.Contains(null)) return; // a macro já não existe
+        var fields = t.Columns.Cast<DataColumn>().Where(c => c.ColumnName != "id" && c.ColumnName != "macro").ToList();
+        var old = rows.Select(r => fields.Select(f => r[f]).ToArray()).ToArray();
+        Together(() =>
+        {
+            for (int i = 0; i < rows.Length; i++)
+            {
+                for (int f = 0; f < fields.Count; f++) rows[i][fields[f]] = old[order[i]][f];
+                if (fases[i] != null) rows[i]["Fase"] = fases[i];
+            }
+        });
     }
 
     // ---- gravação de passos ----
@@ -175,7 +238,7 @@ class MacroHost
         lock (recorded) result = Config.FromRecording(recorded);
         var to = RecordingTo;
         RecordingTo = null;
-        foreach (var m in Rows.Where(m => rearm.Contains((int)m["id"]))) armed.Add((int)m["id"]);
+        foreach (var m in Rows.Where(m => rearm.Contains((int)m["id"]))) Arm((int)m["id"], true);
         Together(() => { foreach (var s in result) Config.AddStep(Ds, to["id"], Config.KeyMap.First(k => k.Value == s.Key).Key, s.Action, s.Hold, s.Wait); });
         Aim.Flash(T.StepsRecorded(result.Count));
     }
@@ -188,15 +251,34 @@ class MacroHost
     // Trocar o clique, ou atirar ao soltar, fora do jogo atrapalharia o uso normal do mouse.
     static bool InGameOnly(DataRow m) { return (string)m["Tipo"] == Config.Sequence && ((string)m["Modo"] == Config.Instead || (string)m["Modo"] == Config.Release); }
 
+    // Vezes só conta em quem dispara uma vez: os outros modos já repetem sozinhos.
+    public static bool UsesTimes(DataRow m) { return (string)m["Tipo"] == Config.Sequence && new[] { Config.Once, Config.Instead, Config.Release }.Contains((string)m["Modo"]); }
+
+    // Em No lugar do clique, o aperto seria engolido antes de se saber se o toque é duplo ou longo. Clique repetido sem tecla de segurar não tem o que tocar.
+    public static bool UsesTap(DataRow m) { return (string)m["Tipo"] == Config.Sequence ? (string)m["Modo"] != Config.Instead : (string)m["Gatilho"] != Config.None; }
+    public static string TapOf(DataRow m) { return UsesTap(m) ? (string)m["Toque"] : Config.TapNormal; }
+
     // null = pronta para ligar
-    public static string Missing(DataRow m)
+    public static string Missing(DataRow m) { string campo; return Missing(m, out campo); }
+
+    // campo: a coluna em que a pessoa resolve ("Ligar", "Gatilho" ou "Passos")
+    public static string Missing(DataRow m, out string campo)
     {
+        campo = "Ligar";
         if ((string)m["Ligar"] == Config.None) return T.NeedsShortcut;
-        var hold = (string)m["Gatilho"];
+        string hold = (string)m["Gatilho"], mode = (string)m["Modo"];
+        bool steps = (string)m["Tipo"] == Config.Sequence;
+        campo = "Gatilho";
         if (hold != Config.None && (hold == (string)m["Ligar"] || hold == (string)m["Desligar"])) return T.SameKeyTwice;
         if (InGameOnly(m) && !(Config.KeyMap.ContainsKey(hold) && Config.KeyMap[hold] <= Keys.XButton2)) return T.NeedsMouseButton;
-        if (Direct(m) && (string)m["Modo"] == Config.WhileHeld && !Config.KeyMap.ContainsKey((string)m["Ligar"])) return T.NeedsSingleKey; // segurar só faz sentido com uma tecla
-        return (string)m["Tipo"] == Config.Sequence && m.GetChildRows("passos").Length == 0 ? T.NeedsStep : null;
+        if (hold == Config.None) campo = "Ligar";
+        bool holds = steps ? mode == Config.WhileHeld || mode == Config.ByPhase || mode == Config.Release : hold != Config.None;
+        if (Direct(m) && holds && !Config.KeyMap.ContainsKey((string)m["Ligar"])) return T.NeedsSingleKey; // segurar só faz sentido com uma tecla
+        if ((holds || TapOf(m) == Config.TapLong) && Config.IsWheel(Config.KeyOf(hold != Config.None ? hold : (string)m["Ligar"]))) return T.NeedsHold;
+        campo = "Passos";
+        if (steps && m.GetChildRows("passos").Length == 0) return T.NeedsStep;
+        campo = null;
+        return null;
     }
 
     public bool Enabled(DataRow m) { return Direct(m) ? Missing(m) == null : IsOn(m); }
@@ -213,7 +295,7 @@ class MacroHost
     }
 
     public int OnCount { get { return Rows.Count(Enabled); } }
-    public bool Any { get { return armed.Count > 0 || running.Values.Any(r => r.Alive); } }
+    public bool Any { get { return armed.Count > 0 || Busy; } }
 
     // tecla que dispara a macro; None = roda sozinha depois de ligada
     public static Keys TriggerOf(DataRow m)
@@ -237,27 +319,77 @@ class MacroHost
 
     // ---- execução ----
 
+    // Roda a cada 10 ms: sem tecla apertada e sem macro ligada ou rodando, não faz quase nada.
     public void Poll()
     {
         if (KeyDialog.Active) return; // a tecla apertada é a resposta da janela, não um comando
-        bool editing = RecordingTo == null && Editing();
-        var pressed = new HashSet<string>();
-        foreach (var k in Config.KeyMap)
-            if (Input.TakePress(k.Value) && (!editing || (k.Value >= Keys.F1 && k.Value <= Keys.F12)))
-                pressed.Add(k.Key);
+        var pressed = nothing;
+        if (Input.AnyPress())
+        {
+            bool editing = RecordingTo == null && Editing();
+            pressed = new HashSet<string>();
+            foreach (var k in Config.KeyMap)
+                if (Input.TakePress(k.Value) && (!editing || (k.Value >= Keys.F1 && k.Value <= Keys.F12)))
+                    pressed.Add(k.Key);
+        }
 
-        programOk = Foreground.Matches((string)Settings["Programa"], (string)Settings["Titulo"]);
+        bool changed = stale;
+        if (stale)
+        {
+            stale = false;
+            rows = Rows.ToArray(); ids = rows.Select(m => (int)m["id"]).ToArray();
+            auto = (bool)Settings["ConjuntoSozinho"] && Config.Layers.Any(HasRule);
+            watching = auto || (string)Settings["Programa"] != "" || (string)Settings["Titulo"] != "";
+        }
+        bool moved = watching && front.Moved();
+        if (moved || changed)
+        {
+            bool ok = Foreground.Matches((string)Settings["Programa"], (string)Settings["Titulo"]);
+            replan |= ok != programOk;
+            programOk = ok;
+        }
+        if (moved && auto && !front.Own) FrontIs(front.Window, Foreground.Matches);
         if (RecordingTo != null) { if (pressed.Contains("F12")) StopRecording(); return; }
-        ApplyModifiers(pressed);
-        Aim.Pressed(pressed);
-        if (Any && pressed.Contains(Aim.Settings.Panico)) { StopAll(); Said(Tone.Info, T.AllStopped); Aim.Flash(T.AllStopped); } // as macros agem em qualquer programa; parar também
-        foreach (var layer in Config.Layers) if (pressed.Contains((string)Settings["Atalho" + layer])) { Settings["Camada"] = layer; Aim.Flash(T.InUse(T.SetName(layer))); }
-        foreach (var m in Rows.ToList())
-            if (!InLayer(m)) { pressing.Remove((int)m["id"]); StopRunner((int)m["id"]); }
-            else if ((string)m["Tipo"] == Config.Mouse) PollMouse(m, pressed); else PollSequence(m, pressed);
-        if (!programOk) foreach (var r in running.Values.Where(r => r.Alive)) r.Stop();
+        if (pressed.Count > 0)
+        {
+            ApplyModifiers(pressed);
+            Aim.Pressed(pressed);
+            if (Any && pressed.Contains(Aim.Settings.Panico)) { StopAll(); Said(Tone.Info, T.AllStopped); Aim.Flash(T.AllStopped); } // as macros agem em qualquer programa; parar também
+            foreach (var layer in Config.Layers) if (pressed.Contains((string)Settings["Atalho" + layer])) UseSet(layer);
+        }
+        if (pressed.Count > 0 || Working)
+        {
+            DataRow[] all = rows; int[] id = ids; // uma pergunta na tela pode deixar entrar outra volta no meio desta
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (pressed.Count == 0 && !armed.Contains(id[i]) && !pressing.ContainsKey(id[i]) && !again.Contains(id[i]) && !IsAlive(id[i])) continue; // parada e sem tecla: nada muda
+                if (!InLayer(all[i])) { pressing.Remove(id[i]); StopRunner(id[i]); }
+                else if ((string)all[i]["Tipo"] == Config.Mouse) PollMouse(all[i], id[i], pressed); else PollSequence(all[i], id[i], pressed);
+            }
+            if (!programOk) foreach (var r in running.Values) if (r.Alive) r.Stop();
+        }
+        if (!Working) Rest(); else if (slow) Hurry();
+        if (!replan) return;
+        replan = false;
         instead = programOk ? Rows.Where(m => InGameOnly(m) && (string)m["Modo"] == Config.Instead && armed.Contains((int)m["id"]) && InLayer(m) && Missing(m) == null)
             .GroupBy(TriggerOf).ToDictionary(g => g.Key, g => g.SelectMany(Config.Steps).Select(s => s.Key).Where(k => k != g.Key).Distinct().ToArray()) : new Dictionary<Keys, Keys[]>();
+    }
+
+    bool Working { get { return armed.Count > 0 || pressing.Count > 0 || again.Count > 0 || Busy; } }
+
+    void UseSet(string layer) { Settings["Camada"] = layer; Aim.Flash(T.InUse(T.SetName(layer))); }
+
+    // regra vazia nunca casa
+    bool HasRule(string layer) { return ((string)Settings["Programa" + layer]).Trim() + ((string)Settings["Titulo" + layer]).Trim() != ""; }
+
+    // Conjunto automático: a primeira regra que casa, de 1 a 4. Só outra janela, ou um título que muda a regra, desfaz a troca à mão.
+    public void FrontIs(IntPtr window, Func<string, string, bool> fits)
+    {
+        if (window == IntPtr.Zero) return; // no meio de uma troca de janela
+        var pick = Config.Layers.FirstOrDefault(l => HasRule(l) && fits(((string)Settings["Programa" + l]).Trim(), ((string)Settings["Titulo" + l]).Trim()));
+        if (pick == null && fits("explorer", "")) return; // barra de tarefas e Alt+Tab são só o caminho de uma janela para outra
+        if (pick != null && (window != seen || pick != picked) && (string)Settings["Camada"] != pick) UseSet(pick);
+        seen = window; picked = pick;
     }
 
     // Na thread do hook. Com o dedo num botão que os passos usam (mira aberta à mão), o clique segue normal.
@@ -282,19 +414,17 @@ class MacroHost
     // não dispara com esta janela em uso, nem fora do programa escolhido
     bool Blocked() { return !programOk || OwnWindow(); }
 
-    void PollMouse(DataRow m, HashSet<string> pressed)
+    void PollMouse(DataRow m, int id, HashSet<string> pressed)
     {
-        int id = (int)m["id"];
         string on = (string)m["Ligar"], off = (string)m["Desligar"], hold = (string)m["Gatilho"];
         if (off == Config.None) off = on;
         bool isOn = IsOn(m);
         if (pressed.Contains(isOn ? off : on)) Switch(m, !isOn);
-        if (hold != Config.None) PollHold(m, hold, IsOn(m), pressed); else KeepRunning(m, id);
+        if (hold != Config.None) PollHold(m, id, hold, IsOn(m), pressed); else KeepRunning(m, id);
     }
 
-    void PollSequence(DataRow m, HashSet<string> pressed)
+    void PollSequence(DataRow m, int id, HashSet<string> pressed)
     {
-        int id = (int)m["id"];
         string key = (string)m["Ligar"], mode = (string)m["Modo"];
         string fire = (string)m["Gatilho"];
         if (fire != Config.None) // "Ligar" só arma; quem dispara os passos é a outra tecla
@@ -303,41 +433,69 @@ class MacroHost
             if (!armed.Contains(id)) { pressing.Remove(id); StopRunner(id); return; }
             key = fire;
         }
-        else if (mode != Config.Toggle) armed.Remove(id);
+        else if (mode != Config.Toggle) Arm(id, false);
 
-        if (mode == Config.Instead) { if (Input.TakeReplaced(Config.KeyMap[key]) && !Busy) StartRunner(m, Keys.None); return; }
-        if (mode == Config.Release) { PollRelease(m, key, pressed); return; }
-        bool fired = pressed.Contains(key) && !Blocked();
-        if (mode == Config.WhileHeld) PollHold(m, key, key != Config.None, pressed);
-        else if (mode == Config.Once) { if (fired && !IsAlive(id)) StartRunner(m, Config.KeyMap.ContainsKey(key) ? Config.KeyMap[key] : Keys.None); }
+        if (mode == Config.Instead) { if (Input.TakeReplaced(Config.KeyOf(key)) && !Busy) StartRunner(m, Keys.None); return; }
+        if (mode == Config.Release) { PollRelease(m, id, key, pressed); return; }
+        if (mode == Config.WhileHeld) { PollHold(m, id, key, key != Config.None, pressed); return; }
+        bool fired = Fired(m, id, key, pressed);
+        if (mode == Config.ByPhase) PollPhases(m, id, key, fired && !Blocked(), pressed);
+        else if (mode == Config.Once) { if (fired && !Blocked() && !IsAlive(id)) StartRunner(m, Config.KeyMap.ContainsKey(key) ? Config.KeyMap[key] : Keys.None); } // rodando, um novo aperto não reinicia nem para
         else if (fire != Config.None)
         {
-            if (fired && IsAlive(id)) StopRunner(id);
-            else if (fired) StartRunner(m, Keys.None);
+            if (!fired || Blocked()) return;
+            if (IsAlive(id)) StopRunner(id); else StartRunner(m, Keys.None);
         }
         else
         {
-            if (pressed.Contains(key)) Switch(m, !armed.Contains(id));
+            if (fired) Switch(m, !armed.Contains(id));
             KeepRunning(m, id);
         }
+    }
+
+    // apertada agora, do jeito pedido: no toque duplo só conta o segundo aperto
+    static bool Tapped(DataRow m, string key, HashSet<string> pressed) { return pressed.Contains(key) && (TapOf(m) != Config.TapDouble || Input.Twice(Config.KeyOf(key))); }
+    static int HoldMs(DataRow m, int normal) { return TapOf(m) == Config.TapLong ? LongMs : normal; }
+
+    // o toque se completou: na hora do aperto ou, no toque longo, com a tecla ainda apertada depois de LongMs
+    bool Fired(DataRow m, int id, string key, HashSet<string> pressed)
+    {
+        bool tapped = Tapped(m, key, pressed);
+        if (TapOf(m) != Config.TapLong) return tapped;
+        if (tapped) pressing[id] = System.Diagnostics.Stopwatch.StartNew();
+        if (!pressing.ContainsKey(id)) return false;
+        bool down = Input.IsDown(Config.KeyOf(key));
+        if (down && pressing[id].ElapsedMilliseconds < LongMs) return false;
+        pressing.Remove(id);
+        return down;
+    }
+
+    // Um toque curto também faz tudo: começa e já avisa que soltou.
+    void PollPhases(DataRow m, int id, string key, bool fired, HashSet<string> pressed)
+    {
+        bool down = Input.IsDown(Config.KeyOf(key));
+        if (pressed.Contains(key)) Release(id); // soltou e apertou de novo entre duas voltas
+        if (fired && IsAlive(id)) { again.Add(id); fired = false; } // os passos de soltar ainda estão saindo: começa depois deles
+        if (!down) again.Remove(id);
+        else if (!IsAlive(id) && again.Remove(id)) fired = true;
+        if (fired) StartRunner(m, Config.KeyOf(key));
+        if (!down) Release(id);
     }
 
     // ligada e sem tecla de segurar: faz pausa enquanto esta janela está em uso, para não clicar nos próprios botões, e fora do programa escolhido
     void KeepRunning(DataRow m, int id)
     {
         if (!armed.Contains(id) || Blocked()) StopRunner(id);
-        else if (!IsAlive(id) && !StartRunner(m, Keys.None)) armed.Remove(id);
+        else if (!IsAlive(id) && !StartRunner(m, Keys.None)) Arm(id, false);
     }
 
-    void PollHold(DataRow m, string holdName, bool on, HashSet<string> pressed)
+    void PollHold(DataRow m, int id, string holdName, bool on, HashSet<string> pressed)
     {
-        int id = (int)m["id"];
         Keys key;
         bool down = Config.KeyMap.TryGetValue(holdName, out key) && Input.IsDown(key);
         if (!on || !down) { pressing.Remove(id); StopRunner(id); return; }
-        if (pressed.Contains(holdName) && !Blocked()) pressing[id] = System.Diagnostics.Stopwatch.StartNew();
-        bool isMouse = key <= Keys.XButton2;
-        if (!IsAlive(id) && pressing.ContainsKey(id) && pressing[id].ElapsedMilliseconds >= (isMouse ? TapMs : 0))
+        if (Tapped(m, holdName, pressed) && !Blocked()) pressing[id] = System.Diagnostics.Stopwatch.StartNew();
+        if (!IsAlive(id) && pressing.ContainsKey(id) && pressing[id].ElapsedMilliseconds >= HoldMs(m, Config.IsMouse(key) ? TapMs : 0))
         {
             pressing.Remove(id);
             StartRunner(m, key);
@@ -345,21 +503,22 @@ class MacroHost
     }
 
     // Um clique curto continua sendo só um clique; segurado, os passos saem quando o dedo solta.
-    void PollRelease(DataRow m, string key, HashSet<string> pressed)
+    void PollRelease(DataRow m, int id, string key, HashSet<string> pressed)
     {
-        int id = (int)m["id"];
-        if (pressed.Contains(key)) { pressing.Remove(id); if (!Busy && InGame()) pressing[id] = System.Diagnostics.Stopwatch.StartNew(); }
-        if (Input.IsDown(Config.KeyMap[key]) || !pressing.ContainsKey(id)) return;
-        bool held = pressing[id].ElapsedMilliseconds >= TapMs;
+        if (pressed.Contains(key)) { pressing.Remove(id); if (Tapped(m, key, pressed) && !Busy && InGame()) pressing[id] = System.Diagnostics.Stopwatch.StartNew(); }
+        if (Input.IsDown(Config.KeyOf(key)) || !pressing.ContainsKey(id)) return;
+        bool held = pressing[id].ElapsedMilliseconds >= HoldMs(m, TapMs);
         pressing.Remove(id);
         if (held && !Busy && InGame()) StartRunner(m, Keys.None);
     }
 
     // uma sequência por vez: duas juntas embaralhariam mira e troca de arma
-    bool Busy { get { return running.Values.Any(r => r.Alive); } }
+    bool Busy { get { foreach (var r in running.Values) if (r.Alive) return true; return false; } }
 
     bool IsAlive(int id) { Runner r; return running.TryGetValue(id, out r) && r.Alive; }
-    void StopRunner(int id) { if (IsAlive(id)) running[id].Stop(); }
+    void StopRunner(int id) { again.Remove(id); if (IsAlive(id)) running[id].Stop(); }
+    void Release(int id) { if (IsAlive(id)) running[id].Release(); }
+    void Arm(int id, bool on) { if (on ? armed.Add(id) : armed.Remove(id)) replan = true; if (on) Hurry(); }
 
     // ligada (mesmo esperando segurar, ou em pausa) ou rodando
     bool IsOn(DataRow m)
@@ -375,8 +534,8 @@ class MacroHost
         var missing = Missing(m);
         if (on && missing != null) Refuse(m, missing);
         else if (Direct(m)) Said(Tone.Info, T.DirectSequence((string)m["Nome"], (string)m["Ligar"]));
-        else if (!on) { armed.Remove(id); StopRunner(id); Aim.Flash(T.MacroIs((string)m["Nome"], false)); }
-        else Armed.Start(new Arm { Group = Armed.Macros, Name = T.TheMacro((string)m["Nome"]), Trigger = TriggerOf(m) }, Aim.Toast, () => { if (Alive(m)) { Input.TakeReplaced(TriggerOf(m)); armed.Add(id); Aim.Flash(T.MacroIs((string)m["Nome"], true)); } });
+        else if (!on) { Arm(id, false); StopRunner(id); Aim.Flash(T.MacroIs((string)m["Nome"], false)); }
+        else Armed.Start(new Arm { Group = Armed.Macros, Name = T.TheMacro((string)m["Nome"]), Trigger = TriggerOf(m) }, Aim.Toast, () => { if (Alive(m)) { Input.TakeReplaced(TriggerOf(m)); Arm(id, true); Aim.Flash(T.MacroIs((string)m["Nome"], true)); } });
     }
 
     void Refuse(DataRow m, string why)
@@ -387,24 +546,19 @@ class MacroHost
 
     bool StartRunner(DataRow m, Keys trigger)
     {
-        var error = Config.Check(m);
-        if (error != null) { Refuse(m, Missing(m) ?? error); return false; }
+        var error = Missing(m);
+        if (error != null && error != T.NeedsShortcut) { Refuse(m, error); return false; } // o que já estava ligado segue sem o atalho
         var rival = Armed.Against(Armed.Macros, TriggerOf(m)).FirstOrDefault(); // o gatilho mudou depois de ligar, ou a macro não tem liga/desliga
         if (rival != null) { Aim.Toast(T.DidNotFire((string)m["Nome"], rival.Name, Armed.KeyName(rival.Trigger))); return false; }
-        bool once = (string)m["Tipo"] == Config.Sequence && (string)m["Modo"] != Config.WhileHeld && (string)m["Modo"] != Config.Toggle;
+        bool once = UsesTimes(m), phases = (string)m["Tipo"] == Config.Sequence && (string)m["Modo"] == Config.ByPhase;
         var steps = Config.Steps(m);
-        if (once && steps[0].Key == trigger && steps[0].Action == Config.Click)
-        {
-            // o primeiro passo é o clique que o usuário acabou de dar: não clica de novo, só espera o tempo dele
-            steps[0] = new Step { Action = Config.Pause, Wait = steps[0].Hold + steps[0].Wait };
-        }
-        running[(int)m["id"]] = new Runner(steps, once, once ? Keys.None : trigger);
+        running[(int)m["id"]] = new Runner(steps, once ? Math.Max(1, (int)m["Vezes"]) : 0, once ? Keys.None : trigger, once && steps[0].Key == trigger && steps[0].Action == Config.Click, phases);
         return true;
     }
 
     public void StopAll()
     {
-        armed.Clear(); pressing.Clear(); instead = new Dictionary<Keys, Keys[]>();
+        armed.Clear(); pressing.Clear(); again.Clear(); instead = new Dictionary<Keys, Keys[]>();
         foreach (var r in running.Values) r.Stop();
         Aim.StopByHand();
     }
@@ -412,10 +566,38 @@ class MacroHost
     public void Shutdown()
     {
         rearm = new int[0]; StopRecording();
-        timer.Stop();
+        timer.Stop(); Input.Woke = null;
         Save();
         StopAll();
         Aim.Shutdown();
+    }
+}
+
+// A janela da frente, olhada a cada volta sem alocar; só quando ela ou o título muda há trabalho.
+class Front
+{
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, [Out] char[] text, int max);
+    static readonly int mine = System.Diagnostics.Process.GetCurrentProcess().Id;
+
+    char[] title = new char[512], now = new char[512];
+    int length;
+    public IntPtr Window = new IntPtr(-1);
+    public bool Own; // janela deste programa
+
+    public bool Moved()
+    {
+        var window = GetForegroundWindow();
+        int n = GetWindowText(window, now, now.Length);
+        bool same = window == Window && n == length;
+        for (int i = 0; same && i < n; i++) same = now[i] == title[i];
+        if (same) return false;
+        var old = title; title = now; now = old;
+        uint pid;
+        GetWindowThreadProcessId(window, out pid);
+        Window = window; length = n; Own = pid == mine;
+        return true;
     }
 }
 
