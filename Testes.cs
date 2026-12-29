@@ -361,7 +361,8 @@ static class AimTest
         return "{\"schema\":1,\"id\":\"" + id + "\",\"version\":\"1.0.0\",\"name\":\"" + id + "\",\"kind\":\"" + kind + "\",\"class\":\"" + cls + "\",\"weapons\":[\"" + weapon + "\"],\"requiresCalibration\":true,\"hotkeyHint\":\"F6\",\"mechanism\":\"x\",\"notes\":\"x\",\"minEngine\":\"2.4.0\",\"gameBuild\":\"x\",\"verifiedAt\":\"2026-12-20\",\"author\":\"x\",\"license\":\"CC0-1.0\",\"changelog\":[],\"params\":" + par + "}";
     }
 
-    const int Native_ = 35, Extras = 4;
+    const int Models = 35, Extras = 4;
+    static readonly int Native_ = Models + System.Text.RegularExpressions.Regex.Matches(Catalog.EmbeddedSeed(), "\"kind\":\"macro\"").Count;
 
     static string TestSeed()
     {
@@ -406,8 +407,15 @@ static class AimTest
     static void CatalogRules(string dir)
     {
         var problems = new List<string>(); DateTime when;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var all = Catalog.Parse(Catalog.EmbeddedSeed(), false, problems, out when);
-        Assert(all.Count == Native_ && problems.Count == 0 && all.All(s => s.MinEngine == Catalog.Engine && s.Confidence != null), "itens nativos válidos: " + all.Count + string.Join(" / ", problems));
+        double first = clock.Elapsed.TotalMilliseconds; clock.Restart(); Catalog.Parse(Catalog.EmbeddedSeed(), false, problems, out when); double again = clock.Elapsed.TotalMilliseconds; clock.Restart();
+        for (int i = 0; i < 20; i++) foreach (var s in all) CatalogDesk.Score(s, "colar valores");
+        Console.WriteLine("catálogo: " + all.Count + " itens, primeira leitura " + first.ToString("0.0") + " ms, seguinte " + again.ToString("0.0") + " ms, uma busca " + (clock.Elapsed.TotalMilliseconds / 20).ToString("0.00") + " ms");
+        Assert(all.Count == Native_ && problems.Count == 0 && all.All(s => s.Confidence != null), "itens nativos válidos: " + all.Count + string.Join(" / ", problems));
+        var macros = all.Where(s => s.Macro != null).ToList(); all = all.Where(s => s.Macro == null).ToList();
+        Assert(all.Count == Models && all.All(s => s.MinEngine == new Version(2, 6, 0)) && Catalog.Hash(string.Join("\n", all.OrderBy(s => s.Id, StringComparer.Ordinal).Select(s => Catalog.Canonical(s.Raw)))) == OldItems, "os 35 modelos continuam iguais, campo por campo");
+        ReadyMacros(macros);
         foreach (var family in new[] { "ar", "smg", "pistol", "mg", "sniper", "shotgun" }) Assert(all.Any(s => s.Id == "generic-" + family && s.Class == family), "reserva da classe " + family);
         // cada modelo se explica, sem campo por preencher, e tem nome só dele (o clique na lista procura pelo nome)
         foreach (var s in all)
@@ -415,7 +423,7 @@ static class AimTest
             string told = T.ScriptShort(s) + string.Join(";", T.ScriptSteps(s)) + T.ScriptWhen(s) + T.ScriptNot(s);
             Assert(T.ScriptName(s) != s.Name && T.ScriptSteps(s).Length > 1 && T.ScriptWhen(s) != "" && T.ScriptNot(s) != "" && !told.Contains("#"), s.Id + ": explicação completa: " + told);
         }
-        Assert(all.Select(s => T.ScriptName(s)).Distinct().Count() == Native_ && T.ScriptSteps(all.First(s => s.Id == "k2"))[1].Contains("88 ms") && T.ScriptSteps(all.First(s => s.Id == "rb-454"))[1].Contains("pistola {2}"), "nomes sem repetição; os passos usam os números do item");
+        Assert(all.Select(s => T.ScriptName(s)).Distinct().Count() == Models && T.ScriptSteps(all.First(s => s.Id == "k2"))[1].Contains("88 ms") && T.ScriptSteps(all.First(s => s.Id == "rb-454"))[1].Contains("pistola {2}"), "nomes sem repetição; os passos usam os números do item");
         foreach (var find in new[] { "quickscope|quick-scope-l115a1", "quick scope|generic-sniper", "ferrolho|bolt-cancel", "drop shot|drop-shot", "point blank|aug-a3", "cancelamento|pump-cancel-12", "awp|quick-scope-l115a1" })
             Assert(CatalogDesk.Score(all.First(s => s.Id == find.Split('|')[1]), find.Split('|')[0]) > 0, "busca acha " + find);
         Assert(CatalogDesk.Score(all.First(s => s.Id == "k2"), "recuo") == 0, "o que o modelo não faz não conta na busca");
@@ -477,6 +485,49 @@ static class AimTest
         finally { Console.SetOut(console); }
     }
 
+    const string OldItems = "3375094006531d5de3c03be5212f52eb5dc1f67a574f52f8037964dbf681a303";
+
+    // macros prontas: cada uma pode ligar assim que tiver tecla, se explica, e o leitor recusa o que não estiver no formato
+    static void ReadyMacros(List<Script> macros)
+    {
+        foreach (var s in macros)
+        {
+            var row = s.Macro.AddTo(Config.Create(), s.Name); string missing = MacroHost.Missing(row);
+            Assert(missing == null || missing == T.NeedsShortcut, s.Id + ": " + missing);
+            Assert(s.MinEngine == Catalog.MacroEngine && s.Game != "" && s.Mechanism != "" && s.About.When != "" && s.About.Not != "" && s.About.Needs != "" && s.About.Sources.Count > 0, s.Id + ": diz para que serve, limites e fontes");
+            Assert(T.ScriptSteps(s).Length > 0 && T.MacroUse(s.Macro, s.Macro.Ligar).Count > 0 && Catalog.Timeline(s).Count > 1, s.Id + ": passos legíveis");
+            Assert(Catalog.Leaves(s.Macro).Count == 0 || s.Macro.Modo == Config.Toggle && T.MacroUse(s.Macro, "F6").Last().Contains(T.StopAll), s.Id + ": solta tudo o que aperta, ou é trava que diz como soltar");
+        }
+        Assert(macros.Select(s => s.Name + s.Game).Distinct().Count() == macros.Count, "macros prontas sem nome repetido no mesmo programa");
+
+        Func<Action<Dictionary<string, object>>, string> why = change =>
+        {
+            var raw = (Dictionary<string, object>)Files.FromJson<object>(Ready); if (change != null) change(raw);
+            var errors = new List<string>(); var s = Catalog.Read(Files.FromJson<object>(Files.ToJson(raw)), false, errors);
+            return s == null ? string.Join(" / ", errors) : "";
+        };
+        Func<Dictionary<string, object>, string, Dictionary<string, object>> sub = (e, k) => (Dictionary<string, object>)e[k];
+        Func<Dictionary<string, object>, int, Dictionary<string, object>> step = (e, i) => (Dictionary<string, object>)((System.Collections.IList)sub(e, "params")["Passos"])[i];
+        Assert(why(null) == "", "macro de exemplo passa: " + why(null));
+        Assert(why(e => sub(e, "params")["Desligar"] = "F7").Contains("Desligar") && why(e => step(e, 0)["exe"] = "x").Contains("exe") && why(e => sub(e, "about")["html"] = "x").Contains("html"), "campo desconhecido é recusado em params, passo e about");
+        Assert(why(e => step(e, 0)["Tecla"] = "Esc").Contains("Esc") && why(e => step(e, 0)["Esperar"] = "10").Contains("Esperar") && why(e => step(e, 0)["Esperar"] = MacroModel.MaxMs + 1).Contains("faixa") && why(e => sub(e, "params")["Vezes"] = 0).Contains("repetições") && why(e => sub(e, "params")["Passos"] = new object[0]).Contains("vazio"), "tecla, tipo, faixa e passos conferidos");
+        Action<Dictionary<string, object>> stuck = e => sub(e, "params")["Passos"] = new[] { step(e, 0) };
+        Assert(why(stuck).Contains("apertada") && why(e => { stuck(e); sub(e, "params")["Modo"] = Config.Toggle; }) == "", "tecla que fica apertada só em Liga/desliga");
+        Assert(why(e => e["minEngine"] = "2.6.0").Contains("2.7.0") && why(e => e.Remove("about")).Contains("about") && why(e => e["gameBuild"] = "x").Contains("gameBuild") && why(e => e["name"] = new string('a', 61)).Contains("nome"), "versão, descrição, alvo e nome obrigatórios");
+        foreach (var bad in new[] { "http://a.com", "file:///c:/x.exe", "https://a@b.com/", "javascript:alert(1)", "calc.exe", "" })
+            Assert(why(e => ((Dictionary<string, object>)((System.Collections.IList)sub(e, "about")["sources"])[0])["url"] = bad).Contains("https"), "endereço recusado: " + bad);
+        Assert(why(e => sub(e, "about")["sources"] = new object[0]).Contains("fontes") && why(e => sub(sub(e, "about"), "rule")["verdict"] = "proibido").Contains("proibido"), "sem fonte ou com macro proibida não entra");
+        Assert(why(e => sub(sub(e, "about"), "rule")["verdict"] = "sem regra encontrada").Contains("jogo online") && why(e => { sub(sub(e, "about"), "rule")["verdict"] = "sem regra encontrada"; sub(e, "about")["online"] = false; }) == "" && why(e => sub(e, "about").Remove("rule")).Contains("jogo online"), "jogo online só com regra que permita");
+        var made = Catalog.Read(Files.FromJson<object>(Ready), false, new List<string>());
+        Assert(made.Macro.Nome == "Exemplo" && T.ScriptSteps(made).SequenceEqual(new[] { "Aperta {Ctrl} + {Shift} + {V} e espera 200 ms.", "Aperta {Enter}." }) && made.Game == "Jogo X" && CatalogDesk.Score(made, "jogo x") > 0, "macro pronta lida: " + string.Join(" ", T.ScriptSteps(made)));
+        var k2 = (Dictionary<string, object>)Files.FromJson<object>(Item("k2", "1.0.0", null)); k2["about"] = new Dictionary<string, object>(); var said = new List<string>(); Catalog.Read(k2, false, said);
+        Assert(said.Count > 0 && said[0].Contains("about"), "about só em macro pronta");
+    }
+
+    internal const string Ready = "{\"schema\":1,\"id\":\"exemplo\",\"version\":\"1.0.0\",\"name\":\"Exemplo\",\"kind\":\"macro\",\"class\":\"any\",\"weapons\":[\"*\"],\"requiresCalibration\":false,\"confidence\":\"confirmado\",\"hotkeyHint\":\"F6\",\"mechanism\":\"Cola e confirma.\",\"notes\":\"\",\"minEngine\":\"2.7.0\",\"gameBuild\":\"Jogo X: 1.0\",\"verifiedAt\":\"2026-12-28\",\"author\":\"x\",\"license\":\"CC0-1.0\",\"changelog\":[],"
+        + "\"params\":{\"Tipo\":\"passos\",\"Ligar\":\"Ctrl+Num 7\",\"Modo\":\"Uma vez\",\"Passos\":[{\"Tecla\":\"Ctrl\",\"Acao\":\"Pressionar\",\"Esperar\":20},{\"Tecla\":\"Shift\",\"Acao\":\"Pressionar\",\"Esperar\":20},{\"Tecla\":\"V\",\"Acao\":\"Clicar\",\"Esperar\":20},{\"Tecla\":\"Shift\",\"Acao\":\"Soltar\",\"Esperar\":20},{\"Tecla\":\"Ctrl\",\"Acao\":\"Soltar\",\"Esperar\":200},{\"Tecla\":\"Enter\",\"Acao\":\"Clicar\",\"Esperar\":0}]},"
+        + "\"about\":{\"for\":\"game\",\"online\":true,\"when\":\"x\",\"not\":\"x\",\"needs\":\"x\",\"untested\":\"x\",\"process\":\"\",\"rule\":{\"verdict\":\"permitido\",\"text\":\"x\",\"url\":\"https://exemplo.com/regra\",\"read\":\"2026-12-28\"},\"sources\":[{\"url\":\"https://exemplo.com/a\",\"proves\":\"x\",\"read\":\"2026-12-28\"}]}}";
+
     static void CatalogSync(string dir)
     {
         int port; { var t = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); t.Start(); port = ((System.Net.IPEndPoint)t.LocalEndpoint).Port; t.Stop(); }
@@ -533,7 +584,7 @@ static class AimTest
         var store = new ProfileStore(Path.Combine(dir, "cat-perfis"));
         var all = Catalog.Parse(TestSeed(), false, new List<string>(), out when);
         Func<string, Profile> load = id => { var b = Catalog.Build(all.First(s => s.Id == id), new Profile { MiraDx = 5 }); store.Save(b); var p = store.Load(b.Nome); Assert(!Catalog.Broken(p), id + ": selo confere depois de salvar"); return p; };
-        foreach (var s in all) { load(s.Id); Assert(s.Kind == "crosshair" ? Catalog.Timeline(s).Count == 0 : Catalog.Timeline(s).Count > 2, s.Id + ": linha do tempo"); }
+        foreach (var s in all.Where(s => s.Macro == null)) { load(s.Id); Assert(s.Kind == "crosshair" ? Catalog.Timeline(s).Count == 0 : Catalog.Timeline(s).Count > 2, s.Id + ": linha do tempo"); }
         var bad = load("recoil-ar-ak"); bad.Traco[3].Y += 1; Assert(Catalog.Broken(bad), "perfil mexido fora do programa é corrompido");
         bad = load("recoil-ar-ak"); bad.MiraDx = 9; Assert(!Catalog.Broken(bad), "ajustar a mira na tela não corrompe");
 

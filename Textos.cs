@@ -208,13 +208,70 @@ static class T
     public static string BelongsTo(string profile) { return "Pertence ao perfil " + profile; }
 
     // ---- catálogo ----
-    public const string FindScript = "Buscar nome ou arma", AllKinds = "Todos os tipos", AllGames = "Todos os jogos", AnyGame = "Qualquer jogo", OnlyAnyGame = "Só os de qualquer jogo", GameTitle = "Jogo", AllWeapons = "Todas", Filters_ = "Filtros", KindTitle = "Tipo de macro", WeaponTitle = "Arma", NoScripts = "Nenhum modelo encontrado", ClearFilters = "Limpar filtros",
-        WhatHappens = "O que acontece no jogo", WhenToUse = "Quando usar", WhatNot = "O que não faz", HowToUse = "Como usar", TimesOf = "Tempos e configuração", AuthorAndVersion = "Autor, versão e mudanças", AnyWeapon = "Qualquer arma", Download = "Baixar e usar", TurnAllOff = "Desligar tudo", AllTurnedOff = "Tudo do catálogo desligado.", ReplaceTitle = "Trocar o modelo do perfil", ReplaceVerb = "Substituir", Select = "Selecionar", OpenInMoves = "Abrir em Movimentos", OpenInLook = "Abrir em Mira fixa", Update = "Atualizar", Redo = "Refazer",
+    public const string FindScript = "Buscar nome, arma, jogo", AllKinds = "Todos os tipos", AllTargets = "Jogos e programas", AllGames = "Todos os jogos", AllPrograms = "Programas e sites", Access = "Acessibilidade", AnyGame = "Qualquer jogo", OnlyAnyGame = "Só os de qualquer jogo", TargetTitle = "Para", AllWeapons = "Todas", Filters_ = "Filtros", KindTitle = "Tipo de macro", WeaponTitle = "Arma", NoScripts = "Nenhum modelo encontrado", ClearFilters = "Limpar filtros",
+        WhatHappens = "O que acontece no jogo", WhenToUse = "Quando usar", WhatNot = "O que não faz", HowToUse = "Como usar", TimesOf = "Tempos e configuração", AuthorAndVersion = "Autor, versão e mudanças", AnyWeapon = "Qualquer arma", Download = "Baixar e usar", TurnAllOff = "Desligar tudo", AllTurnedOff = "Tudo do catálogo desligado.", ReplaceTitle = "Trocar o modelo do perfil", Select = "Selecionar", OpenInMoves = "Abrir em Movimentos", OpenInLook = "Abrir em Mira fixa", Update = "Atualizar", Redo = "Refazer",
         DuplicateWhat = "O que é duplicar", DuplicateHelp = "Cria uma cópia sua em Movimentos, desligada, para renomear e editar à vontade.\nO modelo continua no catálogo, sem mudar. Atualizações do catálogo não mexem na cópia.\nAtalho: Ctrl+D", OpenCopy = "Abrir a cópia", FlipFirst = "Ligue na chave ao lado do nome, na lista.",
         SeeSequence = "Ver a sequência", Favorite = "Favorito", Unfavorite = "Tirar dos favoritos", Worked = "Marcar que funcionou", DidNotWork = "Marcar que não funcionou", StayHere = "Manter nesta versão", FollowAgain = "Voltar a atualizar", OldVersion = "Voltar versão", MakeDiagnosis = "Gerar diagnóstico",
         Back = "Voltar", Time = "Tempo", What = "Ação", Place = "Posição", DiagnosisFilter = "Diagnóstico|*.zip", DiagnosisSaved = "Diagnóstico salvo.", CatalogFailed = "Não consegui concluir", LooksOnly = "Só muda o desenho da mira.",
         AimOnToo = "A mira fixa liga junto.", ClassInterval = "Pode usar assim. O intervalo entre cliques é o padrão da classe e pode variar de arma para arma. Para achar o da sua, use Medir cadência em Movimentos.", UsualTimes = "Pode usar assim. Os tempos são um padrão. Se alguma ação falhar no jogo, duplique e mude os tempos na cópia.", AlteredHelp = "O perfil foi alterado fora do programa. Refazer volta ao original.",
         Author = "Autor", License = "Licença", Version = "Versão", TestedAt = "Revisado em", InProfileRow = "Perfil", Uses = "Vezes ligado", YourMark = "Sua marca", YourWorked = "funcionou", YourFailed = "não funcionou", Changes = "Mudanças", Kept = "Mantido nesta versão", Yes = "sim", No = "não", SortBy = "Ordenar por", ShowOnly = "Mostrar", NewScript = "novo";
+    // macro pronta
+    public const string AddMine = "Adicionar às minhas macros", WhatFor = "O que faz", Needs = "Precisa de", NotTested = "Ainda não testado", GameRule = "Regra do jogo", ProgramRule = "Regra de uso", Sources = "Fontes", NoRule = "Não achamos regra sobre macros. Confira antes de usar.", OpenFailed = "Não consegui abrir a página",
+        UseWeapon = "Usar esta arma", SearchAll = "Buscar em todos", SilentAsk = "Não perguntar de novo", SilentAskHelp = "Dá para voltar a perguntar nos três pontos do catálogo.", AskAgain = "Voltar a perguntar antes de trocar o perfil",
+        WhenAdding = "Ao adicionar", ShortcutField = "Atalho", WithoutShortcut = "Sem atalho",
+        EverywhereNote = "O atalho vale em todos os programas, até no jogo. Só fica restrito se a macro estiver num conjunto ligado a um programa.", SideNote = "O botão lateral continua voltando ou avançando a página no navegador e no Explorador de Arquivos.";
+    public static readonly Dictionary<string, string> Verdicts = new Dictionary<string, string> { { "permitido", "Permitido." }, { "permitido com limite", "Permitido, com limite." }, { "sem regra encontrada", "Não achamos regra sobre macros." } };
+    public static readonly Dictionary<string, string> SureMacro = new Dictionary<string, string> { { "confirmado", "Teclas confirmadas nas fontes." }, { "provavel", "As fontes indicam, mas não confirmam tudo." }, { "suposicao", "Ainda sem fonte que confirme." } };
+    public static string ReadAt(string iso) { return "Lido em " + DateOf(iso); }
+    public static string OpenPage(string host) { return "Abrir " + host; }
+    public static string InProgram(string process) { return "Nome provável do programa no Windows, ainda não conferido: " + process + "."; }
+    public static string OnWith(string arm) { return "Ligado com " + arm; }
+    public static string MoreSteps(int n) { return "E mais " + Many(n, "passo", "passos") + "."; }
+    // o que ligar faz com o perfil em uso
+    public static string TurningOn(string profile, bool look) { return look ? "Ao ligar, a mira do perfil " + Q(profile) + " passa a ser esta. Desligar devolve a sua." : "Ao ligar, o perfil " + Q(profile) + " passa a fazer isto no lugar do que faz hoje. Desligar devolve o perfil como estava."; }
+    public static string TurningOver(string profile, string old) { return "Ao ligar, entra no lugar de " + Q(old) + " no perfil " + Q(profile) + ". Desligar devolve o perfil como era antes dos modelos."; }
+    public static string ReplaceMine(string profile, string now, bool look) { return (look ? "O perfil " + Q(profile) + " já tem uma mira sua ligada. " : "O perfil " + Q(profile) + " tem ajustes seus. ") + "Enquanto " + Q(now) + " estiver ligado, vale o modelo. Ao desligar, o seu volta como estava."; }
+    public static string UseThis(string key) { return "Usar " + key; }
+    public static string SetOf(string set, string program) { return SetName(set) + " (" + program + ")"; }
+    // o que passa a valer assim que ela entra. live: responde ao atalho sem precisar ligar
+    public static string Enters(string key, bool live, string set) { return key == Config.None ? "Entra em Macros sem atalho: não faz nada até você definir um." : (live ? "Assim que entrar, responde a {" + key + "}" : "Entra desligada; {" + key + "} liga e desliga") + (set == null ? " em todos os programas." : ", só com o " + SetName(set).ToLower() + " em uso."); }
+    public static string AlreadyUsed(string key, string area, string what) { return key + " já é usado em " + area + ", " + what + "."; }
+    public static string MacroAdded(string name, string key, bool live) { return Q(name) + (key == Config.None ? " está em Macros, sem tecla. Defina uma em Ligar." : live ? " está em Macros e já responde a " + key + "." : " está em Macros, desligada. " + key + " liga e desliga."); }
+
+    // passos de uma macro em frases; Ctrl, V e soltar Ctrl viram uma linha só
+    public static List<string> MacroSteps(MacroModel m)
+    {
+        var all = new List<string>();
+        if (m.Tipo == Config.Mouse) { all.Add("Aperta {" + m.Botao + "} a cada " + m.Intervalo + " ms."); return all; }
+        for (int i = 0; i < m.Passos.Count; i++)
+        {
+            var p = m.Passos[i]; string say; var last = p;
+            int n = m.Passos.Skip(i).TakeWhile(x => x.Acao == Config.Down && x.Fase == p.Fase && (x.Tecla == "Win" || Config.Modifiers.Contains(x.Tecla))).Count();
+            var down = m.Passos.Skip(i).Take(n).Select(x => x.Tecla).ToList(); var rest = m.Passos.Skip(i + n).Take(n + 1).ToList();
+            if (n > 0 && rest.Count == n + 1 && rest[0].Acao == Config.Click && rest.All(x => x.Fase == p.Fase) && rest.Skip(1).All(x => x.Acao == Config.Up) && rest.Skip(1).Select(x => x.Tecla).OrderBy(x => x).SequenceEqual(down.OrderBy(x => x)))
+            { say = "Aperta " + string.Join(" + ", down.Concat(new[] { rest[0].Tecla }).Select(k => "{" + k + "}")); last = rest[n]; i += 2 * n; }
+            else say = p.Acao == Config.Pause ? "Espera" : (p.Acao == Config.Click ? "Aperta" : p.Acao == Config.Down ? "Segura" : "Solta") + " {" + p.Tecla + "}" + (p.Acao == Config.Click && p.Segurar >= 200 ? " por " + p.Segurar + " ms" : "");
+            if (p.Acao == Config.Pause) say += " " + p.Esperar + " ms"; else if (last.Esperar >= 100 && i + 1 < m.Passos.Count) say += " e espera " + last.Esperar + " ms";
+            all.Add((m.Modo == Config.ByPhase ? p.Fase + ": " + char.ToLower(say[0]) + say.Substring(1) : say) + ".");
+        }
+        return all;
+    }
+
+    // como a macro começa, tirado do que o motor faz em cada modo
+    public static List<string> MacroUse(MacroModel m, string key)
+    {
+        var all = new List<string>(); bool own = m.Gatilho != Config.None; string k = own ? m.Gatilho : key;
+        if (k == Config.None && m.Tipo == Config.Sequence) return new List<string> { "Defina a tecla em Macros." };
+        if (m.Tipo == Config.Mouse) { all.Add((key == Config.None ? "Ligue em Macros" : "Aperte {" + key + "} para ligar") + (own ? "." : "; ela repete sozinha até você desligar.")); if (own) all.Add("Segure {" + k + "}: repete até você soltar."); return all; }
+        if (own) all.Add(key == Config.None ? "Ligue em Macros." : "Aperte {" + key + "} para ligar.");
+        string press = m.Toque == Config.TapDouble ? "Aperte {" + k + "} duas vezes seguidas" : m.Toque == Config.TapLong ? "Segure {" + k + "} por um instante" : "Aperte {" + k + "}";
+        all.Add(m.Modo == Config.WhileHeld ? "Segure {" + k + "}: repete até você soltar." : m.Modo == Config.Toggle ? press + " para começar e de novo para parar." : m.Modo == Config.Instead ? "No jogo, os passos saem no lugar do clique de {" + k + "}."
+            : m.Modo == Config.Release ? "No jogo, segure {" + k + "}; os passos saem quando você soltar." : m.Modo == Config.ByPhase ? "Aperte, segure e solte {" + k + "}: cada momento tem os seus passos." : press + ". Os passos saem " + (m.Vezes == 1 ? "uma vez" : m.Vezes + " vezes") + ".");
+        var stay = Catalog.Leaves(m);
+        if (stay.Count > 0) all.Add("Trava: {" + string.Join("} e {", stay) + "} fica apertada até você apertar {" + k + "} de novo ou usar " + StopAll + ".");
+        return all;
+    }
+
     public static readonly string[] Shows = { "Todos", "Podem precisar de ajuste", "Funcionam nesta versão", "Ligados", "Favoritos" }, Orders = { "Mais parecidos", "Usados há pouco", "Revisados há pouco", "Mais usados" };
     public static string Filters(int n) { return n == 0 ? Filters_ : Filters_ + " · " + n; }
     public static string Scripts(int n) { return Many(n, "modelo", "modelos"); }
@@ -238,7 +295,7 @@ static class T
     public static string TheKey(string k) { return "Tecla " + k; }
     public static string DateOf(string iso) { DateTime d; return DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d) ? d.ToString("dd/MM/yyyy") : iso; }
 
-    public static readonly Dictionary<string, string> Kinds = new Dictionary<string, string> { { "recoil", "Tiro que move a mira" }, { "cycle", "Troca de arma" }, { "burst", "Rajada (burst)" }, { "movement", "Pular, agachar..." }, { "crosshair", "Mira na tela" }, { "hybrid", "Tiro e mira na tela" }, { "cadence", "Rapid fire" } };
+    public static readonly Dictionary<string, string> Kinds = new Dictionary<string, string> { { "recoil", "Tiro que move a mira" }, { "cycle", "Troca de arma" }, { "burst", "Rajada (burst)" }, { "movement", "Pular, agachar..." }, { "crosshair", "Mira na tela" }, { "hybrid", "Tiro e mira na tela" }, { "cadence", "Rapid fire" }, { "macro", "Atalhos e sequências" } };
     public static readonly Dictionary<string, string> WeaponKinds = new Dictionary<string, string> { { "any", "Qualquer" }, { "ar", "Fuzil" }, { "mg", "Metralhadora" }, { "smg", "Submetralhadora" }, { "pistol", "Pistola" }, { "sniper", "Sniper" }, { "shotgun", "Escopeta" } };
     // nome|unidade
     public static readonly Dictionary<string, string> Params = new Dictionary<string, string> {
@@ -281,6 +338,7 @@ static class T
 
     static string[] Explain(Script s)
     {
+        if (s.Macro != null) return new[] { s.Mechanism, string.Join(";", MacroSteps(s.Macro)), s.About.When, s.About.Not };
         string k = s.Kind, what;
         // nos tipos em que o item decide as teclas, só os que vieram com o programa têm explicação própria
         k = k == "cadence" ? "rapid" : k == "crosshair" ? "cross" : k == "recoil" || k == "hybrid" ? "path" : k == "burst" ? s.Class == "shotgun" ? "pump2" : "burst" : s.Id == "fast-melee" ? s.Id
@@ -308,6 +366,9 @@ static class T
         { "drop-shot", "Crouch shot|No navegador, Ctrl com W apertado fecha a aba: pare de andar antes de usar." }, { "crosshair-x-sniper", "Mira X · Snipers|" } };
     static string Of(Script s, int part, string own) { string t; return !s.Remote && scripts.TryGetValue(s.Id, out t) ? t.Split('|')[part] : own; }
     public static string ScriptName(Script s) { return Of(s, 0, s.Name); }
+    // "Rapid fire · AUG A3": o macro e a arma. Sem arma, o nome inteiro é o macro
+    public static string ScriptFamily(Script s) { var n = ScriptName(s); int i = s.Macro != null ? -1 : n.IndexOf(" · "); return i < 1 ? n : n.Substring(0, i); }
+    public static string ScriptArm(Script s) { var n = ScriptName(s); int i = s.Macro != null ? -1 : n.IndexOf(" · "); return i < 1 ? "" : n.Substring(i + 3); }
     public static string ScriptCare(Script s) { return Of(s, 1, s.Notes); }
     public static string ScriptShort(Script s) { return Explain(s)[0]; }
     public static string[] ScriptSteps(Script s) { return Explain(s)[1].Split(';'); }

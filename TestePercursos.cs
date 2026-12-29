@@ -71,6 +71,7 @@ static class Journeys
     // clique de verdade na chave da linha, sem abrir o detalhe
     static void Flip(Control catalog, string id)
     {
+        ((AreaPane)catalog).View(id); Wait(30); // a linha é do macro: escolhe a arma antes
         var t = All(catalog).OfType<Table>().First(x => x.AccessibleName == T.AreaName(Area.Catalog));
         int row = Enumerable.Range(0, t.RowCount).First(i => (string)t[0, i].Value == T.ScriptName(w.Desk.Items().First(s => s.Id == id)));
         t.FirstDisplayedScrollingRowIndex = row; Wait(30);
@@ -166,6 +167,87 @@ static class Journeys
             finally { Windows_.Open = find; Windows_.InFront = front; Windows_.Bring = bring; f.Shutdown(); }
     }
 
+    static Script Model(string id) { return w.Desk.Items().First(s => s.Id == id); }
+    static List<string> Lines(Control c) { var t = Named<Table>(c, T.AreaName(Area.Catalog)); return Enumerable.Range(0, t.RowCount).Select(i => (string)t[0, i].Value).ToList(); }
+
+    // uma linha por macro, com a arma no detalhe
+    static void Weapons(string own)
+    {
+        var aim = w.Host.Aim; aim.SelectProfile(own); w.Go(Area.Catalog); var c = w.AreaOf(Area.Catalog); c.View("generic-ar"); Wait();
+        Is(Lines(c).Count(n => n.StartsWith("Rapid fire")) == 1 && Lines(c).Count(n => n.StartsWith("Quick switch com mira")) == 1, "uma linha por macro"); Shot("Catalogo-armas");
+        Func<Choice> arm = () => Named<Choice>(c, T.WeaponTitle);
+        Is(arm().Items.Count == w.Desk.Items().Count(s => s.Kind == "cadence"), "todas as armas no detalhe: " + arm().Items.Count);
+        arm().Focus(); arm().SelectedItem = "K-2"; Wait(150); Is(Lines(c).Contains("Rapid fire · K-2") && arm().Focused, "escolher a arma muda a linha e mantém o foco");
+        var box = Named<TextBox>(c, T.FindScript); box.Text = "t77"; Wait(); Is(Lines(c).Count == 1 && Lines(c)[0] == "Rapid fire · T77", "busca por arma acha e já escolhe: " + string.Join(", ", Lines(c)));
+        arm().SelectedItem = "MP7"; Wait(150); Is(Lines(c)[0] == "Rapid fire · MP7", "outra arma, mesmo com a busca escrita"); box.Text = ""; Wait();
+        Flip(c, "k2"); Is(aim.Current.Fonte.StartsWith("k2@"), "a chave liga a arma escolhida"); arm().SelectedItem = "P90"; Wait(150);
+        Is(aim.Current.Fonte.StartsWith("k2@") && w.Desk.OnCount == 1, "olhar outra arma não troca nada"); Shot("Catalogo-outra-arma");
+        var ask = w.Desk.Ask; w.Desk.Ask = t => true; Button_(c, T.UseWeapon).PerformClick(); Wait(150); Is(aim.Current.Fonte.StartsWith("p90@"), "Usar esta arma troca"); w.Desk.Ask = ask;
+        arm().SelectedItem = "K-2"; Wait(150); var table = Named<Table>(c, T.AreaName(Area.Catalog)); table.Focus(); Press(Keys.Space); Wait(150); Is(w.Desk.OnCount == 0, "a chave da linha desliga a arma ligada, mesmo olhando outra");
+        Undo.Clear();
+    }
+
+    // antes de ligar: o texto perto da chave e a pergunta só quando algo da pessoa sai de cena
+    static void Warns(string own)
+    {
+        var aim = w.Host.Aim; var ask = w.Desk.Ask; int asked = 0; string said = null; w.Desk.Ask = t => { asked++; said = t; return false; };
+        aim.SelectProfile(own); w.Go(Area.Catalog); var c = w.AreaOf(Area.Catalog); c.View("k2"); Wait();
+        Is(Shows(c, T.TurningOn(own, false)), "diz o que ligar faz com o perfil"); Flip(c, "k2"); Is(asked == 0 && aim.Current.Ligado, "perfil sem nada da pessoa: não pergunta"); Is(!Shows(c, T.TurningOn(own, false)), "ligado, o aviso some"); Flip(c, "k2");
+        var mine = new Profile { Nome = "Meu fuzil", Disparo = FireMode.Cadencia, CadenciaRpm = 750 }; aim.AddProfile(mine); string name = aim.Current.Nome, before = aim.TextOf(name); Wait(150);
+        Flip(c, "k2"); Is(asked == 1 && said == T.ReplaceMine(name, T.ScriptName(Model("k2")), false) && aim.TextOf(name) == before, "perfil com ajustes da pessoa: pergunta, e sem o sim nada muda");
+        Flip(c, "crosshair-x-sniper"); Is(asked == 1 && aim.Current.Ligado, "a mira do catálogo não pergunta se a pessoa não usa mira"); Flip(c, "crosshair-x-sniper"); Is(aim.TextOf(name) == before, "e devolve");
+        w.Desk.Ask = ask; Modal(() => Flip(c, "k2"), f => { Picture(f, "Pergunta-perfil"); Named<Toggle>(f, T.SilentAsk).Checked = true; Button_(f, T.TurnOn).PerformClick(); }); Wait(150);
+        Is(aim.Current.Ligado && w.Desk.State.SemPergunta, "com o sim, liga e guarda a escolha de não perguntar"); Flip(c, "k2"); Is(aim.TextOf(name) == before, "desligar devolve o perfil letra por letra");
+        w.Desk.Ask = t => { asked++; return false; }; Flip(c, "k2"); Is(asked == 1 && aim.Current.Ligado, "não pergunta de novo"); Flip(c, "k2");
+        Named<Btn>(c, T.MoreActions).PerformClick(); Wait(); Menus.Last.Items.Cast<ToolStripItem>().First(i => i.Text == T.AskAgain || i.AccessibleName == T.AskAgain).PerformClick(); Menus.Last.Close(); Is(!w.Desk.State.SemPergunta, "dá para voltar a perguntar");
+        w.Desk.Ask = ask; aim.RemoveProfile(); aim.SelectProfile(own); Undo.Clear(); Wait();
+    }
+
+    // "Para": jogos, programas e sites, acessibilidade; lembra o último
+    static void Targets_(string dir)
+    {
+        w.Go(Area.Catalog); var c = w.AreaOf(Area.Catalog); c.View("k2"); Wait(); var to = Named<Choice>(c, T.TargetTitle); int all = Lines(c).Count;
+        Is((string)to.SelectedItem == T.AllTargets && to.Items.Contains("Point Blank") && to.Items.Contains("Microsoft Excel") && to.Items.Contains(T.Access), "lista de alvos: " + to.Items.Count);
+        to.SelectedItem = "Microsoft Excel"; Wait(); Is(Lines(c).Count > 0 && Lines(c).Count == w.Desk.Items().Count(s => s.Game == "Microsoft Excel"), "só os do Excel"); Shot("Catalogo-excel");
+        to.SelectedItem = "Point Blank"; Wait(); Is(Lines(c).Any(n => n.StartsWith("Rapid fire")) && Lines(c).Contains("Bunny hop") && Lines(c).Count < all, "Point Blank traz os dele e os de qualquer jogo, nenhum de programa");
+        to.SelectedItem = T.Access; Wait(); Is(Lines(c).Count == w.Desk.Items().Count(s => s.Id.StartsWith("acesso-")), "acessibilidade num lugar só");
+        to.SelectedItem = "Microsoft Excel"; Named<TextBox>(c, T.FindScript).Text = "youtube"; Wait(); Shot("Catalogo-em-outro"); Button_(c, T.SearchAll).PerformClick(); Wait();
+        Is(Lines(c).Count > 0 && Named<TextBox>(c, T.FindScript).Text == "youtube" && (string)to.SelectedItem == T.AllTargets, "busca sem resultado aqui oferece procurar em todos"); Named<TextBox>(c, T.FindScript).Text = "";
+        to.SelectedItem = "Microsoft Excel"; Wait(); w.Finish(); Wait(100);
+        var clock = System.Diagnostics.Stopwatch.StartNew(); Open(dir); w.Go(Area.Macros); Wait();
+        clock.Restart(); w.Go(Area.Catalog); w.Update(); double open = clock.Elapsed.TotalMilliseconds; c = w.AreaOf(Area.Catalog); to = Named<Choice>(c, T.TargetTitle);
+        Is((string)to.SelectedItem == "Microsoft Excel" && Lines(c).Count < all, "abre no último escolhido");
+        clock.Restart(); to.SelectedItem = T.AllTargets; w.Update(); double wide = clock.Elapsed.TotalMilliseconds;
+        var typed = new List<double>(); foreach (var x in new[] { "c", "co", "col", "colar", "" }) { clock.Restart(); Named<TextBox>(c, T.FindScript).Text = x; w.Update(); typed.Add(clock.Elapsed.TotalMilliseconds); }
+        Is(open < 600 && wide < 300 && typed.Max() < 300, "tempo na tela, em ms: abrir " + open.ToString("0") + ", mostrar todos " + wide.ToString("0") + ", cada letra até " + typed.Max().ToString("0")); // folga para computador ocupado
+    }
+
+    // macro pronta: do detalhe a Macros, com o que foi mostrado
+    static void Ready()
+    {
+        w.Host.StopAll(); w.Go(Area.Catalog); var c = w.AreaOf(Area.Catalog); var open = CatalogArea.OpenUrl; string page = null; CatalogArea.OpenUrl = u => page = u;
+        c.View("acesso-arrastar-com-trava"); Wait(); int had = w.Host.Rows.Count();
+        Is((string)Named<Choice>(c, T.ShortcutField).SelectedItem == T.WithoutShortcut && Shows(c, T.EverywhereNote) && All(c).OfType<Line_>().Any(l => l.Visible && (l.AccessibleDescription ?? "").Length > 0 || All(l).OfType<Txt>().Any(t => t.Text.Contains(w.Host.Aim.Settings.Gravar + " já é usado"))), "F9 já é de gravar movimentos: o padrão é sem atalho"); Shot("Pronta-trava");
+        Button_(c, T.AddMine).PerformClick(); Wait(150); var macros = (MacrosArea)w.AreaOf(Area.Macros); var m = macros.Chosen;
+        Is(macros.Visible && w.Host.Rows.Count() == had + 1 && (string)m["Nome"] == "Arrastar sem segurar o botão" && (string)m["Ligar"] == Config.None && (string)m["Modo"] == Config.Toggle && !w.Host.Enabled(m), "entra em Macros, escolhida, sem atalho e desligada"); Shot("Pronta-em-Macros"); w.Host.Remove(m);
+
+        var free = w.Desk.Items().First(s => s.Macro != null && s.Macro.Ligar == "Mouse lateral 1" && MacroHost.Direct(s.Macro.AddTo(Config.Create(), "x"))); w.Go(Area.Catalog); c.View(free.Id); Wait(); Shot("Pronta-lateral");
+        Is((string)Named<Choice>(c, T.ShortcutField).SelectedItem == T.UseThis("Mouse lateral 1") && Shows(c, T.SideNote) && Shows(c, free.About.Untested), "atalho livre: sugerido, com o aviso do botão lateral e o que não foi testado");
+        var pick = Named<Choice>(c, T.ShortcutField); pick.Focus(); pick.SelectedIndex = 1; Wait(150); Is(All(c).OfType<StepList>().Any(x => x.AccessibleName.Contains("sem atalho")) && Named<Choice>(c, T.ShortcutField).Focused, "sem atalho: o texto muda junto");
+        Named<Choice>(c, T.ShortcutField).SelectedIndex = 0; Wait(150); Is(!Named<Choice>(c, T.ShortcutField).Items.Contains(T.AllSets) && !All(c).OfType<Choice>().Any(x => x.Visible && x.AccessibleName == T.Set), "sem conjunto ligado ao programa, não oferece conjunto");
+        Button_(c, T.AddMine).PerformClick(); Wait(150); m = macros.Chosen; Is((string)m["Ligar"] == "Mouse lateral 1" && (string)m["Camada"] == Config.AllLayers && w.Host.Enabled(m) && Shows(w, "já responde a Mouse lateral 1"), "com atalho: responde, e a faixa diz");
+        w.Go(Area.Catalog); Wait(); Is((string)Named<Choice>(c, T.ShortcutField).SelectedItem == T.WithoutShortcut, "de novo o mesmo item: o atalho já está em uso"); w.Host.Remove(m);
+
+        // conjunto que a pessoa já ligou ao programa: oferecido, nunca escolhido sozinho
+        var linked = w.Desk.Items().First(s => s.Macro != null && s.About.Process != ""); w.Host.Settings["ConjuntoSozinho"] = true; w.Host.Settings["Programa2"] = linked.About.Process; c.View(linked.Id); Wait(150);
+        var set = Named<Choice>(c, T.Set); Is((string)set.SelectedItem == T.AllSets && set.Items.Count == 2, "conjunto do programa oferecido, sem escolher por ela"); set.SelectedIndex = 1; Wait(150); Is(!Shows(c, T.EverywhereNote), "no conjunto, some o aviso de valer em tudo"); Shot("Pronta-conjunto");
+        Button_(c, T.AddMine).PerformClick(); Wait(150); Is((string)macros.Chosen["Camada"] == "2" && (string)w.Host.Settings["Programa2"] == linked.About.Process, "entra no conjunto escolhido"); w.Host.Remove(macros.Chosen); w.Host.Settings["ConjuntoSozinho"] = false; w.Host.Settings["Programa2"] = "";
+
+        var ruled = w.Desk.Items().First(s => s.Id == "youtube-voltar-30s"); w.Go(Area.Catalog); c.View(ruled.Id); Wait(); Is(page == null, "nenhum endereço abre sozinho"); All(c).OfType<Btn>().First(b => b.Visible && b.AccessibleDescription == ruled.About.RuleUrl).PerformClick();
+        Is(page == ruled.About.RuleUrl && Shows(c, ruled.About.Rule), "regra com resumo e endereço, que abre no clique"); CatalogArea.OpenUrl = open; Shot("Pronta-regra");
+        var table = Named<Table>(c, T.AreaName(Area.Catalog)); had = w.Host.Rows.Count(); table.Focus(); Press(Keys.Space); Wait(100); Is(w.Host.Rows.Count() == had && w.Desk.OnCount == 0, "Espaço não faz nada em macro pronta"); w.Go(Area.Macros); Undo.Clear();
+    }
+
     // duplicar: cópia da pessoa, independente do modelo, das outras cópias e do que estiver ligado
     static void Copies(string dir, string own)
     {
@@ -206,8 +288,8 @@ static class Journeys
 
         // todo modelo vira cópia que roda igual
         aim.SelectProfile(own); int bad = 0;
-        foreach (var s in w.Desk.Items()) { var n = w.Desk.Duplicate(s); if (n == null || read(n).Fonte != null || s.Kind != "crosshair" && !Catalog.UsesCycle(read(n)) && read(n).Problem() != null) { bad++; Console.WriteLine("   " + s.Id); } }
-        Is(bad == 0 && library() == before, "os " + w.Desk.Items().Count + " modelos duplicam, e o catálogo segue igual");
+        foreach (var s in w.Desk.Items().Where(s => s.Macro == null)) { var n = w.Desk.Duplicate(s); if (n == null || read(n).Fonte != null || s.Kind != "crosshair" && !Catalog.UsesCycle(read(n)) && read(n).Problem() != null) { bad++; Console.WriteLine("   " + s.Id); } }
+        Is(bad == 0 && library() == before, "os " + w.Desk.Items().Count(s => s.Macro == null) + " modelos duplicam, e o catálogo segue igual");
         w.Go(Area.Catalog); c.View("crosshair-x-sniper"); Wait(); Button_(c, T.Duplicate).PerformClick(); Wait(); Button_(w, T.OpenCopy).PerformClick(); Wait(); Is(w.AreaOf(Area.Look).Visible && aim.Current.MiraLigada && aim.Current.Fonte == null, "a cópia da mira abre em Mira fixa");
         foreach (var n in aim.Names().Where(n => n.Contains(T.CopySuffix) && n != own).ToList()) { aim.SelectProfile(n); aim.RemoveProfile(); }
         aim.SelectProfile(own); Undo.Clear(); Wait(); Is(aim.TextOf(own) == mine, "o perfil da pessoa termina igual");
@@ -367,7 +449,7 @@ static class Journeys
         string copy = w.Host.Aim.Current.Nome; 
         w.Host.Aim.RemoveProfile(); Wait(200); Is(!w.Host.Aim.Names().Contains(copy), "perfil removido sem perguntar"); Undo.Back(); Wait(150); Is(w.Host.Aim.Names().Contains(copy), "e desfeito");
         w.Host.Aim.SelectProfile(copy); w.Desk.TurnAllOff(); Wait(); Is(w.Desk.OnCount == 0, "desligar tudo pega a cópia também");
-        OnOff(first, own); Copies(first, own); catalog = w.AreaOf(Area.Catalog); macros = (MacrosArea)w.AreaOf(Area.Macros);
+        OnOff(first, own); Copies(first, own); Weapons(own); Warns(own); Targets_(first); Ready(); catalog = w.AreaOf(Area.Catalog); macros = (MacrosArea)w.AreaOf(Area.Macros);
 
         // --- experiente: só teclado
         w.Go(Area.Macros); Wait(); w.Activate();
@@ -410,7 +492,7 @@ static class Journeys
         Is(w.Host.Aim.Current.MiraCorHex == "#12AB34", "cor digitada vale ao sair da janela: " + w.Host.Aim.Current.MiraCorHex);
 
         // jogo em uso: nada muda, e o pedido trocado é citado
-        w.Desk.InGame = () => true; var items = w.Desk.Items(); string current = w.Host.Aim.Current.Nome;
+        w.Desk.Ask = t => false; w.Desk.InGame = () => true; var items = w.Desk.Items(); string current = w.Host.Aim.Current.Nome;
         w.Desk.Apply(items.First(i => i.Id == "t77")); w.Desk.Apply(items.First(i => i.Id == "k2")); Wait();
         Is(w.Host.Aim.Current.Nome == current, "perfil não muda com o jogo em uso"); Is(Shows(w, "T77") && Shows(w, "K-2"), "diz qual pedido substituiu qual"); Shot("Em-espera");
         w.Desk.InGame = () => false;

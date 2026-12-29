@@ -102,7 +102,7 @@ static class InterfaceTest
             { "Janela-sensibilidade", () => { Windows_.Open = () => new List<Windows_.Item>(); var c = new SensForm(w.Host.Aim); c.Fill(null); return c; } },
             { "Janela-guia-1", () => SensForm.Sample(0) }, { "Janela-guia-2", () => SensForm.Sample(1) }, { "Janela-guia-3", () => SensForm.Sample(2) },
             { "Janela-nome", () => Dialog.ForName(T.RenameTitle, T.Name, "Troca rápida", T.Rename, out name) },
-            { "Janela-pergunta", () => Dialog.ForQuestion(T.ReplaceTitle, T.Replace("Fuzil", "Quick Scope Cheytac M200"), T.ReplaceVerb) },
+            { "Janela-pergunta", () => new ReplaceDialog(T.ReplaceMine("Fuzil", "Quick switch com mira · Cheytac M200", false)) },
             { "Janela-conflito", () => Dialog.ForQuestion(T.ConflictTitle, T.Conflict("Fuzil", T.TheCycle, "Mouse esquerdo"), T.TurnOffOther) } };
         if (w.CanDonate) forms["Janela-apoio"] = () => new SupportForm(Support.Qr(), Support.Code(), null, true);
         foreach (var f in forms)
