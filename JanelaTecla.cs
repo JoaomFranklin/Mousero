@@ -18,13 +18,14 @@ class KeyDialog : Dialog
     readonly Btn use, other;
     readonly string[] names;
     bool listing;
+    readonly System.Diagnostics.Stopwatch opened = System.Diagnostics.Stopwatch.StartNew();
     string heldModifier, result, refused = "";
 
     // onde se aperta: mostra a tecla atual e, se for o caso, por que a outra não serve
     class Pad : Control
     {
         public string Current, Problem = "";
-        public bool Mouse;
+        public bool Mouse, Wheel;
         public Pad() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); TabStop = false; AccessibleName = T.PressKey; }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -34,7 +35,7 @@ class KeyDialog : Dialog
             var center = TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak;
             int y = Theme.S(16);
             Draw.Text(g, T.PressKey, Theme.Item, Theme.Text, new Rectangle(0, y, Width, Theme.S(28)), center);
-            if (Mouse) Draw.Text(g, T.OrMouse, Theme.Body, Theme.Dim, new Rectangle(0, y + Theme.S(28), Width, Theme.S(22)), center);
+            if (Mouse) Draw.Text(g, Wheel ? T.OrWheel : T.OrMouse, Theme.Body, Theme.Dim, new Rectangle(0, y + Theme.S(28), Width, Theme.S(22)), center);
             if (Problem != "") { Draw.Text(g, Problem, Theme.Small, Theme.Error, new Rectangle(Theme.S(8), y + Theme.S(62), Width - Theme.S(16), Theme.S(36)), center); return; }
             int label = Draw.Width(T.Now, Theme.Body), keys = Current == Config.None ? Draw.Width(T.NoKey, Theme.Body) : Draw.KeysWidth(Current), x = (Width - label - keys - Theme.S(8)) / 2, middle = y + Theme.S(72);
             Draw.Text(g, T.Now, Theme.Body, Theme.Dim, new Rectangle(x, middle - Theme.S(12), label + 2, Theme.S(24)));
@@ -47,7 +48,7 @@ class KeyDialog : Dialog
     {
         this.allowed = allowed;
         names = allowed.Where(k => k != Config.None && k != "Esc").ToArray();
-        pad = new Pad { Current = current, Mouse = allowed.Contains("Mouse esquerdo") };
+        pad = new Pad { Current = current, Mouse = allowed.Contains("Mouse esquerdo"), Wheel = allowed.Contains("Roda para cima") };
         pad.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) Finish("Mouse esquerdo"); }; // os outros botões chegam pelo Input
         Controls.Add(pad);
         search = new Field(T.FindKey, T.FindKey, Icon_.Search) { Visible = false };
@@ -124,6 +125,16 @@ class KeyDialog : Dialog
         result = key; Close();
     }
 
+    void Finish(string modifier, string key) { Finish(allowed.Contains(modifier + "+" + key) ? modifier + "+" + key : key); }
+
+    // Girar a roda escolhe. Logo que a janela abre ainda chega o resto do giro que rolava a página.
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (listing || !pad.Wheel || e.Delta == 0 || opened.ElapsedMilliseconds < 400) return;
+        Finish(ModifierKeys == Keys.Control ? "Ctrl" : ModifierKeys == Keys.Shift ? "Shift" : ModifierKeys == Keys.Alt ? "Alt" : null, e.Delta > 0 ? "Roda para cima" : "Roda para baixo");
+    }
+
     void Refuse(string why) { refused = why; pad.Problem = pad.AccessibleDescription = why; pad.Invalidate(); }
 
     void Look_()
@@ -131,11 +142,12 @@ class KeyDialog : Dialog
         if (listing) { foreach (var k in Config.KeyMap.Values) Input.TakePress(k); return; }
         if (needFocus && ActiveForm != this) return; // tecla apertada em outro programa não conta
         var pressed = Config.KeyMap.Where(k => Input.TakePress(k.Value)).Select(k => k.Key).ToList();
+        if (opened.ElapsedMilliseconds < 400) pressed.RemoveAll(k => k.StartsWith("Roda"));
         pressed.Remove("Mouse esquerdo"); // só vale dentro da área
         if (pressed.Contains("Esc")) { Close(); return; }
         var modifier = Config.Modifiers.FirstOrDefault(m => pressed.Contains(m) || Input.IsDown(Config.KeyMap[m]));
         var key = pressed.FirstOrDefault(k => !Config.Modifiers.Contains(k));
-        if (key != null) Finish(allowed.Contains(modifier + "+" + key) ? modifier + "+" + key : key);
+        if (key != null) Finish(modifier, key);
         else if (modifier != null) heldModifier = modifier;
         else if (heldModifier != null) { var m = heldModifier; heldModifier = null; Finish(m); } // apertou e soltou só o Ctrl/Shift/Alt
     }
