@@ -772,6 +772,7 @@ static class SelfTest
         h.Settings["Programa2"] = "photoshop.exe"; h.Settings["Titulo3"] = "planilha"; h.Settings["Programa4"] = "  ";
         goes(1, "notepad", "Nota"); Assert(set() == "1", "sem regra que case fica o de agora, e regra vazia nunca casa");
         goes(2, "Photoshop", "Foto"); Assert(set() == "2", "o programa traz o conjunto");
+        goes(1, "notepad", "Nota"); Assert(set() == "1", "num programa sem regra volta o conjunto de antes"); goes(2, "Photoshop", "Foto"); goes(3, "chrome", "Planilha"); goes(1, "notepad", "Nota"); Assert(set() == "1", "mesmo depois de passar por dois conjuntos"); goes(2, "Photoshop", "Foto"); Assert(set() == "2", "e o programa traz o dele outra vez");
         h.Settings["Camada"] = "4"; goes(2, "Photoshop", "Foto 2"); Assert(set() == "4", "a troca à mão continua com a mesma janela na frente, mesmo com outro título");
         goes(9, "explorer", "Alternância de tarefas"); goes(0, "", ""); goes(2, "Photoshop", "Foto 2"); Assert(set() == "4", "Alt+Tab ou barra de tarefas não contam como outra janela");
         goes(1, "notepad", "Nota"); goes(2, "Photoshop", "Foto"); Assert(set() == "2", "a janela mudou: a regra volta a valer");

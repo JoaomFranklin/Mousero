@@ -31,7 +31,7 @@ class MacroHost
     DataRow[] rows = new DataRow[0]; int[] ids = new int[0]; // as macros, sem consultar a tabela a cada volta
     static readonly HashSet<string> nothing = new HashSet<string>(); // volta sem tecla: não alterar
     readonly Front front = new Front();
-    IntPtr seen; string picked; // última janela de fora e o conjunto que as regras deram a ela
+    IntPtr seen; string picked, before; // última janela de fora, o conjunto que as regras deram a ela e o que valia antes das regras
     int[] rearm = new int[0]; // ligadas antes de gravar passos; voltam no fim
     public readonly string StartWarning;
     public DataRow RecordingTo { get; private set; }
@@ -397,13 +397,16 @@ class MacroHost
     // regra vazia nunca casa
     bool HasRule(string layer) { return ((string)Settings["Programa" + layer]).Trim() + ((string)Settings["Titulo" + layer]).Trim() != ""; }
 
-    // Conjunto automático: a primeira regra que casa, de 1 a 4. Só outra janela, ou um título que muda a regra, desfaz a troca à mão.
+    // Conjunto automático: a primeira regra que casa, de 1 a 4. Só outra janela, ou um título que muda a regra, desfaz a troca à mão. Num programa sem regra, volta o de antes.
     public void FrontIs(IntPtr window, Func<string, string, bool> fits)
     {
         if (window == IntPtr.Zero) return; // no meio de uma troca de janela
         var pick = Config.Layers.FirstOrDefault(l => HasRule(l) && fits(((string)Settings["Programa" + l]).Trim(), ((string)Settings["Titulo" + l]).Trim()));
         if (pick == null && fits("explorer", "")) return; // barra de tarefas e Alt+Tab são só o caminho de uma janela para outra
-        if (pick != null && (window != seen || pick != picked) && (string)Settings["Camada"] != pick) UseSet(pick);
+        string now = (string)Settings["Camada"];
+        if (pick != null && picked == null) before = now;
+        if (pick != null && (window != seen || pick != picked) && now != pick) UseSet(pick);
+        else if (pick == null && picked != null && now == picked && before != now) UseSet(before); // saiu do programa: as macros dele não seguem para o próximo
         seen = window; picked = pick;
     }
 

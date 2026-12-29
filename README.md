@@ -139,7 +139,7 @@ Ali também fica **Trocar sozinho**: escolha o programa de cada conjunto e, quan
 
 - O título é opcional e serve para um site ou arquivo só.
 - Se mais de um conjunto servir, vale o primeiro, do 1 ao 4.
-- Num programa sem conjunto, continua o que já estava em uso: as macros dele ainda respondem ali.
+- Num programa sem conjunto, volta o que estava em uso antes. Deixe esse sem programa: as macros dele respondem em qualquer lugar.
 - Se você trocar à mão, a sua escolha vale até mudar de janela.
 
 **Funciona em** é outra coisa: limita todas as macros, de qualquer conjunto, a um programa ou título de janela.
