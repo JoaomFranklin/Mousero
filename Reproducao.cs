@@ -129,7 +129,9 @@ class Player
             double begin = Clock.Now;
             foreach (var item in Plan.Build(now, 0))
             {
-                if (Clock.WaitUntil(begin + item.Ms, stop)) return true;
+                // passo que não envia nada só confere o dedo e o jogo: dormir basta, sem a espera ativa que garante a precisão dos outros
+                bool idle = item.Key == Keys.None && item.Dx == 0 && item.Dy == 0 && before + item.Cycle == cycles;
+                if (idle ? stop.WaitOne((int)Math.Max(0, begin + item.Ms - Clock.Now)) : Clock.WaitUntil(begin + item.Ms, stop)) return true;
                 if (trigger != Keys.None && !IsDown(trigger) && !(pulse && held.Count > 0)) return false; // pulso começado vai até o fim
                 double late = Clock.Now - begin - item.Ms;
                 string why = paused ? "pausado" : Problem();
@@ -151,7 +153,7 @@ class Player
                     Set(PlayState.Rodando);
                     begin += Clock.Now - from; // continua de onde parou, sem correr atrás do tempo perdido
                 }
-                else { Stats.Add(late); Interlocked.Exchange(ref lastJitterUs, (long)(Math.Abs(late) * 1000)); }
+                else if (!idle) { Stats.Add(late); Interlocked.Exchange(ref lastJitterUs, (long)(Math.Abs(late) * 1000)); }
 
                 if (item.Key != Keys.None)
                 {
