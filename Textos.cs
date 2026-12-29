@@ -140,7 +140,7 @@ static class T
         RedoFailed = "Não consegui refazer", NoRecording = "Este perfil não tem gravação para refazer.", MeasureFailed = "Não consegui medir", MeasureIgnored = "O mouse quase não se moveu. Segure a tecla e ande a distância conhecida.", Capture_ = "Não consegui encerrar a captura",
         CopyRecording = "A cópia ficou sem a gravação original", RemoveFailed = "Não consegui remover", RestoreFailed = "Não consegui desfazer", RenameFailed = "Não consegui renomear", ImportFailed = "Não consegui importar", ExportFailed = "Não consegui exportar";
     // aviso no jogo: aparece e some
-    public const string RecordingOn = "Gravação iniciada", MeasuringNow = "Medindo a sensibilidade";
+    public const string RecordingOn = "Gravação iniciada", MeasuringNow = "Medindo a sensibilidade", NextRound = "A mudança entra quando esta volta do movimento terminar.";
     public static string MacroIs(string name, bool on) { return Q(name) + (on ? " ligada" : " desligada"); }
     public static string ProfileStarted(string name) { return Q(name) + " iniciado"; }
     public static string ProfileStopped(string name, string why, bool neverStarted) { return Q(name) + (neverStarted ? " não começou" : " parado") + (why == "" ? "" : ": " + why); }

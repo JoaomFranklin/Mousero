@@ -22,6 +22,7 @@ class Player
     Thread thread;
     volatile bool paused;
     volatile string reason = "";
+    volatile Profile next, current; // o último pedido e o que está tocando; trocados inteiros, nunca editados
     volatile int state, cycles;
     long lastJitterUs;
 
@@ -33,10 +34,16 @@ class Player
     public double Drift { get; private set; }
     public bool Busy { get { return thread != null && thread.IsAlive; } }
 
+    public bool Pending { get { return Busy && next != current; } } // a mudança espera a volta terminar
+
+    // Já tocando: entra no começo da próxima volta; armado, na hora. Passe uma cópia, como em Start.
+    public void Change(Profile p) { next = p; }
+
     // p não pode mudar enquanto toca: passe uma cópia
     public void Start(Profile p)
     {
         Stop();
+        next = current = p;
         stop.Reset();
         paused = false; reason = ""; cycles = 0; Drift = 0;
         Interlocked.Exchange(ref lastJitterUs, 0);
@@ -70,15 +77,17 @@ class Player
             reason = Problem() ?? "";
             if (reason != "") return;
 
-            if (p.Modo != PlayMode.Segurar) { PlayOnce(p, Keys.None); return; }
-            var trigger = Config.KeyMap[p.Gatilho];
+            if (next.Modo != PlayMode.Segurar && PlayOnce(Keys.None)) return;
             while (true)
             {
+                current = next;
+                if (current.Modo != PlayMode.Segurar) return; // terminou, ou o modo mudou: os outros só começam pela tecla
+                var trigger = Config.KeyMap[current.Gatilho];
                 Set(paused ? PlayState.Pausado : PlayState.Armado);
                 if (stop.WaitOne(2)) return;
                 if (paused || !IsDown(trigger)) continue;
                 string why = Problem();
-                if (why == null) { reason = ""; if (PlayOnce(p, trigger)) return; }
+                if (why == null) { reason = ""; if (PlayOnce(trigger)) return; }
                 else reason = why;
                 Set(PlayState.Armado);
                 while (IsDown(trigger)) if (stop.WaitOne(2)) return; // só recomeça com um novo aperto
@@ -89,13 +98,14 @@ class Player
         {
             Set(PlayState.Parado);
             Log.Write(string.Format("sessão \"{0}\" {1}: ciclos={2} passos={3} jitter p50={4:0.00} p95={5:0.00} máx={6:0.00} ms desvio={7:0.00} px{8}",
-                p.Nome, p.Modo, cycles, Stats.Count, Stats.Percentile(0.5), Stats.Percentile(0.95), Stats.Max, Drift, reason == "" ? "" : " motivo: " + reason));
+                current.Nome, current.Modo, cycles, Stats.Count, Stats.Percentile(0.5), Stats.Percentile(0.95), Stats.Max, Drift, reason == "" ? "" : " motivo: " + reason));
         }
     }
 
     // true = mandaram parar
-    bool PlayOnce(Profile p, Keys trigger)
+    bool PlayOnce(Keys trigger)
     {
+        var p = current = next;
         var held = new HashSet<Keys>();
         int before = cycles;
         long sentX = 0, sentY = 0;
@@ -103,12 +113,21 @@ class Player
         try
         {
             Set(PlayState.Rodando);
-            var fires = p.Disparo == FireMode.Cadencia || pulse ? Config.KeyMap[p.BotaoDisparo] : Keys.None;
-            bool finger = pulse && fires == trigger; // o aperto do dedo já é o primeiro clique: repetir daria tiro duplo
-            if (!pulse && trigger != Keys.None && (fires == trigger || p.Disparo == FireMode.Gravado && p.Eventos.Any(e => e.Key == trigger)))
-                Key(trigger, false); // o dedo já segura o botão: solta antes de clicar
+            Func<bool> same = () => trigger != Keys.None && (p.Disparo == FireMode.Gravado ? p.Eventos.Any(e => e.Key == trigger) : p.Disparo != FireMode.Nenhum && Config.KeyMap[p.BotaoDisparo] == trigger);
+            bool finger = pulse && same(); // o aperto do dedo já é o primeiro clique: repetir daria tiro duplo
+            if (!pulse && same()) Key(trigger, false); // o dedo já segura o botão: solta antes de clicar
+            // chamado por Plan entre uma volta e outra, nesta mesma thread
+            Func<Profile> now = () =>
+            {
+                var n = next;
+                if (n == p) return p;
+                if (trigger == Keys.None && n.Modo == PlayMode.Segurar) return null; // passa a esperar o gatilho
+                p = current = n; pulse = p.Disparo == FireMode.Pulsos;
+                if (same() && !held.Contains(trigger)) Key(trigger, false);
+                return p;
+            };
             double begin = Clock.Now;
-            foreach (var item in Plan.Build(p, 0))
+            foreach (var item in Plan.Build(now, 0))
             {
                 if (Clock.WaitUntil(begin + item.Ms, stop)) return true;
                 if (trigger != Keys.None && !IsDown(trigger) && !(pulse && held.Count > 0)) return false; // pulso começado vai até o fim
