@@ -50,7 +50,7 @@ static class InterfaceTest
         foreach (float scale in only > 0 ? new[] { only / 100f } : new[] { 1f, 1.25f, 1.5f, 2f })
         {
             MainWindow.TestScale = scale;
-            string end = " a " + scale * 100 + "%", folder = images == null || images == "-" || scale != 1 ? null : images;
+            string end = " a " + scale * 100 + "%", folder = images == null || images == "-" || scale != 1 && only == 0 ? null : images;
             var path = Sample(Path.Combine(dir, "ui" + scale), false);
             using (var w = new MainWindow(path))
             {
