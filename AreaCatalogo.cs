@@ -21,6 +21,7 @@ class CatalogDesk : IDisposable
     string queuedName;
     public Func<bool> InGame;
     public Func<string, bool> Ask;
+    bool replaces; // a pergunta aberta fala em trocar algo do perfil: só essa pode ser calada
     public event Action Changed = () => { };
     public event Action<Tone, string> Said = (t, s) => { };
     public bool Syncing { get; private set; }
@@ -34,7 +35,7 @@ class CatalogDesk : IDisposable
         catalog = new Catalog(folder);
         Ask = text =>
         {
-            using (var d = new ReplaceDialog(text))
+            using (var d = new ReplaceDialog(text, replaces))
             {
                 if (d.ShowDialog(Form.ActiveForm) != DialogResult.Yes) return false;
                 if (d.Silent) { State.SemPergunta = true; catalog.SaveState(); }
@@ -122,7 +123,13 @@ class CatalogDesk : IDisposable
         bool taken = p == null && target.Fonte != null && target.Ligado;
         bool look = s.Kind == "crosshair";
         string question = taken ? T.Replace(target.Item ?? target.Nome, T.ScriptName(s)) : p == null && target.Fonte == null && HasOwn(target, look) ? T.ReplaceMine(target.Nome, T.ScriptName(s), look) : null;
-        if (question != null && !State.SemPergunta && !Ask(question)) return;
+        if (State.SemPergunta) question = null;
+        // a regra do jogo vai na mesma janela, uma vez por jogo
+        bool rule = p == null && T.RulePage(s.Game) != null && !State.RegrasVistas.Contains(s.Game);
+        replaces = question != null;
+        if (rule) question = T.GameRules(s.Game) + (replaces ? "\n\n" + question : "");
+        if (question != null && !Ask(question)) return;
+        if (rule) State.RegrasVistas.Add(s.Game); // gravado com o resto, abaixo
         string name = target.Nome, before = aim.TextOf(name);
         bool item = target.Fonte != null && target.Ligado && target.Antes != null;
         var next = Catalog.Build(s, Base(target));
@@ -322,13 +329,13 @@ class ReplaceDialog : Dialog
     readonly Toggle silent = new Toggle(T.SilentAsk, null);
     public bool Silent { get { return silent.Checked; } }
 
-    public ReplaceDialog(string text) : base(T.ReplaceTitle, 460, 60)
+    public ReplaceDialog(string text, bool canSilence = true) : base(T.ReplaceTitle, 460, 60)
     {
         TopMost = true;
         var option = new OptionLine(T.SilentAsk, T.SilentAskHelp, silent);
         int room = Theme.S(460 - 2 * Theme.Margin - 8);
-        ClientSize = new Size(ClientSize.Width, Draw.Height(text, Theme.Body, room) + option.HeightFor(room) + Theme.S(2 * Theme.Margin + 16 + Theme.Control + 24));
-        Body.Add(new Txt(text)); Body.Add(option, 16);
+        ClientSize = new Size(ClientSize.Width, Draw.Height(text, Theme.Body, room) + (canSilence ? option.HeightFor(room) + Theme.S(16) : 0) + Theme.S(2 * Theme.Margin + Theme.Control + 24));
+        Body.Add(new Txt(text)); if (canSilence) Body.Add(option, 16);
         var yes = Button(T.TurnOn, Look.Primary, () => DialogResult = DialogResult.Yes);
         Button(T.Cancel, Look.Secondary, () => DialogResult = DialogResult.Cancel);
         ActiveControl = yes; AcceptButton = yes;
@@ -733,6 +740,8 @@ class CatalogArea : AreaPane
         page.Add(new Txt(GameOf(s) + " · " + (s.Weapons[0] == "*" ? T.AnyWeapon : string.Join(", ", s.Weapons)), Theme.Small, Theme.Dim), 4);
         if (effect != null) page.Add(new Txt(effect));
         page.Add(new Txt(T.GameRules(s.Game), Theme.Small, Theme.Wait));
+        var rule = T.RulePage(s.Game);
+        if (rule != null) Link(rule[0], rule[1]);
         page.Group(T.WhatHappens);
         page.Add(new StepList(T.ScriptSteps(s)), 4);
         foreach (var x in new[] { new[] { T.WhenToUse, T.ScriptWhen(s) }, new[] { T.WhatNot, T.ScriptNot(s) } }) if (x[1] != "") { page.Group(x[0]); page.Add(new Txt(x[1]), 4); }
@@ -789,6 +798,7 @@ class CatalogArea : AreaPane
         }
         bool live = m.Tipo == Config.Sequence && m.Gatilho == Config.None && m.Modo != Config.Toggle;
         page.Add(new StepList(new[] { T.Enters(used, live, plannedSet == Config.AllLayers ? null : plannedSet) }.Concat(T.MacroUse(m, used)).ToArray()));
+        if (Catalog.Types(m)) page.Add(new Txt(a.For == "game" ? T.TypesGame : T.TypesProgram, null, Theme.Wait));
         string notes = (plannedSet == Config.AllLayers ? T.EverywhereNote : "") + (key.StartsWith("Mouse lateral") ? " " + T.SideNote : "") + (a.Process == "" ? "" : " " + T.InProgram(a.Process));
         if (notes != "") page.Add(new Txt(notes.Trim(), Theme.Small, Theme.Dim));
         page.Group(T.NotTested);
@@ -813,7 +823,7 @@ class CatalogArea : AreaPane
             try { OpenUrl(url); } catch (Exception e) { Window.Show(Tone.Error, T.Failed(T.OpenFailed, e.Message)); }
         }) { Ink = Theme.Signal, AccessibleDescription = url };
         Tip.Set(b, url);
-        page.Add(b, 4); page.Add(new Txt(T.ReadAt(read), Theme.Small, Theme.Dim), 0);
+        page.Add(b, 4); page.Add(new Txt(T.ReadAt(read), Theme.Small, Theme.Dim), 4);
     }
 
     // entra em Macros como a pessoa viu em "Ao adicionar"

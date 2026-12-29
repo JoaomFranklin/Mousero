@@ -55,6 +55,7 @@ class CatalogState
     public string Url = "", ETag, UrlDoETag, SincronizadoEm;
     public string Para = "";                     // último "Para" escolhido
     public bool SemPergunta;                     // a pessoa não quer mais ser perguntada ao trocar o perfil
+    public List<string> RegrasVistas = new List<string>(); // jogos cuja regra a pessoa já aceitou antes de ligar
     public Dictionary<string, string> Armas = new Dictionary<string, string>(); // macro -> item da última arma escolhida
     public Dictionary<string, ItemState> Itens = new Dictionary<string, ItemState>();
 }
@@ -176,6 +177,19 @@ class Catalog
         var held = new List<string>();
         foreach (var p in m.Passos) { if (p.Acao == Config.Down && !held.Contains(p.Tecla)) held.Add(p.Tecla); else if (p.Acao == Config.Up) held.Remove(p.Tecla); }
         return held;
+    }
+
+    // escreve palavras: cinco letras ou números soltos, sem Ctrl, Alt ou Win segurados. Sai em qualquer janela que estiver na frente
+    public static bool Types(MacroModel m)
+    {
+        int held = 0, letters = 0;
+        foreach (var p in m.Passos)
+        {
+            bool mod = p.Tecla == "Ctrl" || p.Tecla == "Alt" || p.Tecla == "Win";
+            if (mod && p.Acao == Config.Down) held++; else if (mod && p.Acao == Config.Up) held--;
+            else if (held == 0 && p.Acao == Config.Click && p.Tecla.Length == 1) letters++;
+        }
+        return letters >= 5;
     }
 
     static void ReadMacro(Script s, Dictionary<string, object> raw, List<string> errors)
@@ -433,7 +447,7 @@ class Catalog
         catch (Exception e) { Log.Write("catálogo: estado ilegível, recomeçando: " + e.Message); try { File.Copy(StatePath, StatePath + ".invalido", true); } catch (IOException) { } }
         State.Itens = State.Itens ?? new Dictionary<string, ItemState>();
         State.Url = State.Url ?? ""; State.Para = State.Para ?? "";
-        State.Armas = State.Armas ?? new Dictionary<string, string>();
+        State.Armas = State.Armas ?? new Dictionary<string, string>(); State.RegrasVistas = State.RegrasVistas ?? new List<string>();
     }
 
     public void SaveState()

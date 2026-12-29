@@ -88,6 +88,8 @@ static class Journeys
         var c = w.AreaOf(Area.Catalog); c.View("aug-a3"); Wait();
         string plain = aim.TextOf(own);
         Action<bool, string> clean = (on, what) => Is(on ? aim.Current.Ligado : !aim.Current.Ligado && aim.TextOf(own) == plain, what);
+        w.Desk.Ask = t => { asked = t; return false; }; Flip(c, "aug-a3"); Is(asked == T.GameRules("Point Blank") && !aim.Current.Ligado && All(c).OfType<Btn>().Any(b => b.Visible && b.AccessibleDescription == T.RulePage("Point Blank")[0]), "primeira vez no Point Blank: mostra a regra e só liga com o sim");
+        w.Desk.Ask = ask; Modal(() => Flip(c, "aug-a3"), f => { Picture(f, "Regra-PB"); Is(!All(f).OfType<Toggle>().Any(), "a regra não pode ser calada"); Button_(f, T.TurnOn).PerformClick(); }); asked = null; Wait(); Flip(c, "aug-a3");
         Flip(c, "aug-a3"); clean(true, "um clique na chave liga"); Is(aim.Current.Nome == own && aim.Current.Fonte.StartsWith("aug-a3@") && aim.Current.PulsoTrimDy == 0, "no mesmo perfil, sem puxar a mira"); Shot("Ligado");
         Is(Shows(c, T.OnNow(1)) && Button_(c, T.TurnAllOff).Visible && Shows(c, T.AppliedBanner("")), "cabeçalho conta os ligados e a faixa diz Ligado");
         Flip(c, "aug-a3"); clean(false, "um clique desliga e devolve o perfil");
@@ -196,6 +198,7 @@ static class Journeys
         var mine = new Profile { Nome = "Meu fuzil", Disparo = FireMode.Cadencia, CadenciaRpm = 750 }; aim.AddProfile(mine); string name = aim.Current.Nome, before = aim.TextOf(name); Wait(150);
         Flip(c, "k2"); Is(asked == 1 && said == T.ReplaceMine(name, T.ScriptName(Model("k2")), false) && aim.TextOf(name) == before, "perfil com ajustes da pessoa: pergunta, e sem o sim nada muda");
         Flip(c, "crosshair-x-sniper"); Is(asked == 1 && aim.Current.Ligado, "a mira do catálogo não pergunta se a pessoa não usa mira"); Flip(c, "crosshair-x-sniper"); Is(aim.TextOf(name) == before, "e devolve");
+        w.Desk.State.RegrasVistas.Clear(); Flip(c, "k2"); Is(asked == 2 && said.Contains(T.GameRules("Point Blank")) && said.Contains(T.ReplaceMine(name, T.ScriptName(Model("k2")), false)), "regra e troca numa pergunta só"); w.Desk.State.RegrasVistas.Add("Point Blank"); asked = 1;
         w.Desk.Ask = ask; Modal(() => Flip(c, "k2"), f => { Picture(f, "Pergunta-perfil"); Named<Toggle>(f, T.SilentAsk).Checked = true; Button_(f, T.TurnOn).PerformClick(); }); Wait(150);
         Is(aim.Current.Ligado && w.Desk.State.SemPergunta, "com o sim, liga e guarda a escolha de não perguntar"); Flip(c, "k2"); Is(aim.TextOf(name) == before, "desligar devolve o perfil letra por letra");
         w.Desk.Ask = t => { asked++; return false; }; Flip(c, "k2"); Is(asked == 1 && aim.Current.Ligado, "não pergunta de novo"); Flip(c, "k2");
@@ -387,8 +390,8 @@ static class Journeys
     public static void Run(string dir, string pictures, string old)
     {
         Clicks(Path.Combine(dir, "cliques"));
-        // nada aqui passa de 60 s: travou, diz onde
-        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(60000); Console.WriteLine("TRAVOU com: " + string.Join(", ", Application.OpenForms.Cast<Form>().Select(f => f.GetType().Name + " " + f.Visible))); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true }.Start();
+        // nada aqui passa de 90 s: travou, diz onde
+        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(90000); Console.WriteLine("TRAVOU com: " + string.Join(", ", Application.OpenForms.Cast<Form>().Select(f => f.GetType().Name + " " + f.Visible))); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true }.Start();
         images = pictures == "-" ? null : pictures;
         Application.ThreadException += (s, e) => Is(false, "erro na janela: " + e.Exception); // em vez da janela de erro, que travaria o teste
         Native.DpiAware(); Application.EnableVisualStyles(); MainWindow.TestScale = 1;

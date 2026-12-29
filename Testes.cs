@@ -518,6 +518,8 @@ static class AimTest
             Assert(why(e => ((Dictionary<string, object>)((System.Collections.IList)sub(e, "about")["sources"])[0])["url"] = bad).Contains("https"), "endereço recusado: " + bad);
         Assert(why(e => sub(e, "about")["sources"] = new object[0]).Contains("fontes") && why(e => sub(sub(e, "about"), "rule")["verdict"] = "proibido").Contains("proibido"), "sem fonte ou com macro proibida não entra");
         Assert(why(e => sub(sub(e, "about"), "rule")["verdict"] = "sem regra encontrada").Contains("jogo online") && why(e => { sub(sub(e, "about"), "rule")["verdict"] = "sem regra encontrada"; sub(e, "about")["online"] = false; }) == "" && why(e => sub(e, "about").Remove("rule")).Contains("jogo online"), "jogo online só com regra que permita");
+        Assert(macros.Where(s => Catalog.Types(s.Macro)).Any(s => s.Id == "poe-refugio") && !Catalog.Types(macros.First(s => s.Id == "terraria-pocoes").Macro), "sabe quais digitam texto");
+        Console.WriteLine("digitam texto: " + string.Join(", ", macros.Where(s => Catalog.Types(s.Macro)).Select(s => s.Id)));
         var made = Catalog.Read(Files.FromJson<object>(Ready), false, new List<string>());
         Assert(made.Macro.Nome == "Exemplo" && T.ScriptSteps(made).SequenceEqual(new[] { "Aperta {Ctrl} + {Shift} + {V} e espera 200 ms.", "Aperta {Enter}." }) && made.Game == "Jogo X" && CatalogDesk.Score(made, "jogo x") > 0, "macro pronta lida: " + string.Join(" ", T.ScriptSteps(made)));
         var k2 = (Dictionary<string, object>)Files.FromJson<object>(Item("k2", "1.0.0", null)); k2["about"] = new Dictionary<string, object>(); var said = new List<string>(); Catalog.Read(k2, false, said);

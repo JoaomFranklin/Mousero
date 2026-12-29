@@ -29,12 +29,16 @@ function Converter-Item($item) {
     if ($fontes.Count -eq 0) { throw 'sem fonte' }
     foreach ($campo in 'id', 'nome', 'alvo', 'paraQueServe', 'quandoUsar', 'oQueNaoFaz', 'requisitos', 'naoTestado') { if ((Texto $item $campo) -eq '') { throw "falta $campo" } }
     if ((Texto $item 'nome').Length -gt 45) { throw 'nome com mais de 45 letras' }
-    if ((Texto $item 'alvo').Length -gt 40 -or (Texto $item 'alvo').Contains(':')) { throw 'alvo com mais de 40 letras ou com dois-pontos' }
+    # "Minecraft (mundo próprio)": o que está entre parênteses vai para a versão; o programa separa os dois por ": "
+    $alvo = (Texto $item 'alvo').Replace(':', ''); $versao = Texto $item 'versaoOuData'
+    if ($alvo -match '^(.+?) \((.+)\)$') { $alvo = $Matches[1]; $versao = $Matches[2] + ', ' + $versao }
+    if ($alvo.Length -gt 40) { throw 'alvo com mais de 40 letras' }
+    if ($alvo -match '^(Point ?Blank|PB)') { throw 'a Zepetto proíbe macros' }
     $tipo = @{ jogo = 'game'; programa = 'program'; plataforma = 'platform' }[(Texto $item 'tipoDeAlvo')]
     if (-not $tipo) { throw 'tipoDeAlvo desconhecido' }
     if ((Texto $item 'id').StartsWith('acesso-')) { $tipo = 'access' }
-    # jogo conta como online, a menos que a pesquisa diga "online": false
-    $online = $tipo -eq 'game' -and -not ($item.ContainsKey('online') -and $item['online'] -eq $false)
+    # jogo conta como online, a menos que a pesquisa declare no resumo da regra que o item é só para um jogador
+    $online = $tipo -eq 'game' -and -not ($item['regras'] -and (Texto $item['regras'] 'resumo') -like '*só para jogo de uma pessoa*')
     $lidos = @($fontes | ForEach-Object { Texto $_ 'lidoEm' } | Sort-Object)
 
     $sobre = Novo-Mapa
@@ -55,8 +59,8 @@ function Converter-Item($item) {
     $novo = Novo-Mapa
     $novo['schema'] = 1; $novo['id'] = Texto $item 'id'; $novo['version'] = '1.0.0'; $novo['name'] = Texto $item 'nome'; $novo['kind'] = 'macro'; $novo['class'] = 'any'; $novo['weapons'] = @('*')
     $novo['requiresCalibration'] = $false; $novo['confidence'] = Texto $item 'confianca'; $novo['hotkeyHint'] = Texto $item['macro'] 'Ligar'
-    $novo['mechanism'] = Texto $item 'paraQueServe'; $novo['params'] = $item['macro']; $novo['about'] = $sobre; $novo['notes'] = ''
-    $novo['minEngine'] = $minimo; $novo['gameBuild'] = (Texto $item 'alvo') + ': ' + (Texto $item 'versaoOuData'); $novo['verifiedAt'] = $lidos[-1]
+    $novo['mechanism'] = Texto $item 'paraQueServe'; $novo['params'] = $item['macro']; $novo['about'] = $sobre; $novo['notes'] = Texto $item 'nomeNaComunidade' # só para a busca
+    $novo['minEngine'] = $minimo; $novo['gameBuild'] = $alvo + ': ' + $versao; $novo['verifiedAt'] = $lidos[-1]
     $novo['author'] = 'mousero'; $novo['license'] = 'CC0-1.0'
     $mudanca = Novo-Mapa; $mudanca['v'] = '1.0.0'; $mudanca['d'] = 'versao inicial'; $novo['changelog'] = @($mudanca)
     # ida e volta: o texto que vai para o arquivo é o que o programa confere
