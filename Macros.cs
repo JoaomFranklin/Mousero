@@ -13,11 +13,13 @@ class MacroHost
 {
     const int TapMs = 200; // aperto do mouse mais curto que isto é um clique normal, a macro não interfere
     public const int LongMs = 500; // toque longo; o padrão de "segurar a letra" do Quick Accent, da Microsoft (learn.microsoft.com/windows/powertoys/quick-accent)
+    public const int FastMs = 10, SlowMs = 250; // com nada ligado nem rodando, o relógio só serve ao conjunto automático; um aperto o acelera
+    volatile bool slow;
     readonly string path;
     public readonly DataSet Ds;
     public readonly DataRow Settings;
     public readonly AimHost Aim;
-    readonly Timer timer = new Timer { Interval = 10 };
+    readonly Timer timer = new Timer { Interval = FastMs };
     readonly Dictionary<int, Runner> running = new Dictionary<int, Runner>();
     readonly HashSet<int> armed = new HashSet<int>(); // ligadas: de mouse com gatilho, ou de passos em Liga/desliga; mudar só por Arm
     readonly HashSet<int> again = new HashSet<int>(); // por momentos: apertada de novo antes de acabar os passos de soltar
@@ -54,14 +56,30 @@ class MacroHost
         timer.Tick += (s, e) => Poll();
     }
 
-    public void Start() { Input.Start(); timer.Start(); }
+    public void Start()
+    {
+        var ui = System.Threading.SynchronizationContext.Current;
+        Input.Woke = () => { if (slow) ui.Post(o => Hurry(), null); };
+        Input.Start(); timer.Start();
+    }
+
+    public int Pace { get { return timer.Interval; } }
+    void Hurry() { slow = false; if (timer.Interval != FastMs) timer.Interval = FastMs; }
+
+    void Rest()
+    {
+        if (slow) return;
+        timer.Interval = SlowMs; slow = true;
+        System.Threading.Thread.MemoryBarrier();
+        if (Input.Waiting) Hurry(); // apertaram bem no meio
+    }
 
     public IEnumerable<DataRow> Rows { get { return Ds.Tables["macro"].Rows.Cast<DataRow>().Where(r => r.RowState != DataRowState.Deleted && r.RowState != DataRowState.Detached); } }
     static bool Alive(DataRow m) { return m != null && m.RowState != DataRowState.Detached && m.RowState != DataRowState.Deleted; }
 
     void Save()
     {
-        stale = replan = true;
+        stale = replan = true; Hurry();
         if (loading) return;
         try { Config.Save(Ds, path); }
         catch (Exception e) { Said(Tone.Error, T.Failed(T.SaveSettings, e.Message)); }
@@ -339,7 +357,7 @@ class MacroHost
             if (Any && pressed.Contains(Aim.Settings.Panico)) { StopAll(); Said(Tone.Info, T.AllStopped); Aim.Flash(T.AllStopped); } // as macros agem em qualquer programa; parar também
             foreach (var layer in Config.Layers) if (pressed.Contains((string)Settings["Atalho" + layer])) UseSet(layer);
         }
-        if (pressed.Count > 0 || armed.Count > 0 || pressing.Count > 0 || again.Count > 0 || Busy)
+        if (pressed.Count > 0 || Working)
         {
             DataRow[] all = rows; int[] id = ids; // uma pergunta na tela pode deixar entrar outra volta no meio desta
             for (int i = 0; i < all.Length; i++)
@@ -350,11 +368,14 @@ class MacroHost
             }
             if (!programOk) foreach (var r in running.Values) if (r.Alive) r.Stop();
         }
+        if (!Working) Rest(); else if (slow) Hurry();
         if (!replan) return;
         replan = false;
         instead = programOk ? Rows.Where(m => InGameOnly(m) && (string)m["Modo"] == Config.Instead && armed.Contains((int)m["id"]) && InLayer(m) && Missing(m) == null)
             .GroupBy(TriggerOf).ToDictionary(g => g.Key, g => g.SelectMany(Config.Steps).Select(s => s.Key).Where(k => k != g.Key).Distinct().ToArray()) : new Dictionary<Keys, Keys[]>();
     }
+
+    bool Working { get { return armed.Count > 0 || pressing.Count > 0 || again.Count > 0 || Busy; } }
 
     void UseSet(string layer) { Settings["Camada"] = layer; Aim.Flash(T.InUse(T.SetName(layer))); }
 
@@ -497,7 +518,7 @@ class MacroHost
     bool IsAlive(int id) { Runner r; return running.TryGetValue(id, out r) && r.Alive; }
     void StopRunner(int id) { again.Remove(id); if (IsAlive(id)) running[id].Stop(); }
     void Release(int id) { if (IsAlive(id)) running[id].Release(); }
-    void Arm(int id, bool on) { if (on ? armed.Add(id) : armed.Remove(id)) replan = true; }
+    void Arm(int id, bool on) { if (on ? armed.Add(id) : armed.Remove(id)) replan = true; if (on) Hurry(); }
 
     // ligada (mesmo esperando segurar, ou em pausa) ou rodando
     bool IsOn(DataRow m)
@@ -545,7 +566,7 @@ class MacroHost
     public void Shutdown()
     {
         rearm = new int[0]; StopRecording();
-        timer.Stop();
+        timer.Stop(); Input.Woke = null;
         Save();
         StopAll();
         Aim.Shutdown();

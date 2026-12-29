@@ -85,6 +85,9 @@ static class Input
     // houve algum aperto desde a última pergunta? Sem isto o Poll varreria todas as teclas a cada volta
     public static bool AnyPress() { if (!any) return false; any = false; return true; }
 
+    public static bool Waiting { get { return any; } }
+    public static volatile Action Woke; // na thread do gancho, a cada aperto
+
     // o último aperto veio logo depois do anterior, no tempo de clique duplo do Windows; o terceiro começa outra conta
     public static bool Twice(Keys k) { lock (down) return twice[(int)k]; }
 
@@ -107,6 +110,8 @@ static class Input
             }
             down[(int)k] = isDown;
         }
+        var woke = Woke;
+        if (isDown && woke != null) woke();
         var listener = Listener;
         // clicar nos botões deste programa não entra na gravação
         if (listener != null && !(isDown && Config.IsMouse(k) && Control.FromHandle(WindowFromPoint(Cursor.Position)) != null)) listener(k, isDown);
@@ -740,6 +745,24 @@ static class SelfTest
         b.End();
     }
 
+    // com tudo parado o relógio quase não acorda; a tecla o acorda na hora
+    static void Pace(string file)
+    {
+        var b = new Bench(file); var h = b.Host; bool isolated = Native.Isolated; Native.Isolated = true;
+        Action<int> pump = ms => { double end = Clock.Now + ms; do { Application.DoEvents(); Thread.Sleep(2); } while (Clock.Now < end); };
+        try
+        {
+            var m = b.Make(Config.Once, "Num 5", Config.None, "A"); h.Start(); pump(400);
+            Assert(h.Pace == MacroHost.SlowMs, "parado, relógio lento"); 
+            for (int i = 0; i < 8; i++) { Key(Keys.NumPad5, true); pump(110 + 13 * i); Key(Keys.NumPad5, false); Assert(b.Took() == "A+ A-", "a tecla acorda antes da volta lenta, aperto " + i); pump(60); }
+            pump(100); Assert(h.Pace == MacroHost.SlowMs, "e ele volta a descansar");
+            h.Set(m, "Gatilho", "Num 6"); h.Switch(m, true); Assert(h.Pace == MacroHost.FastMs, "macro ligada, relógio rápido"); pump(400); Assert(h.Pace == MacroHost.FastMs, "enquanto estiver ligada");
+            h.Switch(m, false); pump(100); Assert(h.Pace == MacroHost.SlowMs, "desligada, descansa");
+        }
+        finally { Native.Isolated = isolated; }
+        b.End(); Assert(Input.Woke == null, "ao fechar, o gancho não chama mais ninguém");
+    }
+
     static void AutoSet(string file)
     {
         var b = new Bench(file); var h = b.Host; string name = "", title = "";
@@ -946,6 +969,7 @@ static class SelfTest
             Taps(Path.Combine(dir, "toques", "config.xml"));
             WheelKeys(Path.Combine(dir, "roda", "config.xml"));
             Moments(Path.Combine(dir, "momentos", "config.xml"));
+            Pace(Path.Combine(dir, "ritmo", "config.xml"));
             AutoSet(Path.Combine(dir, "conjunto", "config.xml"));
             Editing(Path.Combine(dir, "passos", "config.xml"));
             Cost(Path.Combine(dir, "custo", "config.xml"));
