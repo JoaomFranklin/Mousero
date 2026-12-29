@@ -122,6 +122,7 @@ static class InterfaceTest
                 d.Show();
                 if (f.Key.EndsWith("lista")) d.Controls.Cast<Control>().SelectMany(c => c.Controls.Cast<Control>()).OfType<Btn>().First(b => b.Text == T.FromList).PerformClick();
                 Look(d, f.Key, end, folder);
+                if (f.Key == "Janela-importar-perfil") { var t = All(d).OfType<Table>().Single(); if (t.GetRowDisplayRectangle(t.Chosen, true).Height < t.RowTemplate.Height) Bad("linha escolhida fora da vista", f.Key + end); }
                 if (d is CalibratorForm) ((CalibratorForm)d).Shutdown();
             }
 

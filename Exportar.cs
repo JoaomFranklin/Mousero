@@ -309,6 +309,9 @@ class BundleDialog : Dialog
         Refresh_();
     }
 
+    // a macro que já vem marcada pode estar no fim da lista
+    protected override void OnShown(EventArgs e) { base.OnShown(e); if (table.Chosen >= table.DisplayedRowCount(false)) table.FirstDisplayedScrollingRowIndex = table.Chosen; }
+
     void Flip(int row) { if (items[row].Problem != null) return; items[row].On = !items[row].On; Refresh_(); }
 
     string KeyOf(Bundle.Item i) { return i.Macro == null || Importing && (bare.Checked || clash.ContainsKey(i)) ? Config.None : i.Macro.Ligar; }
