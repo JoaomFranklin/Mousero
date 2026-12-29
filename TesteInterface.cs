@@ -23,6 +23,8 @@ static class InterfaceTest
         Config.AddStep(ds, swap["id"], "3", Config.Click, 25, 50); Config.AddStep(ds, swap["id"], "1", Config.Click, 25, 60); Config.AddStep(ds, swap["id"], "Mouse esquerdo", Config.Click, 30, 0);
         var reload = Config.AddMacro(ds, Config.Sequence, "Recarregar e trocar"); reload["Ligar"] = "F9"; Config.AddStep(ds, reload["id"], "R", Config.Click, 30, 100);
         var other = Config.AddMacro(ds, Config.Sequence, "Outra arma"); other["Ligar"] = "Ctrl+2"; other["Camada"] = "2"; Config.AddStep(ds, other["id"], "2", Config.Click, 30, 100);
+        var phases = Config.AddMacro(ds, Config.Sequence, "Três momentos"); phases["Ligar"] = "F10"; phases["Modo"] = Config.ByPhase; Config.AddStep(ds, phases["id"], "Shift", Config.Down, 30, 100); Config.AddStep(ds, phases["id"], "Mouse esquerdo", Config.Click, 30, 100)["Fase"] = Config.PhaseHold; Config.AddStep(ds, phases["id"], "Shift", Config.Up, 30, 0)["Fase"] = Config.PhaseUp;
+        var twice = Config.AddMacro(ds, Config.Sequence, "Dois toques"); twice["Toque"] = Config.TapDouble; twice["Vezes"] = 12; Config.AddStep(ds, twice["id"], "R", Config.Click, 30, 100);
         Config.Save(ds, path);
         var p = new Profile { Nome = "Fuzil", Disparo = FireMode.Cadencia, MiraLigada = true, MiraEstilo = CrosshairStyle.Cruz, MiraEspessura = 2, MiraCorHex = "#00FF41" };
         double[] xs = { 0, 0.4, 1.2, 1.6, 1.8, 1.1, -0.6, -2.6, -4, -4.8, -3.8, -1.2, 2, 5.6, 7.8, 7.4, 5, 1, -4.7 };
@@ -96,7 +98,7 @@ static class InterfaceTest
         var some = Config.KeyMap.Keys.Where(k => k != "Esc").ToList();
         Field name;
         var forms = new Dictionary<string, Func<Form>> {
-            { "Janela-conjuntos", () => new SetShortcuts(w.Host) }, { "Janela-programa", () => new WhereDialog(w.Host) },
+            { "Janela-conjuntos", () => new SetShortcuts(w.Host) }, { "Janela-conjuntos-sozinho", () => { w.Host.Settings["ConjuntoSozinho"] = true; w.Host.Settings["Programa1"] = "EXCEL"; w.Host.Settings["Titulo1"] = "Pasta1"; return new SetShortcuts(w.Host); } }, { "Janela-programa", () => new WhereDialog(w.Host) },
             { "Janela-tecla", () => new KeyDialog(T.TurnOn, Config.Shortcuts, "Ctrl+F6") }, { "Janela-tecla-lista", () => new KeyDialog(T.WhileHolding, some, "Mouse esquerdo") },
             { "Janela-cadencia", () => { var c = new CalibratorForm(w.Host.Aim, w.Host.Aim.Settings, () => { }, () => null); c.Fill(); return c; } },
             { "Janela-sensibilidade", () => { Windows_.Open = () => new List<Windows_.Item>(); var c = new SensForm(w.Host.Aim); c.Fill(null); return c; } },
