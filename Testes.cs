@@ -39,6 +39,7 @@ static class AimTest
     public static void Run(string dir, string part)
     {
         if (part == null || part == "motor") { Motor(dir); Store(dir); }
+        if (part == null || part == "motor" || part == "arquivo") BundleTest.Run(Path.Combine(dir, "arquivo"));
         if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
         if (part == null || part == "cadencia") { Turns(); Conflict(); Pulses(); Ammo(); Calibrate(); }
