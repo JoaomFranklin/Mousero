@@ -21,6 +21,8 @@ static class T
     public static string Removed(string name) { return "Perfil " + Q(name) + " removido."; }
     public static string RemovedShe(string name) { return "Macro " + Q(name) + " removida."; }
     public static string StepRemoved(int n) { return "Passo " + n + " removido."; }
+    public static string StepsChanged(int n) { return Many(n, "passo alterado", "passos alterados") + "."; }
+    public static string StepsMoved(int n) { return Many(n, "passo mudou", "passos mudaram") + " de lugar."; }
     public static string Undone(string what) { return "Desfeito: " + char.ToLower(what[0]) + what.Substring(1); }
     public const string UseWhole = "Use um número inteiro, como 100.", UseNumber = "Use um número, como 1,5.", UseColor = "Use um código como #00FF41.";
     public static string UseBetween(string a, string b) { return "Use um número entre " + a + " e " + b + "."; }

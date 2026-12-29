@@ -141,13 +141,40 @@ class MacroHost
         Undo.Push(T.StepRemoved(number), () => { if (Rows.Any(r => Equals(r["id"], row[Ds.Tables["passo"].Columns["macro"].Ordinal]))) Together(() => Ds.Tables["passo"].Rows.Add(row)); });
     }
 
-    public bool MoveStep(DataRow m, int from, int delta)
+    // o mesmo valor em vários passos: uma gravação, um Desfazer
+    public void SetSteps(IEnumerable<DataRow> passos, string campo, object valor)
     {
-        var steps = Config.StepRows(m).ToList();
-        int to = from + delta;
-        if (from < 0 || to < 0 || from >= steps.Count || to >= steps.Count) return false;
-        Together(() => { foreach (var c in new[] { "Tecla", "Acao", "Segurar", "Esperar" }) { var t = steps[from][c]; steps[from][c] = steps[to][c]; steps[to][c] = t; } });
+        var old = passos.Where(s => Alive(s) && !Equals(s[campo], valor)).ToDictionary(s => (int)s["id"], s => s[campo]);
+        if (old.Count == 0) return;
+        Action<Func<int, object>> put = value => Together(() => { foreach (int id in old.Keys) { var s = Ds.Tables["passo"].Rows.Find(id); if (s != null) s[campo] = value(id); } });
+        put(id => valor);
+        Undo.Push(T.StepsChanged(old.Count), () => put(id => old[id]));
+    }
+
+    public bool MoveStep(DataRow m, int from, int delta) { return MoveSteps(m, new[] { from }, delta > 0 ? from + delta + 1 : from + delta); }
+
+    // para: onde o bloco entra na lista de agora, de 0 (antes do primeiro) ao total de passos (depois do último). false = nada mudou de lugar
+    public bool MoveSteps(DataRow macro, int[] de, int para)
+    {
+        var steps = Config.StepRows(macro).ToList();
+        if (para < 0 || para > steps.Count || de.Any(i => i < 0 || i >= steps.Count)) return false;
+        var all = Enumerable.Range(0, steps.Count);
+        var order = all.Where(i => i < para && !de.Contains(i)).Concat(all.Where(de.Contains)).Concat(all.Where(i => i >= para && !de.Contains(i))).ToArray(); // quem fica em cada lugar
+        if (order.SequenceEqual(all)) return false;
+        var ids = steps.Select(s => (int)s["id"]).ToArray(); // a ordem é a do id: troca-se o conteúdo, não a linha
+        Shuffle(ids, order);
+        Undo.Push(T.StepsMoved(de.Distinct().Count()), () => Shuffle(ids, all.Select(i => Array.IndexOf(order, i)).ToArray()));
         return true;
+    }
+
+    void Shuffle(int[] ids, int[] order)
+    {
+        var t = Ds.Tables["passo"];
+        var rows = ids.Select(id => t.Rows.Find(id)).ToArray();
+        if (rows.Contains(null)) return; // a macro já não existe
+        var fields = t.Columns.Cast<DataColumn>().Where(c => c.ColumnName != "id" && c.ColumnName != "macro").ToList();
+        var old = rows.Select(r => fields.Select(f => r[f]).ToArray()).ToArray();
+        Together(() => { for (int i = 0; i < rows.Length; i++) for (int f = 0; f < fields.Count; f++) rows[i][fields[f]] = old[order[i]][f]; });
     }
 
     // ---- gravação de passos ----
