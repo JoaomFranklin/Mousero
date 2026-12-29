@@ -123,7 +123,7 @@ static class Input
         return now;
     }
 
-    static IntPtr OnMouse(int code, IntPtr msg, IntPtr data)
+    public static IntPtr OnMouse(int code, IntPtr msg, IntPtr data)
     {
         int m = (int)msg;
         bool swallow = false;
@@ -174,7 +174,7 @@ static class Input
         return true;
     }
 
-    static IntPtr OnKey(int code, IntPtr msg, IntPtr data)
+    public static IntPtr OnKey(int code, IntPtr msg, IntPtr data)
     {
         if (code >= 0)
         {
@@ -524,6 +524,51 @@ static class SelfTest
         host.Shutdown(); Input.Replace = null;
     }
 
+    // como o Windows entrega ao gancho; devolve true se o aperto foi engolido
+    static readonly IntPtr hookData = Marshal.AllocHGlobal(40);
+    static bool Mouse(int msg, int data)
+    {
+        for (int i = 0; i < 40; i += 4) Marshal.WriteInt32(hookData, i, 0);
+        Marshal.WriteInt32(hookData, 8, data << 16);
+        return Input.OnMouse(0, (IntPtr)msg, hookData) == (IntPtr)1;
+    }
+    static void Key(Keys k, bool down)
+    {
+        for (int i = 0; i < 40; i += 4) Marshal.WriteInt32(hookData, i, 0);
+        Marshal.WriteInt32(hookData, 0, (int)k); Marshal.WriteInt32(hookData, 8, down ? 0 : 0x80);
+        Input.OnKey(0, (IntPtr)(down ? 0x100 : 0x101), hookData);
+    }
+
+    // microssegundos e bytes por volta do Poll e por evento do gancho, com 30 macros
+    static void Cost(string file)
+    {
+        AppDomain.MonitoringIsEnabled = true;
+        Runner.Send = (k, d) => { };
+        var host = new MacroHost(file); host.OwnWindow = () => false;
+        for (int i = 0; i < 30; i++) { var x = host.Add(i % 2 == 0 ? Config.Sequence : Config.Mouse); host.Set(x, "Ligar", "Ctrl+" + (char)('A' + i % 26)); if (i % 2 == 1) host.Set(x, "Gatilho", "Num " + i % 10); }
+        Func<Action, double[]> measure = act =>
+        {
+            for (int i = 0; i < 500; i++) act();
+            GC.Collect(); GC.WaitForPendingFinalizers();
+            const int N = 5000; var best = double.MaxValue; long before = AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize;
+            for (int r = 0; r < 5; r++) { double t = Clock.Now; for (int i = 0; i < N; i++) act(); best = Math.Min(best, (Clock.Now - t) * 1000 / N); }
+            return new[] { best, (AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize - before) / (5.0 * N) };
+        };
+        Func<string, Action, double[]> show = (what, act) => { var r = measure(act); Console.WriteLine("custo: " + what + ": " + r[0].ToString("0.00") + " us, " + r[1].ToString("0") + " bytes"); return r; };
+        show("Poll parado", host.Poll);
+        var hold = host.Rows.First(m => (string)m["Tipo"] == Config.Mouse && (string)m["Gatilho"] == "Num 3");
+        host.Switch(hold, true); show("Poll com uma ligada", host.Poll);
+        host.Set(hold, "Gatilho", Config.None); host.Switch(hold, true); host.Poll(); show("Poll com uma rodando", host.Poll);
+        host.Settings["Titulo"] = "jogo"; show("Poll rodando, com filtro de titulo", host.Poll);
+        host.Settings["Titulo"] = ""; host.StopAll();
+        bool down = false;
+        show("Poll com tecla apertada", () => { down = !down; Input.Set(Keys.B, down); host.Poll(); });
+        show("gancho, mover o mouse", () => Input.OnMouse(0, (IntPtr)0x200, hookData));
+        show("gancho, botao", () => { down = !down; Mouse(down ? 0x207 : 0x208, 0); });
+        show("gancho, tecla", () => { down = !down; Key(Keys.C, down); });
+        host.Shutdown(); Input.Replace = null;
+    }
+
     static InputEvent Ev(Keys k, bool down, long ms) { return new InputEvent { Key = k, Down = down, Ms = ms }; }
 
     public static int Run(string part) // macros, motor, tela, catalogo ou cadencia; null = tudo
@@ -535,6 +580,7 @@ static class SelfTest
             Directory.CreateDirectory(dir);
             if (part == "percursos") { var more = Environment.GetCommandLineArgs().SkipWhile(x => x != "percursos").Skip(1).ToList(); Journeys.Run(dir, more.FirstOrDefault() ?? "-", more.Count > 1 ? more[1] : null); Console.WriteLine("OK"); return 0; }
             if (part == "interface") { var more = Environment.GetCommandLineArgs().SkipWhile(x => x != "interface").Skip(1).ToList(); InterfaceTest.Run(dir, more.FirstOrDefault(), more.Count > 1 ? int.Parse(more[1]) : 0); Console.WriteLine("OK"); return 0; }
+            if (part == "custo") { Cost(Path.Combine(dir, "custo", "config.xml")); Console.WriteLine("OK"); return 0; }
             if (part != null && part != "macros") { AimTest.Run(dir, part); Console.WriteLine("OK"); return 0; }
             var file = Path.Combine(dir, "c.xml");
             string warning;

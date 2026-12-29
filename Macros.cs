@@ -132,13 +132,17 @@ class MacroHost
 
     public void SetStep(DataRow s, string field, object value) { if (Alive(s) && !Equals(s[field], value)) Together(() => s[field] = value); }
 
-    public void RemoveStep(DataRow s)
+    public void RemoveStep(DataRow s) { RemoveSteps(new[] { s }); }
+
+    public void RemoveSteps(IEnumerable<DataRow> passos)
     {
-        if (!Alive(s)) return;
-        var row = s.ItemArray;
-        int number = Config.StepRows(s.GetParentRow("passos")).ToList().IndexOf(s) + 1;
-        Together(s.Delete);
-        Undo.Push(T.StepRemoved(number), () => { if (Rows.Any(r => Equals(r["id"], row[Ds.Tables["passo"].Columns["macro"].Ordinal]))) Together(() => Ds.Tables["passo"].Rows.Add(row)); });
+        var gone = passos.Where(Alive).ToList();
+        if (gone.Count == 0) return;
+        var rows = gone.Select(s => s.ItemArray).ToList();
+        string what = gone.Count == 1 ? T.StepRemoved(Config.StepRows(gone[0].GetParentRow("passos")).ToList().IndexOf(gone[0]) + 1) : T.StepsRemoved(gone.Count);
+        Together(() => { foreach (var s in gone) s.Delete(); });
+        int macro = Ds.Tables["passo"].Columns["macro"].Ordinal;
+        Undo.Push(what, () => Together(() => { foreach (var row in rows) if (Rows.Any(r => Equals(r["id"], row[macro]))) Ds.Tables["passo"].Rows.Add(row); }));
     }
 
     // o mesmo valor em vários passos: uma gravação, um Desfazer
@@ -153,28 +157,37 @@ class MacroHost
 
     public bool MoveStep(DataRow m, int from, int delta) { return MoveSteps(m, new[] { from }, delta > 0 ? from + delta + 1 : from + delta); }
 
-    // para: onde o bloco entra na lista de agora, de 0 (antes do primeiro) ao total de passos (depois do último). false = nada mudou de lugar
-    public bool MoveSteps(DataRow macro, int[] de, int para)
+    // para: antes de qual passo da lista de agora o bloco entra, de 0 ao total de passos (no fim); fase: o momento que os levados passam a ter. false = nada mudou
+    public bool MoveSteps(DataRow macro, int[] de, int para, string fase = null)
     {
         var steps = Config.StepRows(macro).ToList();
         if (para < 0 || para > steps.Count || de.Any(i => i < 0 || i >= steps.Count)) return false;
         var all = Enumerable.Range(0, steps.Count);
         var order = all.Where(i => i < para && !de.Contains(i)).Concat(all.Where(de.Contains)).Concat(all.Where(i => i >= para && !de.Contains(i))).ToArray(); // quem fica em cada lugar
-        if (order.SequenceEqual(all)) return false;
+        if (order.SequenceEqual(all) && (fase == null || de.All(i => (string)steps[i]["Fase"] == fase))) return false;
         var ids = steps.Select(s => (int)s["id"]).ToArray(); // a ordem é a do id: troca-se o conteúdo, não a linha
-        Shuffle(ids, order);
-        Undo.Push(T.StepsMoved(de.Distinct().Count()), () => Shuffle(ids, all.Select(i => Array.IndexOf(order, i)).ToArray()));
+        var before = all.Select(i => fase != null && de.Contains(i) ? (string)steps[i]["Fase"] : null).ToArray();
+        Shuffle(ids, order, order.Select(i => de.Contains(i) ? fase : null).ToArray());
+        Undo.Push(T.StepsMoved(de.Distinct().Count()), () => Shuffle(ids, all.Select(i => Array.IndexOf(order, i)).ToArray(), before));
         return true;
     }
 
-    void Shuffle(int[] ids, int[] order)
+    // fases: o momento de cada lugar depois da troca; null = o que o passo já tinha
+    void Shuffle(int[] ids, int[] order, string[] fases)
     {
         var t = Ds.Tables["passo"];
         var rows = ids.Select(id => t.Rows.Find(id)).ToArray();
         if (rows.Contains(null)) return; // a macro já não existe
         var fields = t.Columns.Cast<DataColumn>().Where(c => c.ColumnName != "id" && c.ColumnName != "macro").ToList();
         var old = rows.Select(r => fields.Select(f => r[f]).ToArray()).ToArray();
-        Together(() => { for (int i = 0; i < rows.Length; i++) for (int f = 0; f < fields.Count; f++) rows[i][fields[f]] = old[order[i]][f]; });
+        Together(() =>
+        {
+            for (int i = 0; i < rows.Length; i++)
+            {
+                for (int f = 0; f < fields.Count; f++) rows[i][fields[f]] = old[order[i]][f];
+                if (fases[i] != null) rows[i]["Fase"] = fases[i];
+            }
+        });
     }
 
     // ---- gravação de passos ----
@@ -214,6 +227,13 @@ class MacroHost
 
     // Trocar o clique, ou atirar ao soltar, fora do jogo atrapalharia o uso normal do mouse.
     static bool InGameOnly(DataRow m) { return (string)m["Tipo"] == Config.Sequence && ((string)m["Modo"] == Config.Instead || (string)m["Modo"] == Config.Release); }
+
+    // Vezes só conta em quem dispara uma vez: os outros modos já repetem sozinhos.
+    public static bool UsesTimes(DataRow m) { return (string)m["Tipo"] == Config.Sequence && new[] { Config.Once, Config.Instead, Config.Release }.Contains((string)m["Modo"]); }
+
+    // Em No lugar do clique, o aperto seria engolido antes de se saber se o toque é duplo ou longo. Clique repetido sem tecla de segurar não tem o que tocar.
+    public static bool UsesTap(DataRow m) { return (string)m["Tipo"] == Config.Sequence ? (string)m["Modo"] != Config.Instead : (string)m["Gatilho"] != Config.None; }
+    public static string TapOf(DataRow m) { return UsesTap(m) ? (string)m["Toque"] : Config.TapNormal; }
 
     // null = pronta para ligar
     public static string Missing(DataRow m)

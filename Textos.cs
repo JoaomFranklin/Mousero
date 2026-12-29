@@ -21,6 +21,7 @@ static class T
     public static string Removed(string name) { return "Perfil " + Q(name) + " removido."; }
     public static string RemovedShe(string name) { return "Macro " + Q(name) + " removida."; }
     public static string StepRemoved(int n) { return "Passo " + n + " removido."; }
+    public static string StepsRemoved(int n) { return n + " passos removidos."; }
     public static string StepsChanged(int n) { return Many(n, "passo alterado", "passos alterados") + "."; }
     public static string StepsMoved(int n) { return Many(n, "passo mudou", "passos mudaram") + " de lugar."; }
     public static string Undone(string what) { return "Desfeito: " + char.ToLower(what[0]) + what.Substring(1); }
