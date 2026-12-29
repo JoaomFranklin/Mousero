@@ -55,7 +55,7 @@ static class T
         KeepPressed = "Manter apertado", WaitBetween = "Esperar entre apertos", WaitBetweenHelp = "Conta de um aperto ao outro.", WhereItWorks = "Onde vale",
         StartWith = "Começar com", Repeat_ = "Repetir", StepsTitle = "Passos", Step = "Passo", Record = "Gravar", RecordTip = "F12 encerra a gravação e não pode ser gravado.", Number = "Nº", KeyOrButton = "Tecla ou botão", Action = "Ação", HoldMs = "Manter (ms)", WaitMs = "Esperar (ms)",
         NoSteps = "Nenhum passo. Adicione um ou grave.", Recording_ = "Gravando",
-        NeedsShortcut = "falta definir o atalho", NeedsStep = "falta adicionar um passo", NeedsSingleKey = "use uma tecla sem Ctrl, Shift ou Alt", NeedsMouseButton = "em Começar com, escolha um botão do mouse", SameKeyTwice = "a tecla que dispara precisa ser outra, diferente da que liga",
+        NeedsShortcut = "falta definir o atalho", NeedsStep = "falta adicionar um passo", NeedsSingleKey = "use uma tecla sem Ctrl, Shift ou Alt", NeedsMouseButton = "em Começar com, escolha um botão do mouse", NeedsHold = "a roda do mouse não fica apertada; escolha outra tecla", SameKeyTwice = "a tecla que dispara precisa ser outra, diferente da que liga",
         WorksInTitle = "Onde as macros funcionam", WorksInHelp = "Vazio vale para qualquer janela. Sem marcar um programa, as macros agem em todos.", Program = "Programa", WindowTitle = "Título contém", AnyProgram = "Qualquer programa", AnyTitle = "Qualquer título", OpenPrograms = "Programas abertos";
     public static readonly string[] Modes = { "Uma vez", "Enquanto seguro", "Até apertar de novo", "No lugar do clique", "Quando eu soltar" }; // na ordem de Config.Once, WhileHeld, Toggle, Instead, Release
     public static string WorksIn(string program, string title) { return "Funciona em: " + (program == "" && title == "" ? "qualquer programa" : program == "" ? Q(title) : program + (title == "" ? "" : ", " + Q(title))); }
@@ -68,8 +68,8 @@ static class T
     public static string Clock(long ms) { return (ms / 60000).ToString("00") + ":" + (ms / 1000 % 60).ToString("00") + "," + ms / 100 % 10; }
     public static string Steps(int n) { return Many(n, "passo", "passos"); }
     public static string StepWrong(int row, string text) { return "Passo " + row + ": " + Q(text) + " não vale. " + UseWhole; }
-    public static string ActionName(string a) { return a == Config.Click ? "Apertar e soltar" : a == Config.Down ? "Só apertar" : "Só soltar"; }
-    public static string ActionHelp(string a) { return a == Config.Click ? null : a == Config.Down ? "Fica apertada até um passo soltar." : "Solta o que um passo anterior apertou."; }
+    public static string ActionName(string a) { return a == Config.Click ? "Apertar e soltar" : a == Config.Down ? "Só apertar" : a == Config.Pause ? "Só esperar" : "Só soltar"; }
+    public static string ActionHelp(string a) { return a == Config.Click || a == Config.Pause ? null : a == Config.Down ? "Fica apertada até um passo soltar." : "Solta o que um passo anterior apertou."; }
     public static string CannotTurnOn(string name, string why) { return Q(name) + " não ligou: " + why.TrimEnd('.') + "."; }
     public static string DirectSequence(string name, string key) { return Q(name) + " sempre responde a " + key + ". Para poder desligar, defina Começar com."; }
     public static string DidNotFire(string name, string other, string key) { return Q(name) + " não disparou: " + other + " já usa " + key + "."; }
