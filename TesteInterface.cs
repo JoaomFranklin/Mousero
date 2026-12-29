@@ -23,6 +23,8 @@ static class InterfaceTest
         Config.AddStep(ds, swap["id"], "3", Config.Click, 25, 50); Config.AddStep(ds, swap["id"], "1", Config.Click, 25, 60); Config.AddStep(ds, swap["id"], "Mouse esquerdo", Config.Click, 30, 0);
         var reload = Config.AddMacro(ds, Config.Sequence, "Recarregar e trocar"); reload["Ligar"] = "F9"; Config.AddStep(ds, reload["id"], "R", Config.Click, 30, 100);
         var other = Config.AddMacro(ds, Config.Sequence, "Outra arma"); other["Ligar"] = "Ctrl+2"; other["Camada"] = "2"; Config.AddStep(ds, other["id"], "2", Config.Click, 30, 100);
+        var phases = Config.AddMacro(ds, Config.Sequence, "Três momentos"); phases["Ligar"] = "F10"; phases["Modo"] = Config.ByPhase; Config.AddStep(ds, phases["id"], "Shift", Config.Down, 30, 100); Config.AddStep(ds, phases["id"], "Mouse esquerdo", Config.Click, 30, 100)["Fase"] = Config.PhaseHold; Config.AddStep(ds, phases["id"], "Shift", Config.Up, 30, 0)["Fase"] = Config.PhaseUp;
+        var twice = Config.AddMacro(ds, Config.Sequence, "Dois toques"); twice["Toque"] = Config.TapDouble; twice["Vezes"] = 12; Config.AddStep(ds, twice["id"], "R", Config.Click, 30, 100);
         Config.Save(ds, path);
         var p = new Profile { Nome = "Fuzil", Disparo = FireMode.Cadencia, MiraLigada = true, MiraEstilo = CrosshairStyle.Cruz, MiraEspessura = 2, MiraCorHex = "#00FF41" };
         double[] xs = { 0, 0.4, 1.2, 1.6, 1.8, 1.1, -0.6, -2.6, -4, -4.8, -3.8, -1.2, 2, 5.6, 7.8, 7.4, 5, 1, -4.7 };
@@ -48,7 +50,7 @@ static class InterfaceTest
         foreach (float scale in only > 0 ? new[] { only / 100f } : new[] { 1f, 1.25f, 1.5f, 2f })
         {
             MainWindow.TestScale = scale;
-            string end = " a " + scale * 100 + "%", folder = images == null || images == "-" || scale != 1 ? null : images;
+            string end = " a " + scale * 100 + "%", folder = images == null || images == "-" || scale != 1 && only == 0 ? null : images;
             var path = Sample(Path.Combine(dir, "ui" + scale), false);
             using (var w = new MainWindow(path))
             {
@@ -62,7 +64,7 @@ static class InterfaceTest
                     {
                         w.Go(a); Settle();
                         var views = w.AreaOf(a).Views.ToList();
-                        if (a == Area.Catalog && size.Width != 900 && size.Width != 1180 && size.Width != 1366) views = views.Where((v, i) => i == 0 || i >= views.Count - 2).ToList(); // o detalhe muda de largura só em 1000
+                        if (a == Area.Catalog && size.Width != 900 && size.Width != 1180) views = views.Where((v, i) => i == 0 || i >= views.Count - 2).ToList(); // o detalhe muda de largura só em 1000
                         foreach (var v in views)
                         {
                             w.AreaOf(a).View(v); Settle();
@@ -90,19 +92,29 @@ static class InterfaceTest
         if (folder != null) Shot(f, Path.Combine(folder, name + ".png"));
     }
 
+    static List<Bundle.Item> Marked(List<Bundle.Item> all) { foreach (var i in all) i.On = i.Problem == null; return all; }
+    // já responde, repete tecla de hoje, clique repetido, com defeito, sequência comprida e perfil
+    static string Foreign { get { return Files.ToJson(new Dictionary<string, object> { { "Formato", Bundle.Format }, { "Versao", 1 }, { "Macros", new[] {
+        new MacroModel { Nome = "Colar e enviar", Ligar = "Ctrl+Num 5", Passos = Keys_("Ctrl", "V", "Enter") }, new MacroModel { Nome = "Recarregar", Ligar = "F9", Passos = Keys_("R") }, new MacroModel { Nome = "Clique rápido", Tipo = Config.Mouse, Ligar = "Num 8", Gatilho = "Mouse direito" },
+        new MacroModel { Nome = "Estragada", Modo = "voar" }, new MacroModel { Nome = "Combo longo", Ligar = "Num 9", Gatilho = "Mouse lateral 1", Vezes = 3, Toque = Config.TapDouble, Passos = Keys_(Enumerable.Repeat("Seta direita", 120).ToArray()) } } },
+        { "Movimentos", new[] { new Profile { Nome = "Fuzil leve", Disparo = FireMode.Cadencia, MiraLigada = true, Traco = new List<KeyPoint> { new KeyPoint(), new KeyPoint { T = 1800, Y = 90 } } } } } }); } }
+    static List<MacroModel.Passo> Keys_(params string[] keys) { return keys.Select(k => new MacroModel.Passo { Tecla = k }).ToList(); }
+
     static void Popups(MainWindow w, string end, string folder)
     {
         w.Size = new Size(Theme.S(900), Theme.S(600));
         var some = Config.KeyMap.Keys.Where(k => k != "Esc").ToList();
         Field name;
         var forms = new Dictionary<string, Func<Form>> {
-            { "Janela-conjuntos", () => new SetShortcuts(w.Host) }, { "Janela-programa", () => new WhereDialog(w.Host) },
+            { "Janela-conjuntos", () => new SetShortcuts(w.Host) }, { "Janela-conjuntos-sozinho", () => { w.Host.Settings["ConjuntoSozinho"] = true; w.Host.Settings["Programa1"] = "EXCEL"; w.Host.Settings["Titulo1"] = "Pasta1"; return new SetShortcuts(w.Host); } }, { "Janela-programa", () => new WhereDialog(w.Host) },
             { "Janela-tecla", () => new KeyDialog(T.TurnOn, Config.Shortcuts, "Ctrl+F6") }, { "Janela-tecla-lista", () => new KeyDialog(T.WhileHolding, some, "Mouse esquerdo") },
             { "Janela-cadencia", () => { var c = new CalibratorForm(w.Host.Aim, w.Host.Aim.Settings, () => { }, () => null); c.Fill(); return c; } },
             { "Janela-sensibilidade", () => { Windows_.Open = () => new List<Windows_.Item>(); var c = new SensForm(w.Host.Aim); c.Fill(null); return c; } },
             { "Janela-guia-1", () => SensForm.Sample(0) }, { "Janela-guia-2", () => SensForm.Sample(1) }, { "Janela-guia-3", () => SensForm.Sample(2) },
             { "Janela-nome", () => Dialog.ForName(T.RenameTitle, T.Name, "Troca rápida", T.Rename, out name) },
-            { "Janela-pergunta", () => Dialog.ForQuestion(T.ReplaceTitle, T.Replace("Fuzil", "Quick Scope Cheytac M200"), T.ReplaceVerb) },
+            { "Janela-pergunta", () => new ReplaceDialog(T.GameRules("Point Blank") + "\n\n" + T.ReplaceMine("Fuzil", "Quick switch com mira · Cheytac M200", false)) },
+            { "Janela-exportar", () => new BundleDialog(Marked(Bundle.Of(w.Host)), null, 1) }, { "Janela-importar", () => new BundleDialog(Marked(Bundle.Read(Foreign)), KeyUses.All(w.Host), 0) },
+            { "Janela-importar-defeito", () => new BundleDialog(Marked(Bundle.Read(Foreign)), KeyUses.All(w.Host), 3) }, { "Janela-importar-perfil", () => new BundleDialog(Marked(Bundle.Read(Foreign)), KeyUses.All(w.Host), 5) },
             { "Janela-conflito", () => Dialog.ForQuestion(T.ConflictTitle, T.Conflict("Fuzil", T.TheCycle, "Mouse esquerdo"), T.TurnOffOther) } };
         if (w.CanDonate) forms["Janela-apoio"] = () => new SupportForm(Support.Qr(), Support.Code(), null, true);
         foreach (var f in forms)
@@ -112,6 +124,7 @@ static class InterfaceTest
                 d.Show();
                 if (f.Key.EndsWith("lista")) d.Controls.Cast<Control>().SelectMany(c => c.Controls.Cast<Control>()).OfType<Btn>().First(b => b.Text == T.FromList).PerformClick();
                 Look(d, f.Key, end, folder);
+                if (f.Key == "Janela-importar-perfil") { var t = All(d).OfType<Table>().Single(); if (t.GetRowDisplayRectangle(t.Chosen, true).Height < t.RowTemplate.Height) Bad("linha escolhida fora da vista", f.Key + end); }
                 if (d is CalibratorForm) ((CalibratorForm)d).Shutdown();
             }
 

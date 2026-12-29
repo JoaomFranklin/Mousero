@@ -37,6 +37,9 @@ class OptionsArea : AreaPane
         form.Add(new OptionLine(T.Notice, T.NoticeHelp, notice)); form.Add(new OptionLine(T.NoticeKey, T.NoticeKeyHelp, noticeKey));
         form.Add(new OptionLine(T.Resume, T.ResumeHelp, resume)); form.Add(new OptionLine(T.GamePage, T.GamePageHelp, page));
         form.Add(new OptionLine(T.SensTitle, T.SensOptionHelp, new Btn(T.SensOpen, Look.Secondary, () => Aim.OpenSens(Window.Icon))));
+        form.Group(T.YourData);
+        form.Add(new OptionLine(T.ExportAll, T.ExportAllHelp, new Btn(T.Export, Look.Secondary, () => Transfer.Export(Window, null)) { AccessibleName = T.ExportAll }));
+        form.Add(new OptionLine(T.ImportFile, T.ImportFileHelp, new Btn(T.Import, Look.Secondary, () => Transfer.Import(Window)) { AccessibleName = T.ImportFile }));
         form.Group(T.OnlineCatalog);
         form.Add(new Txt(T.OnlineHelp, Theme.Small, Theme.Dim), 4);
         form.Add(new Bar(8, url, fetch));

@@ -17,7 +17,7 @@ Repete cliques, aperta teclas em sequência e reproduz movimento <b>relativo</b>
 </p>
 
 <p align="center">
-<a href="https://joaomfranklin.github.io/Mousero/"><b>Site oficial</b></a> · <a href="#instalar">Instalar</a> · <a href="https://joaomfranklin.github.io/Mousero/guia/">Primeiros passos</a> · <a href="#manual">Manual</a> · <a href="#limites">Limites</a> · <a href="#perguntas-frequentes">Perguntas</a> · <a href="#compilar">Compilar</a> · <a href="#apoie-o-projeto">Apoiar</a> · <a href="README.en.md">English</a>
+<a href="https://joaomfranklin.github.io/Mousero/"><b>Site oficial</b></a> · <a href="#instalar">Instalar</a> · <a href="https://joaomfranklin.github.io/Mousero/guia/">Primeiros passos</a> · <a href="https://joaomfranklin.github.io/Mousero/macros-prontas/">Macros prontas</a> · <a href="#manual">Manual</a> · <a href="#limites">Limites</a> · <a href="#perguntas-frequentes">Perguntas</a> · <a href="#compilar">Compilar</a> · <a href="#apoie-o-projeto">Apoiar</a> · <a href="README.en.md">English</a>
 </p>
 
 <img src="docs/img/mousero-editor-de-macros.png" width="100%" alt="Área Macros: lista de macros à esquerda e os passos da sequência à direita">
@@ -54,7 +54,7 @@ X, cruz ou T por cima do jogo, com cor, tamanho e posição por perfil.
 <td width="33%" align="center" valign="top">
 <a href="#catálogo-de-scripts"><img src="docs/icones/catalogo.svg" width="72" alt=""></a><br>
 <b><a href="#catálogo-de-scripts">Catálogo</a></b><br>
-35 modelos prontos, sem internet. Um clique liga; Duplicar cria a sua cópia para editar.
+109 macros prontas para jogos, programas, sites e acessibilidade, e 35 modelos para jogos de tiro. Funciona sem internet.
 </td>
 </tr>
 </table>
@@ -63,7 +63,7 @@ X, cruz ou T por cima do jogo, com cor, tamanho e posição por perfil.
 
 Para quem repete a mesma ação muitas vezes no mouse ou no teclado, em qualquer programa do Windows. Movimentos, mira na tela e ciclo de disparo foram feitos para jogos de tiro em navegador, porque gravam o quanto o mouse andou, e não a posição do cursor.
 
-**Jogos online:** muitos proíbem macros e podem banir a conta. Leia as regras e não use onde for proibido. O PB Web (também escrito PBWeb ou PBWebb), por exemplo, avisa na própria página que não autoriza macros e bane contas e aparelhos: o Mousero não tem vínculo com ele e não é indicado para ele.
+**Jogos online:** muitos proíbem macros e podem banir a conta. Leia as regras e não use onde for proibido. A página [Jogos que permitem ou proíbem macros](https://joaomfranklin.github.io/Mousero/regras-dos-jogos/) reúne o que lemos nas regras de vários jogos, com a fonte e a data. O PB Web (também escrito PBWeb ou PBWebb), por exemplo, avisa na própria página que não autoriza macros e bane contas e aparelhos: o Mousero não tem vínculo com ele e não é indicado para ele.
 
 ## <img src="docs/icones/baixar.svg" width="32" align="top" alt="" hspace="6">Instalar
 
@@ -91,25 +91,72 @@ Fechar no X deixa o programa perto do relógio. Para sair, use **Sair** no ícon
 |---|---|
 | Ctrl+Tab | troca de área |
 | Ctrl+N, Ctrl+D, F2, Delete | cria, duplica, renomeia, remove |
-| Ctrl+Z | desfaz a última remoção, até fechar o programa |
+| Ctrl+Z | desfaz remoção, mudança em vários passos, ordem dos passos, importação e o que foi ligado ou desligado no catálogo, até fechar o programa |
 | Ctrl+F | busca no catálogo |
-| Alt+↑, Alt+↓ | move o passo da sequência |
+| Alt+↑, Alt+↓ | move os passos escolhidos |
 
 Se um desses for atalho seu, o seu vence.
 
-**Escolher teclas**: clique no campo e aperte a tecla, sozinha ou com Ctrl, Shift ou Alt. Para um botão do mouse, clique dentro da área. **Escolher da lista** tem busca. Esc cancela. Uma tecla já usada em outro lugar aparece com o aviso embaixo do campo; **Opções** mostra todas, com as repetidas no topo.
+**Escolher teclas**: clique no campo e aperte a tecla, sozinha ou com Ctrl, Shift ou Alt. Para um botão do mouse, clique dentro da área; onde a roda é aceita, basta girá-la ali. **Escolher da lista** também tem a tecla Win, Print Screen e as teclas de música e volume. A lista tem busca. Esc cancela. Uma tecla já usada em outro lugar aparece com o aviso embaixo do campo; **Opções** mostra todas, com as repetidas no topo.
 
 ## <img src="docs/icones/macros.svg" width="32" align="top" alt="" hspace="6">Macros
 
 - **Clique repetido**: aperta a mesma tecla várias vezes enquanto você segura outra. **Manter apertado** é a duração de cada aperto; 0 deixa automático (metade do intervalo).
 - **Sequência**: aperta várias teclas em ordem. Dá para montar passo a passo ou gravar; F12 encerra a gravação.
 
-Em uma sequência que começa com um botão do mouse, **Repetir** tem dois modos que só agem no jogo, com o ponteiro travado:
+Em uma sequência, **Ligar** é o atalho. Com **Começar com** em Nenhuma, ele já dispara os passos; com uma tecla ali, **Ligar** só arma a macro e a outra tecla dispara. Em **Repetir**, escolha:
 
-- **No lugar do clique**: o seu clique não chega ao jogo; saem só os passos. Se você já segura um botão que os passos usam, o clique segue normal.
-- **Quando eu soltar**: o botão funciona normalmente e os passos saem quando você solta. Um clique de menos de 200 ms continua sendo só um clique.
+| Repetir | O que acontece |
+|---|---|
+| Uma ou mais vezes | faz todos os passos e para. **Quantas vezes** vai de 1 a 9999 |
+| Enquanto seguro | repete os passos até você soltar a tecla |
+| Até apertar de novo | repete os passos até você apertar de novo |
+| No lugar do clique | só no jogo, com o ponteiro travado: o seu clique não chega ao jogo e saem só os passos. Se você já segura um botão que os passos usam, o clique segue normal |
+| Quando eu soltar | só no jogo, com o ponteiro travado: o botão funciona normalmente e os passos saem quando você solta. Um clique de menos de 200 ms continua sendo só um clique |
+| Apertar, segurar e soltar | cada passo sai num momento, como explicado abaixo |
 
-Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (e as de **Todos**) agem. **Funciona em** limita as macros a um programa ou título de janela.
+**No lugar do clique** e **Quando eu soltar** pedem um botão do mouse em **Começar com** e também têm **Quantas vezes**. Com mais de uma vez, apertar o atalho de novo no meio não interrompe: use **Parar tudo** (F8).
+
+### Apertar, segurar e soltar
+
+Os passos ficam em três grupos: **Ao apertar** sai uma vez, **Enquanto segurar** repete até você soltar e **Ao soltar** sai uma vez. O **+** de cada grupo cria um passo nele. Para mudar um passo de grupo, arraste-o ou use **Quando sai**, embaixo da lista. Um toque rápido faz os passos de apertar e os de soltar.
+
+### Toque duplo, toque longo e roda do mouse
+
+Em **Toque**, escolha como a tecla responde: **Normal**, **Duplo** (dois toques seguidos, no tempo de clique duplo do Windows) ou **Longo** (segurar por meio segundo). A mesma tecla pode ter uma macro no toque duplo e outra no longo; o toque normal não convive com nenhum dos dois, porque sairia junto. **No lugar do clique** não tem essa escolha.
+
+**Roda para cima** e **Roda para baixo** também servem de atalho, um aperto a cada dente. Como a roda não fica apertada, ela não vale onde é preciso segurar. A tecla, o botão e a roda continuam chegando ao programa da frente: a página ainda rola.
+
+### Mudar vários passos de uma vez
+
+Clique com Ctrl ou Shift para escolher vários passos (ou Shift com as setas). A barra que aparece embaixo muda a ação e os tempos **Manter** e **Esperar** de todos os escolhidos, ou remove todos. Para mudar a ordem, arraste; o bloco escolhido vai junto e Esc desiste do arraste. Ctrl+Z desfaz cada mudança inteira.
+
+### Conjuntos e programas
+
+Os quatro **conjuntos** separam grupos de macros: só as do conjunto em uso, e as de **Todos**, respondem. Em **Conjunto**, **Atalhos e programas**, cada um pode ter um atalho para entrar em uso.
+
+Ali também fica **Trocar sozinho**: escolha o programa de cada conjunto e, quando você entra nele, o conjunto passa a valer.
+
+- O título é opcional e serve para um site ou arquivo só.
+- Se mais de um conjunto servir, vale o primeiro, do 1 ao 4.
+- Num programa sem conjunto, volta o que estava em uso antes. Deixe esse sem programa: as macros dele respondem em qualquer lugar.
+- Se você trocar à mão, a sua escolha vale até mudar de janela.
+
+**Funciona em** é outra coisa: limita todas as macros, de qualquer conjunto, a um programa ou título de janela.
+
+### Importar e exportar
+
+O arquivo `.mousero` leva macros e perfis de Movimentos para outro computador, ou guarda uma cópia. Exporte tudo em **Opções**, **Seus dados**, **Exportar tudo**, ou uma macro só, nos três pontos dela, em **Exportar...**. Importe em **Opções**, em **Nova macro**, **Importar de um arquivo**, ou solte o arquivo na janela do Mousero.
+
+| Vai no arquivo | Não vai |
+|---|---|
+| Macros: nome, atalhos, tempos, passos e número do conjunto | Opções, inclusive os atalhos dos conjuntos e os do jogo |
+| Perfis de Movimentos: movimento, tempos, ciclo e mira fixa | Programas e títulos de janela |
+| | A gravação original dos movimentos (o arquivo `.bruto`) |
+
+Antes de importar, uma janela mostra cada item, o que ele faz e como entra. Nada entra ligado, mas uma sequência com atalho e sem **Começar com** já responde assim que entra; a janela avisa quais são, e **Importar sem atalhos** deixa todas paradas. Se a tecla já é usada, a macro entra sem atalho. Item com defeito fica de fora sem derrubar os outros. O arquivo só tem dados: nada dele é executado. Ctrl+Z desfaz a importação inteira.
+
+Limites: 1000 itens por arquivo, 500 passos por macro e 10 minutos por tempo.
 
 ## <img src="docs/icones/movimentos.svg" width="32" align="top" alt="" hspace="6">Movimentos
 
@@ -117,7 +164,9 @@ Os quatro **conjuntos** separam grupos de macros: só as do conjunto escolhido (
 2. Escolha o modo: Uma vez, Rajada, Automático ou Segurar (padrão: move enquanto você segura o botão).
 3. No jogo, aperte **Iniciar e parar**. Um aviso rápido no jogo confirma o início ou diz por que não começou.
 
-Atalhos padrão: F6 iniciar e parar, F7 pausar, F8 parar tudo, F9 gravar, F10 mira fixa, F11 ajustar a posição da mira, Ctrl+F10 medir a sensibilidade. Se uma macro já usa a tecla, ela vira Ctrl+tecla. F1 a F5 são do [ciclo de disparo](#ciclo-de-disparo). Eles só agem com o navegador na frente, ou enquanto o Mousero reproduz ou grava.
+**Mudar enquanto toca:** o que você altera no perfil em uso vale na próxima volta do movimento, sem parar e sem religar. Se a volta demora, um aviso diz “A mudança entra quando esta volta do movimento terminar.” Com o modo Segurar esperando o botão, vale na hora. Só para quando não sobra nada para reproduzir.
+
+Atalhos padrão: F6 iniciar e parar, F7 pausar, F8 parar tudo, F9 gravar, F10 mira fixa, F11 ajustar a posição da mira, Ctrl+F10 medir a sensibilidade. Se uma macro já usa a tecla, ela vira Ctrl+tecla. F1 a F5 são do [ciclo de disparo](#ciclo-de-disparo). A roda do mouse também pode ser atalho aqui, menos em **Enquanto seguro** e em **Medir sensibilidade**, que precisam ficar apertados. Eles só agem com o navegador na frente, ou enquanto o Mousero reproduz ou grava.
 
 **Disparo**, em Mais opções: Só move a mira (você atira), Como gravado (repete os botões e teclas gravados), Na cadência (clica no ritmo da arma) ou Cliques repetidos (clica de novo no intervalo medido enquanto você segura o botão).
 
@@ -159,7 +208,7 @@ O ajuste vertical é opcional, começa em 0 e nenhum modelo do catálogo usa. Co
 
 ## <img src="docs/icones/mira.svg" width="32" align="top" alt="" hspace="6">Mira fixa
 
-Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Só aparece com o navegador em foco e o título da aba escolhido. Fica salva em cada perfil de arma: **Novo, Perfil para luneta** cria um perfil com ela ligada; os outros começam com ela desligada. Importar e exportar o perfil leva a mira junto.
+Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Só aparece com o navegador em foco e o título da aba escolhido. Fica salva em cada perfil de arma: **Novo, Perfil para luneta** cria um perfil com ela ligada; os outros começam com ela desligada. Exportar o perfil leva a mira junto.
 
 - **F10** liga e desliga. **F11** entra e sai do ajuste: setas movem 1 px, Shift+seta 10 px, e as setas não chegam ao jogo. **Ctrl+Shift+F11** volta ao centro.
 - Com a mira ligada, F11 deixa de ser a tela cheia do navegador. Entre em tela cheia antes, ou troque o atalho.
@@ -227,18 +276,36 @@ Numa sala de treino, um tempo por vez, na ordem T1, T3, T5 e ciclo:
 
 ## <img src="docs/icones/catalogo.svg" width="32" align="top" alt="" hspace="6">Catálogo de scripts
 
-São 35 modelos prontos, que funcionam sem internet. O catálogo é uma biblioteca: nada do que você faz altera um modelo.
+O catálogo vem no programa e funciona sem internet. Ele tem duas partes:
 
-![Catálogo de modelos: lista à esquerda, o que cada um faz à direita](docs/img/mousero-catalogo-de-modelos.png)
+- **Macros prontas**: 109, que você copia para as suas. São 25 para 14 jogos, 61 para o Windows e programas, 16 para sites de vídeo e emuladores e 7 de acessibilidade.
+- **Modelos para jogos de tiro**: 35, reunidos em 12 linhas, uma por macro. Ligam e desligam por uma chave e agem no perfil em uso.
 
-1. Escolha o jogo, procure por nome ou arma e selecione. Ao lado aparece, nesta ordem: o que acontece no jogo, quando usar, o que o modelo não faz, como usar e, fechados, os tempos.
-2. Para usar como está, ligue a chave na linha: o modelo passa a valer no perfil em uso. Os da internet mostram **Baixar e usar**: um clique baixa e liga. No jogo ele começa sozinho; **Como usar** diz o que segurar. A mira fixa que você já usa é mantida.
-3. A mesma chave desliga, com um clique, e o perfil volta a ser o que era. **Desligar tudo** faz isso com todos. Ctrl+Z desfaz os dois, até fechar o programa.
-4. Para personalizar, clique em **Duplicar** (Ctrl+D). O ícone ao lado explica o que acontece.
+Busque por nome, jogo ou arma, ou escolha em **Jogos e programas** um jogo, um programa ou **Acessibilidade**. **Filtros** separa por arma, favoritos e outros.
 
-### Os macros do catálogo
+![Catálogo: lista de macros prontas à esquerda e, à direita, o que a escolhida faz, do que precisa e como entra](docs/img/mousero-catalogo-de-modelos.png)
 
-O nome vem primeiro, a arma depois: "Rapid fire · AUG A3".
+### Usar uma macro pronta
+
+1. Escolha a macro. Ao lado aparecem o que ela faz, quando usar, o que não faz, do que precisa, os passos, o que ninguém testou e as fontes, com a data em que foram lidas.
+2. Em **Ao adicionar**, use o atalho sugerido ou **Sem atalho**. Se um conjunto já troca sozinho para aquele programa, dá para pôr a macro nele.
+3. Clique em **Adicionar às minhas macros**. Ela vira uma macro comum em **Macros**: mude o que quiser. O catálogo não muda.
+
+**Nenhuma foi testada no jogo ou programa real.** As teclas vêm das fontes indicadas em cada item; os tempos são ponto de partida. Teste primeiro num arquivo sem importância.
+
+O atalho vale em todos os programas, até no jogo. Num [conjunto ligado a um programa](#conjuntos-e-programas), a macro só sai de uso quando você entra no programa de outro conjunto. As que escrevem palavras digitam na janela que estiver na frente. A lista completa está em [Macros prontas](https://joaomfranklin.github.io/Mousero/macros-prontas/).
+
+Jogo online só entra aqui se a regra lida permite a macro: hoje, Path of Exile e Guild Wars 2, com limite. Nos outros jogos, as macros são para jogar sozinho.
+
+### Usar um modelo para jogos de tiro
+
+1. Escolha a linha e, se houver mais de uma, a **Arma**. Ao lado aparecem o que ligar muda no perfil em uso, a regra do jogo, o que acontece, quando usar, o que o modelo não faz, como usar e, fechados, os tempos.
+2. Para usar como está, ligue a chave na linha. Se o perfil já tem ajustes seus ou outro modelo ligado, a janela **Antes de ligar** diz o que será trocado e espera a sua resposta. **Não perguntar de novo** cala essa pergunta; ela volta nos três pontos do catálogo.
+3. No jogo ele começa sozinho; **Como usar** diz o que segurar. A mira fixa que você já usa é mantida. Os da internet mostram **Baixar e usar**: um clique baixa e liga.
+4. A mesma chave desliga, com um clique, e o perfil volta a ser o que era. **Desligar tudo** faz isso com todos. Ctrl+Z desfaz os dois, até fechar o programa.
+5. Para personalizar, clique em **Duplicar** (Ctrl+D). O ícone ao lado explica o que acontece.
+
+### Os modelos para jogos de tiro
 
 | Nome | O que faz |
 |---|---|
@@ -254,7 +321,9 @@ O nome vem primeiro, a arma depois: "Rapid fire · AUG A3".
 | Crouch shot | atira e agacha. Não é drop shot, que é deitar atirando |
 | Mira X | desenha um X no centro da tela |
 
-**Jogo**: 24 modelos usam armas do Point Blank; os outros 11 servem em qualquer jogo e aparecem junto, marcados **Qualquer jogo**. O jogo diz de onde são as armas, não que os tempos foram medidos nele. Os torneios oficiais do Point Blank proíbem macros e a conta pode ser punida: leia as regras antes de usar.
+**Jogo**: 24 modelos usam nomes de armas do Point Blank; os outros 11 servem em qualquer jogo e aparecem junto, marcados **Qualquer jogo**. O jogo diz de onde são as armas, não que os tempos foram medidos nele.
+
+**Point Blank**: a Zepetto proíbe macros no jogo inteiro, não só em torneios. A punição prevista é suspensão de 30 dias, ou de 120 ou 240 dias com a conta zerada. Fonte: [política de penalidades](https://pointblank-latam.zepetto.com/br/member/policy/penalty), lida em 29/12/2026.
 
 ### Duplicar
 
@@ -263,13 +332,13 @@ O nome vem primeiro, a arma depois: "Rapid fire · AUG A3".
 - Pode duplicar o mesmo modelo quantas vezes quiser: cada cópia tem nome próprio e não muda as outras.
 - A cópia não tem vínculo com o catálogo. Quando o modelo recebe versão nova, a cópia fica como está; para ter os valores novos, duplique de novo.
 - Excluir a cópia não mexe no catálogo. Ctrl+Z traz de volta, até fechar o programa.
-- Menos na mira, a cópia leva a mira fixa que você já usa.
+- Menos no modelo de mira, a cópia leva a mira fixa que você já usa.
 
 Um perfil com o modelo ligado não pode ser alterado. **Duplicar para editar**, em Movimentos, troca o modelo por uma cópia já ligada.
 
 ### Estados
 
-Na lista, um modelo desligado mostra só o que faz. O estado aparece quando há algo a dizer.
+Valem para os modelos com chave. Desligado, ele mostra só o que faz. O estado aparece quando há algo a dizer.
 
 | Estado | Quer dizer |
 |---|---|
@@ -280,11 +349,9 @@ Na lista, um modelo desligado mostra só o que faz. O estado aparece quando há 
 | Alterado fora do programa | o arquivo do perfil foi mexido por fora; não roda até **Refazer** |
 | Exige versão mais nova | precisa de um Mousero mais novo |
 
-Nenhum dos 35 modelos exige ajuste para ligar.
+Nenhum dos 35 modelos exige ajuste para ligar. Cada um diz quanto o mecanismo está confirmado: por mais de uma fonte, por uma só, ou ainda sem fonte.
 
-Cada modelo diz quanto o mecanismo está confirmado: por mais de uma fonte, por uma só, ou ainda sem fonte.
-
-No menu de três pontos: **Ver a sequência** mostra tempo, ação e posição, sem mexer em nada; **Manter nesta versão** impede a atualização automática; **Voltar versão** desfaz a última; **Remover** desliga o modelo ou tira o que foi baixado; os 35 nativos nunca saem. Com o jogo na frente e o ponteiro travado, nada muda: o pedido espera você sair.
+No menu de três pontos: **Ver a sequência** mostra tempo, ação e posição, sem mexer em nada; **Manter nesta versão** impede a atualização automática; **Voltar versão** desfaz a última; **Remover** desliga o modelo ou tira o que foi baixado; os que vieram com o programa nunca saem. Com o jogo na frente e o ponteiro travado, nada muda: o pedido espera você sair.
 
 ### Ajustar os tempos
 
@@ -304,7 +371,7 @@ Só se quiser, ou se alguma ação falhar no jogo. Duplique o modelo, abra a có
 1. Copie o arquivo nativo, deixe só os seus itens e mude `id`, `version` e `generatedAt`.
 2. Calcule o `sha256` de cada item: `start /wait Mousero.exe --catalogo-selar meu.json`
 3. Confira: `start /wait Mousero.exe --catalogo-validar meu.json`
-4. Opcional: em `gameBuild`, escreva `Nome do jogo: versão` e o item entra no filtro daquele jogo. Sem os dois-pontos, vale para qualquer jogo. As versões antigas do Mousero aceitam o item do mesmo jeito.
+4. Opcional: em `gameBuild`, escreva `Nome do jogo: versão` e o item entra no filtro daquele jogo. Sem os dois-pontos, vale para qualquer jogo; em `macro`, é obrigatório. As versões antigas do Mousero aceitam o item do mesmo jeito.
 5. Publique. A cada mudança, aumente a `version` do item e o `generatedAt`, e sele de novo.
 
 | Tipo (`kind`) | Campos em `params` |
@@ -316,10 +383,29 @@ Só se quiser, ou se alguma ação falhar no jogo. Duplique o modelo, abra a có
 | `movement` | keys: `k`, `holdMs`, `atMs`; opcionais: lmbHold, cycle (repete) |
 | `crosshair` | arm, gapPx, thickness, color, opacity, dx, dy, enabled |
 | `hybrid` | os de `recoil` mais os de `crosshair` |
+| `macro` (macro pronta) | Tipo, Ligar, Gatilho, Botao, Intervalo, Segurar, Modo, Vezes, Toque e Passos; pede também o objeto `about` |
 
 Em `steps`, `t` é o instante do passo em ms desde o primeiro tiro. O movimento começa nele e se espalha, de `tick` em `tick`, até o próximo passo ou o próximo tiro. Passo com `dy` 0 não emite nada, nem o `dx`. `cadence` e o novo `tick` pedem `minEngine` 2.5.0.
 
-O remoto só acrescenta: os nativos nunca somem, e entre versões do mesmo `id` vale a maior. Item com campo desconhecido, valor fora da faixa ou `sha256` errado fica oculto, com o motivo no `mousero.log`. Um arquivo mais antigo que o já baixado é recusado. O script é só dado: nada dele é executado.
+**Item `macro`**: pede `minEngine` 2.7.0, `class` "any", `weapons` ["*"] e o nome do jogo ou programa em `gameBuild`. Um Mousero anterior ao 2.0 oculta esses itens.
+
+- `params`: `Tipo` é "passos" ou "mouse" (clique repetido). `Ligar` é só o atalho sugerido e `Gatilho` é a tecla de **Começar com**; sem tecla, "(nenhuma)". `Modo`: "Uma vez", "Enquanto segurar", "Liga/desliga", "No lugar do clique", "Ao soltar" ou "Apertar, segurar e soltar". `Toque`: "Normal", "Duplo" ou "Longo". `Vezes` vai de 1 a 9999. Campo que falta fica no padrão.
+- `Passos`: até 500, cada um com `Tecla` (o nome que aparece na tela), `Acao` ("Clicar", "Pressionar", "Soltar" ou "Pausa"), `Segurar` e `Esperar` em ms (0 a 600000) e `Fase` ("Ao apertar", "Enquanto segurar" ou "Ao soltar"). Esc não é aceito. Tecla que fica apertada no fim só vale em "Liga/desliga".
+- `about`: `for` ("game", "program", "platform" ou "access"), `when`, `not`, `needs`, `untested` e `process` (nome do programa no Windows, ou vazio), todos em texto. Em jogo, `online` é obrigatório.
+- `about.rule`: `verdict` ("permitido", "permitido com limite" ou "sem regra encontrada"), `text`, `url` e `read` (aaaa-mm-dd). Jogo online precisa de regra que permita.
+- `about.sources`: de 1 a 10 fontes, cada uma com `url` https, `proves` e `read`.
+
+Limites: arquivo de 1 MiB, 500 itens, 256 KiB por item.
+
+O remoto só acrescenta: os nativos nunca somem, e entre versões do mesmo `id` vale a maior. Item com campo desconhecido, valor fora da faixa ou `sha256` errado fica oculto, com o motivo no `mousero.log`. Um arquivo mais antigo que o já baixado é recusado. O item é só dado: nada dele é executado.
+
+**Mudar o catálogo que vem no programa**: cada item é uma linha de `assets\catalog\catalog.seed.json`. Para corrigir um, edite a linha, aumente a `version`, compile e rode `Mousero.exe --test catalogo`. Os itens nativos não precisam de `sha256`.
+
+Para trocar todas as macros prontas de uma vez há o `assets\catalog\converter.ps1`, que lê os `.json` de uma pasta de pesquisa. Compile antes, porque quem confere cada item é o próprio `Mousero.exe`:
+
+    powershell -ExecutionPolicy Bypass -File assets\catalog\converter.ps1 -Pesquisa C:\pasta -SoConferir
+
+Com `-SoConferir` ele só mostra o que recusaria; sem ele, regrava o catálogo. **As macros prontas que não estiverem na pasta saem do arquivo**; os 35 modelos ficam como estão. Ele recusa item sem fonte, com regra que proíbe macros, de Point Blank e de jogo online sem regra que permita. Os campos que ele lê estão na função `Converter-Item`.
 
 </details>
 
@@ -353,8 +439,22 @@ Outras respostas estão no [site](https://joaomfranklin.github.io/Mousero/#pergu
 ## <img src="docs/icones/codigo.svg" width="32" align="top" alt="" hspace="6">Compilar
 
 `compilar.cmd` — usa o compilador do .NET Framework 4 que já vem no Windows. Não instala nada. Gera `Mousero.exe` e `Instalador-Atualizador Mousero.exe`. O ícone vem de `icone\*.ico`, desenhado por `icone\Gerar.cs`.
-Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva uns 60 s). Para rodar por partes ao mesmo tempo: `--test macros`, `motor`, `tela`, `catalogo` ou `cadencia`.
-Interface: `Mousero.exe --test interface` abre as cinco áreas em três tamanhos e quatro escalas e lista só as falhas de layout; `--test percursos` usa a janela por teclado e botões.
+Autoteste: `Mousero.exe --test` (código de saída 0 = passou; leva cerca de dois minutos). Eles abrem janelas e podem apertar teclas e mover o mouse: não use o computador enquanto rodam. Partes, que podem rodar ao mesmo tempo:
+
+| `--test` | Confere |
+|---|---|
+| `macros` | macros, atalhos, toques, conjuntos e o `config.xml` |
+| `motor` | movimentos, perfis e o que `arquivo` confere |
+| `arquivo` | importar e exportar `.mousero` |
+| `tela` | mira e avisos no jogo |
+| `catalogo` | regras, sincronização e uso do catálogo |
+| `cadencia` | cadência, cliques repetidos e medição |
+| `desempenho` | processador, memória e objetos do Windows, com limite para cada um; quase um minuto |
+| `custo` | tempo e memória de cada volta das macros e do gancho do mouse e do teclado |
+| `interface [pasta ou -] [escala]` | layout das cinco áreas em 14 tamanhos e quatro escalas; lista só as falhas. Com uma pasta, grava as imagens |
+| `percursos [pasta ou -]` | uso da janela por teclado e botões |
+
+Os quatro últimos só rodam quando pedidos pelo nome; `custo` também faz parte de `macros`.
 
 Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.Z` com três arquivos: `Mousero.zip` (com `Mousero.exe` e `LICENCA.txt` dentro), `Instalador-Atualizador Mousero.exe` (o GitHub troca o espaço por ponto) e uma cópia dele chamada `Instalador.exe`, para os links antigos. O site em `docs\` é publicado pelo GitHub Pages a cada envio à `main` e aponta sempre para a versão mais nova; ao mudar uma página, atualize a data dela em `docs\sitemap.xml`. Quem já instalou depende só do nome `Mousero.zip`, do `Mousero.exe` dentro dele e da etiqueta `vX.Y.Z`: não mude nenhum dos três.
 
@@ -367,12 +467,14 @@ Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.
 | `Captura.cs` | Raw Input em janela oculta |
 | `Alvo.cs` | navegador em foco, título, ponteiro travado, monitor |
 | `Traco.cs` | compressão, curva a cada 4 ms, sequência de passos, relatório de desvio |
-| `Reproducao.cs` | motor em thread própria, pausa e retomada |
+| `Reproducao.cs` | motor em thread própria: pausa, retomada e mudança enquanto toca |
 | `Perfil.cs` | perfis JSON por arma |
 | `Janela.cs` | janela única: áreas, faixa, barra inferior, bandeja |
 | `AreaMacros.cs`, `AreaMovimentos.cs`, `AreaMira.cs`, `AreaCatalogo.cs`, `AreaOpcoes.cs` | as cinco áreas |
 | `Tema.cs`, `Controles.cs`, `Textos.cs` | cores, medidas e ícones; controles; todos os textos da interface |
-| `Macros.cs`, `Mira.cs` | serviços de macros e de movimentos, sem tela; desfazer e preferências |
+| `Macros.cs`, `Mira.cs` | serviços de macros e de movimentos, sem tela; conjuntos, toques, desfazer e preferências |
+| `Modelo.cs` | uma macro fora do programa (arquivo, catálogo, cópia) e a conferência dela |
+| `Exportar.cs` | arquivo `.mousero` e as janelas de importar e exportar |
 | `Conflitos.cs` | todas as teclas num lugar só, para avisar repetidas |
 | `Hud.cs` | aviso no jogo |
 | `MiraNaTela.cs` | mira na tela: desenho, posição, auto-ocultar |
@@ -380,14 +482,15 @@ Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.
 | `Armados.cs` | quem está armado e com que botão; bloqueio de conflito |
 | `Sensibilidade.cs` | leitura do CS2, medição no outro jogo e a janela dela |
 | `Calibrador.cs` | contador de munição, medição de cadência e a janela dela |
-| `Catalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil |
-| `assets\catalog\catalog.seed.json` | os 35 scripts nativos, embutidos no exe |
+| `Catalogo.cs` | catálogo: regras do formato, sincronização, conversão em perfil |
+| `assets\catalog\catalog.seed.json` | os 144 itens nativos (35 modelos e 109 macros prontas), embutidos no exe |
+| `assets\catalog\converter.ps1` | transforma a pesquisa em itens do catálogo |
 | `JanelaTecla.cs` | escolher tecla: apertar ou buscar na lista |
 | `instalador\Instalador.cs`, `Versao.cs` | código do `Instalador-Atualizador Mousero.exe` e número da versão |
 | `Apoio.cs` | convite de doação por Pix: janela e frequência |
 | `Infra.cs` | gravação segura de arquivos, log, estatística de jitter |
 | `MacroMouse.cs` | início do programa, leitura do teclado, configuração e execução das macros |
-| `Testes.cs`, `TesteInterface.cs`, `TestePercursos.cs` | testes do motor, do layout e de uso |
+| `Testes.cs`, `TesteArquivo.cs`, `TesteDesempenho.cs`, `TesteInterface.cs`, `TestePercursos.cs` | testes do motor, do arquivo `.mousero`, do peso, do layout e de uso |
 
 Dados em `%APPDATA%\MacroMouse`: `config.xml` (macros), `mira.json` (ajustes), `interface.json` (tamanho da janela, área aberta), `catalog\` (favoritos, votos e o catálogo baixado), `profiles\` (perfis; `.bruto` é a gravação crua e `.anterior` a versão antes da última regravação), `logs\mousero.log`. Na primeira vez que a 1.2.0 abre, uma cópia do que havia vai para `copia-da-versao-anterior\`.
 
@@ -410,6 +513,11 @@ Dados em `%APPDATA%\MacroMouse`: `config.xml` (macros), `mira.json` (ajustes), `
 - [ ] Ciclo de disparo no jogo: 20 acionamentos dão 20 tiros, sem tiro duplo e sem botão direito preso
 - [ ] Cadência no jogo: 20 pulsos dão 20 tiros no contador; soltar no meio não deixa o botão preso
 - [ ] Medir cadência com o contador marcado: termina em menos de 90 s e grava só com 100%
+- [ ] Toque duplo, toque longo e roda disparam em um programa de verdade, e a página continua rolando
+- [ ] Trocar sozinho: Alt+Tab entre dois programas muda o conjunto; a troca à mão vale até mudar de janela
+- [ ] Exportar tudo, importar em outro computador e conferir macros, perfis e o que ficou sem atalho
+- [ ] Mudar a cadência com o movimento tocando: vale na volta seguinte, sem tiro duplo
+- [ ] Macros prontas: experimentar algumas no programa real, com um arquivo sem importância
 - [ ] Soltar o botão direito no meio, 10 vezes: nunca fica preso; Alt+Tab no meio: nenhuma tecla fica apertada
 
 </details>

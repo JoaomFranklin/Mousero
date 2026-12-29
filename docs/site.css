@@ -42,7 +42,13 @@ section{padding-block:clamp(44px,6vw,84px)}
 .cols{columns:2 420px;column-gap:56px}.cols>div{break-inside:avoid}
 dl{display:grid;grid-template-columns:min(220px,36%) minmax(0,1fr);margin:0}
 dt,dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}dt{color:var(--dim);padding-right:16px}
+.plain{padding:0;margin:0;list-style:none}.plain li{padding-bottom:6px;color:var(--dim)}.plain strong{color:var(--ink);font-weight:600}
+.rules{width:100%;border-collapse:collapse;font-size:16px;line-height:1.5}
+.rules th,.rules td{padding:14px 16px 14px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.rules thead th{border-top:0;color:var(--dim);font-weight:400;overflow-wrap:normal}
+.rules tbody th{width:16%;font-weight:600}.rules td:nth-child(2){width:15%}.rules td:nth-child(4){width:25%}.rules td:nth-child(5){width:11%;color:var(--dim)}
+.rules span{font-weight:600}.rules .no{color:#ff8a7a}.rules .yes{color:var(--go)}.rules .none{color:#ffc34d}
 footer{border-top:1px solid var(--line);padding-block:32px;font-size:15px;color:var(--dim)}
 footer a{display:inline-block;margin-right:20px;padding-block:8px}
-@media(max-width:820px){.pair{grid-template-columns:minmax(0,1fr)}header{position:static}}
+@media(max-width:820px){.pair{grid-template-columns:minmax(0,1fr)}header{position:static}.rules,.rules tbody,.rules tr,.rules tbody th,.rules td{display:block;width:auto!important}.rules thead{position:absolute;left:-9999px}.rules tr{border-top:1px solid var(--line);padding-block:16px}.rules tbody th,.rules td{border:0;padding:0 0 6px}.rules tbody th{font-size:20px}.rules td:nth-child(5)::before{content:"Lido em "}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

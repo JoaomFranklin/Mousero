@@ -238,7 +238,7 @@ class NumField : Field
     }
 
     static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
-    public static string Format(double v, int decimals) { return v.ToString(decimals == 0 ? "0" : decimals == 1 ? "0.0" : "0.0" + new string('#', decimals - 1), Br); }
+    public static string Format(double v, int decimals) { return double.IsNaN(v) ? "" : v.ToString(decimals == 0 ? "0" : decimals == 1 ? "0.0" : "0.0" + new string('#', decimals - 1), Br); }
     public void Reload() { shown = Format(get(), decimals); Box.Text = shown; Invalid = false; Problem(null); }
 
     // o que está sendo digitado, ou espera correção, não é apagado por uma atualização da tela
@@ -271,6 +271,7 @@ class NumField : Field
     {
         double v;
         if (!Read(out v)) v = get();
+        if (double.IsNaN(v)) v = min; // vazio: os escolhidos têm valores diferentes
         Box.Text = Format(Math.Max(min, Math.Min(max, Math.Round(v + by, 6))), decimals);
         Commit();
         Box.SelectAll();
@@ -619,7 +620,9 @@ static class Tip
         return t;
     }
 
-    public static void Set(Control c, string text) { tip.SetToolTip(c, text); }
+    // o ToolTip guarda cada controle até o fim do programa: descartado, ele precisa sair da lista, ou leva junto a tela inteira em que estava
+    static readonly EventHandler forget = (s, e) => tip.SetToolTip((Control)s, null);
+    public static void Set(Control c, string text) { c.Disposed -= forget; c.Disposed += forget; tip.SetToolTip(c, text); }
     // o botão pode sumir antes dos 12 s; sem o Hide, o relógio da dica quebra ao achar um botão descartado
     public static void Pop(Control c) { c.HandleDestroyed += (s, e) => tip.Hide(c); tip.Show(tip.GetToolTip(c), c, 0, c.Height + Theme.S(4), 12000); } // na hora, para quem clica ou usa o teclado
 }

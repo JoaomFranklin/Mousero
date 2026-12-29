@@ -39,8 +39,10 @@ static class AimTest
     public static void Run(string dir, string part)
     {
         if (part == null || part == "motor") { Motor(dir); Store(dir); }
-        if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); }
+        if (part == null || part == "motor" || part == "arquivo") BundleTest.Run(Path.Combine(dir, "arquivo"));
+        if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); Edits(Path.Combine(dir, "edicoes")); WheelKeys(Path.Combine(dir, "roda-mira")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
+        if (part == "desempenho") PerfTest.Run(dir); // só a pedido: leva quase um minuto
         if (part == null || part == "cadencia") { Turns(); Conflict(); Pulses(); Ammo(); Calibrate(); }
     }
 
@@ -103,6 +105,150 @@ static class AimTest
 
         Playback(p);
         Recalibration(p);
+        Swaps();
+        Live();
+    }
+
+    static Profile Any(Random r)
+    {
+        var p = new Profile { Semente = r.Next(1, 9), Humanizar = r.Next(3) == 0, Modo = (PlayMode)r.Next(4), Disparo = (FireMode)r.Next(4), CadenciaRpm = r.Next(60, 1200), SegurarMs = r.Next(1, 400), SoltarMs = r.Next(2) * r.Next(300), Ciclos = 100000,
+            Tiros = r.Next(1, 6), IntervaloMs = r.Next(3) == 0 ? r.Next(300) : 0, Velocidade = 0.5 + r.NextDouble(), PulsoJitter = r.Next(16), PulsoTrimDy = r.Next(-6, 7), Degraus = r.Next(3) == 0, BotaoDisparo = r.Next(3) == 0 ? "E" : "Mouse esquerdo" };
+        int points = p.Disparo > FireMode.Gravado && r.Next(3) == 0 ? 0 : r.Next(2, 12);
+        for (int i = 0, t = 0; i < points; i++, t += 4 * r.Next(1, 30)) p.Traco.Add(new KeyPoint { T = t, X = i == 0 ? 0 : r.Next(-40, 40), Y = i == 0 ? 0 : r.Next(-40, 40) });
+        if (p.Disparo == FireMode.Gravado) for (int i = 0; i < 4; i++) p.Eventos.Add(new ButtonEvent { T = i * 15 + 1, Key = i < 2 ? Keys.LButton : Keys.R, Down = i % 2 == 0 });
+        return p.Normalize();
+    }
+
+    // perfil trocado em qualquer ponto, sem relógio: em ordem, sem botão preso, sem tiro dobrado e sem salto
+    static void Swaps()
+    {
+        var r = new Random(11); int swaps = 0;
+        for (int round = 0; round < 400; round++)
+        {
+            Profile p = Any(r), was = p, used = p; double before = 0; long sx = 0, sy = 0; int left = r.Next(1, 200), changes = 0, cycle = 0;
+            var open = new HashSet<Keys>(); double shot = -1e9, least = 0;
+            // menor intervalo permitido desde o último tiro; a espera e o traço em degraus sempre recomeçam os tiros na volta
+            Func<Profile, double> gap = q => q.Disparo == FireMode.Pulsos ? q.PulsoIntervalo * (1 - q.PulsoJitter / 100.0) : q.Disparo == FireMode.Gravado || q.IntervaloMs > 0 || q.Degraus && q.Traco.Count > 0 ? 0 : q.SoltarMs > 0 ? q.SegurarMs + q.SoltarMs : 60000 / q.CadenciaRpm;
+            foreach (var i in Plan.Build(() => used = p, 0).Take(4000))
+            {
+                string what = "troca no meio, caso " + round + " (" + was.Disparo + " " + was.Modo + " -> " + used.Disparo + " " + used.Modo + ")";
+                Assert(i.Ms >= before - 0.3 && i.Cycle >= cycle, what + ": em ordem de tempo " + before + " " + i.Ms); before = Math.Max(before, i.Ms); cycle = i.Cycle; // a variação mexe até 3% de um passo
+                least = Math.Min(least, gap(used));
+                if (i.Key != Keys.None)
+                {
+                    Assert(i.Down ? open.Add(i.Key) : open.Remove(i.Key), what + ": aperta e solta alternados");
+                    if (i.Down) { Assert(i.Ms - shot >= least - 0.01, what + ": tiro dobrado, " + (i.Ms - shot) + " de " + least); shot = i.Ms; least = gap(used); }
+                }
+                Assert(open.Count <= 1 || used.Disparo == FireMode.Gravado, what + ": dois botões seguros");
+                sx += i.Dx; sy += i.Dy;
+                Assert(Math.Abs(sx - i.IdealX) < 3 && Math.Abs(sy - i.IdealY) < 3 && Math.Abs(i.Dx) < 400, what + ": a mira não salta " + (sx - i.IdealX) + " " + (sy - i.IdealY));
+                if (--left > 0 || p != used) continue;
+                was = p; p = Any(r); left = r.Next(1, 200); changes++;
+            }
+            swaps += changes;
+        }
+        Assert(swaps > 2000, "trocas exercitadas: " + swaps);
+
+        // esperas longas não seguram a mudança
+        Func<Profile, Profile, double> next = (a, b) => { var p = a; var downs = new List<double>(); foreach (var i in Plan.Build(() => p, 0)) { if (i.Down) downs.Add(i.Ms); if (downs.Count == 2) break; if (i.Ms > 200) p = b; } return downs[1]; };
+        Func<int, int, Profile> every = (release, wait) => new Profile { Modo = PlayMode.Automatico, Disparo = FireMode.Cadencia, SegurarMs = 30, SoltarMs = release, IntervaloMs = wait };
+        double rest = next(every(60000, 0), every(300, 0)), pause = next(every(100, 600000), every(100, 500));
+        Assert(rest < 600 && pause < 700, "1 minuto entre cliques e 10 entre repetições encurtam na hora: " + rest + " " + pause);
+    }
+
+    // com o relógio e a thread de verdade
+    static void Live()
+    {
+        var log = new List<string>(); var at = new List<double>(); long dy = 0; bool finger = false, second = false, stopped = false;
+        var pl = new Player { Locked = () => true, Window = () => null, IsDown = k => k == Keys.LButton ? finger : k == Keys.XButton1 && second, Shield = k => { }, Move = (x, y) => Interlocked.Add(ref dy, y), Key = (k, d) => { lock (log) { log.Add(k + (d ? "+" : "-")); at.Add(Clock.Now); } } };
+        Action clear = () => { lock (log) { log.Clear(); at.Clear(); } };
+        Func<string, int> count = x => { lock (log) return log.Count(l => l == x); };
+        Func<bool> free = () => { lock (log) return log.GroupBy(l => l.TrimEnd('+', '-')).All(g => g.Last().EndsWith("-")); };
+        Action<int> run = ms => { for (double end = Clock.Now + ms; Clock.Now < end; Thread.Sleep(5)) stopped |= !pl.Busy; };
+        Func<Action<Profile>, Profile> auto = set => { var p = new Profile { Modo = PlayMode.Automatico, Disparo = FireMode.Cadencia, CadenciaRpm = 300, SegurarMs = 20 }; for (int i = 0; i <= 10; i++) p.Traco.Add(new KeyPoint { T = i * 20, Y = i * 2 }); set(p); return p.Normalize(); };
+
+        pl.Start(auto(p => { })); run(700); pl.Change(auto(p => p.CadenciaRpm = 1200)); run(300); Assert(!pl.Pending, "a mudança entrou"); clear(); run(1000);
+        int fast = count("LButton+"); Assert(fast >= 18 && fast <= 21, "cadência nova sem parar: " + fast);
+        pl.Change(auto(p => p.MultY = -1)); run(300); long from = dy; run(400); Assert(dy < from, "escala nova sem parar");
+        pl.Change(auto(p => { p.Disparo = FireMode.Pulsos; p.PulsoIntervalo = 50; })); run(300); clear(); run(500); Assert(count("LButton+") >= 9 && count("LButton+") <= 11, "vira cliques repetidos: " + count("LButton+"));
+        pl.Change(auto(p => { p.CadenciaRpm = 60; p.SegurarMs = 900; p.BotaoDisparo = "E"; })); run(300); pl.Change(auto(p => p.Disparo = FireMode.Nenhum)); run(300);
+        Assert(!stopped && free(), "tirar o disparo com a tecla segura solta a tecla"); clear(); run(300); Assert(log.Count == 0 && pl.State == PlayState.Rodando, "só move a mira");
+        double p95; pl.Stop(); p95 = pl.Stats.Percentile(0.95); Console.WriteLine("troca em movimento: passos " + pl.Stats.Count + ", jitter p95 " + p95.ToString("0.00") + " máx " + pl.Stats.Max.ToString("0.00") + " ms"); Assert(p95 < 2 && free(), "trocar não atrasa nem deixa preso");
+
+        // o gatilho: armado troca na hora; no meio, vale no próximo aperto
+        Action<Profile> hold = p => { p.Modo = PlayMode.Segurar; };
+        stopped = false; clear(); pl.Start(auto(hold)); run(50); pl.Change(auto(p => { hold(p); p.Gatilho = "Mouse lateral 1"; })); run(50);
+        finger = true; run(150); Assert(count("LButton+") == 0 && pl.State == PlayState.Armado, "o gatilho antigo não vale mais"); finger = false;
+        second = true; run(150); Assert(count("LButton+") > 0, "o novo vale sem religar"); pl.Change(auto(hold)); run(300); Assert(pl.State == PlayState.Rodando, "a volta em andamento segue com o dedo que começou");
+        second = false; run(60); Assert(pl.State == PlayState.Armado && free(), "soltar o gatilho antigo para"); second = true; run(80); Assert(pl.State == PlayState.Armado, "e ele não vale mais"); second = false; run(20);
+
+        // passa a clicar com o mesmo botão que o dedo segura: solta antes do primeiro clique
+        pl.Change(auto(p => { hold(p); p.Disparo = FireMode.Nenhum; })); clear(); finger = true; run(150); Assert(log.Count == 0, "só movendo, não mexe no botão");
+        pl.Change(auto(hold)); run(500); Assert(log[0] == "LButton-" && log[1] == "LButton+", "solta o dedo antes de clicar: " + string.Join(" ", log)); finger = false; run(60); Assert(!stopped && free(), "nada preso");
+        pl.Change(auto(p => { })); run(50); Assert(!pl.Busy && free(), "sair de Segurar não começa nada sozinho");
+
+        pl.Start(auto(p => { })); run(100); pl.Change(auto(hold)); run(350); Assert(pl.State == PlayState.Armado && free(), "de Automático para Segurar: para no fim da volta e espera o gatilho");
+        for (int i = 0; i < 300; i++) { pl.Change(auto(p => { hold(p); p.CadenciaRpm = 300 + i; p.BotaoDisparo = i % 2 == 0 ? "E" : "Mouse esquerdo"; })); finger = i % 50 < 40; Thread.Sleep(1); }
+        finger = true; run(100); pl.Stop(); Assert(free(), "300 mudanças seguidas e parar no meio não prendem nada");
+    }
+
+    // a roda não fica apertada nem vira atalho do Windows: chega pelo mouse, como os botões
+    static void WheelKeys(string dir)
+    {
+        const string up = "Roda para cima", down = "Roda para baixo";
+        Directory.CreateDirectory(dir); var window = Armed.OwnWindow; Armed.OwnWindow = () => false;
+        File.WriteAllText(Path.Combine(dir, "mira.json"), Files.ToJson(new AimSettings { TrocarPerfil = down, AlternarHud = "Ctrl+" + down, AjustarMira = up, Calibrar = up, MiraNaTela = "F10", CicloLigar = "F5" }));
+        var host = new MacroHost(Path.Combine(dir, "config.xml")); var aim = host.Aim;
+        try
+        {
+            aim.Ready = () => false; aim.OwnArea = () => true; aim.AddProfile(new Profile { Nome = "Outro", MiraLigada = true });
+            Action pump = () => { for (int i = 0; i < 30; i++) { Application.DoEvents(); Thread.Sleep(10); } };
+            pump(); var keys = (Dictionary<int, string>)typeof(AimHost).GetField("hotkeys", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(aim);
+            Assert(!keys.Values.Any(k => k.Contains("Roda") || k == "voltar ao centro"), "a roda não é registrada no Windows, nem na mira: " + string.Join(" ", keys.Values));
+            string was = aim.Current.Nome; aim.Pressed(new[] { down }); pump(); Assert(aim.Current.Nome != was, "a roda troca de perfil");
+            bool shown = aim.Settings.HudVisivel; aim.Pressed(new[] { "Ctrl+" + down }); Assert(aim.Settings.HudVisivel != shown, "Ctrl com a roda");
+            Assert(aim.Settings.Calibrar == Config.None, "medir pede tecla segura: a roda sai do ajuste");
+        }
+        finally { host.Shutdown(); Input.Replace = null; Armed.Sources.Clear(); Armed.OwnWindow = window; }
+        Assert(new Profile { Gatilho = up }.Normalize().Gatilho == "Mouse esquerdo", "a roda não serve de gatilho para segurar");
+        Assert(T.KeyRefused(up).Contains("não fica apertada") && !T.KeyRefused("A").Contains("roda"), "diz por que recusa");
+    }
+
+    // a edição feita na tela chega ao que está tocando
+    static void Edits(string dir)
+    {
+        Directory.CreateDirectory(dir); var window = Armed.OwnWindow; Armed.OwnWindow = () => false; var ask = Armed.Ask;
+        File.WriteAllText(Path.Combine(dir, "mira.json"), Files.ToJson(new AimSettings().Normalize()));
+        var host = new MacroHost(Path.Combine(dir, "config.xml")); var aim = host.Aim;
+        try
+        {
+            int downs = 0; bool finger = false; aim.Ready = () => false; string said = "";
+            aim.Said += (t, s) => said += s + "|";
+            aim.Player.Window = () => null; aim.Player.Locked = () => true; aim.Player.IsDown = k => finger; aim.Player.Move = (x, y) => { }; aim.Player.Key = (k, d) => { if (d) downs++; };
+            Action<int> pump = ms => { var until = DateTime.Now.AddMilliseconds(ms); do { Application.DoEvents(); Thread.Sleep(10); } while (DateTime.Now < until); };
+            aim.Current.Modo = PlayMode.Automatico; aim.Current.Disparo = FireMode.Cadencia; aim.Current.CadenciaRpm = 60; aim.ProfileEdited();
+            aim.Play(); pump(300); Assert(downs == 1, "um tiro por segundo");
+            aim.Current.CadenciaRpm = 1200; aim.ProfileEdited(); pump(700); Assert(downs >= 10 && aim.PlayerState == PlayState.Rodando, "editar vale no que está tocando: " + downs);
+            aim.RenameProfile("Outro nome"); Assert(aim.PlayerState == PlayState.Rodando, "renomear não para"); Assert(!said.Contains(T.NextRound), "volta curta não vira aviso");
+            aim.Current.Traco.AddRange(new[] { new KeyPoint(), new KeyPoint { T = 5000, X = 50 } }); aim.ProfileEdited(); pump(300);
+            aim.Current.Velocidade = 2; aim.ProfileEdited(); pump(1500); Assert(said.Contains(T.NextRound), "volta longa: diz que a mudança espera: " + said);
+            aim.Current.Traco.Clear(); aim.Current.Disparo = FireMode.Nenhum; aim.ProfileEdited(); Assert(!aim.Player.Busy, "sem nada para tocar, para");
+
+            // ligado: a edição não derruba o que espera o gatilho
+            aim.Current.Modo = PlayMode.Segurar; aim.Current.Disparo = FireMode.Cadencia; aim.ProfileEdited(); aim.Ready = () => true; aim.SetOn(true); pump(300); Assert(aim.PlayerState == PlayState.Armado, "ligado espera o gatilho");
+            finger = true; pump(100); downs = 0; aim.Current.CadenciaRpm = 600; aim.ProfileEdited(); Assert(aim.PlayerState == PlayState.Rodando, "editar com o gatilho seguro não interrompe"); pump(500); Assert(downs >= 4 && downs <= 7, "cadência nova: " + downs); finger = false; pump(50);
+            Assert(!aim.Current.Traco.Any() && Files.FromJson<Profile>(aim.TextOf("Outro nome")).CadenciaRpm == 600, "gravado no perfil");
+
+            // o novo gatilho é de outro: pergunta antes, como ao ligar
+            var other = new Arm { Group = Armed.Macros, Name = "a macro X", Trigger = Keys.XButton2, Off = () => { } }; Armed.Sources.Add(() => new[] { other });
+            said = ""; aim.Current.Gatilho = "Mouse lateral 2"; aim.ProfileEdited(); pump(200); Assert(!aim.Player.Busy && said.Contains("a macro X"), "gatilho ocupado: não liga por cima: " + said);
+
+            // sem o que tocar: diz uma vez, em vez de tentar dez vezes por segundo
+            aim.Current.Gatilho = "Mouse esquerdo"; aim.Current.Disparo = FireMode.Gravado; aim.ProfileEdited(); aim.SetOn(true); string path = Path.Combine(dir, "logs", "mousero.log"); Func<int> sessions = () => File.ReadAllLines(path).Length; int lines = sessions(); pump(1000);
+            Assert(sessions() - lines <= 1 && (aim.Notice ?? "").Contains(T.NoMovement), "perfil vazio ligado não fica tentando: " + (sessions() - lines) + " " + aim.Notice);
+            aim.StopPlaying(); aim.Ready = () => false; aim.AddProfile(new Profile { Modo = PlayMode.Automatico, Disparo = FireMode.Cadencia }); aim.Play(); pump(100); Assert(aim.Player.Busy, "tocando"); host.StopAll(); Assert(!aim.Player.Busy, "Parar tudo continua parando");
+        }
+        finally { host.Shutdown(); Input.Replace = null; Armed.Sources.Clear(); Armed.OwnWindow = window; Armed.Ask = ask; }
     }
 
     static void Playback(Profile p)
@@ -344,6 +490,9 @@ static class AimTest
         c.On = true; c.Current.Rescope = false; Thread.Sleep(50); left(true); Thread.Sleep(10); left(false); rest();
         Assert(took() == swap && sysR, "re-mira desligada não toca no botão direito");
         Thread.Sleep(50); left(true); left(false); left(true); left(false); rest(); Assert(took() == swap, "dois gatilhos em menos de 40 ms contam um");
+        // tempos novos com o ciclo rodando: valem no ciclo seguinte
+        Thread.Sleep(50); left(true); Thread.Sleep(20); c.Current = new ShotCycle.Settings { Hold = 30, T1 = 70, T3 = 40, T5 = 60, Cycle = 300, SlotA = 3, SlotB = 2 }; Thread.Sleep(480); left(false); rest();
+        var mixed = took(); Assert(mixed == "LButton- " + swap + " LButton+ LButton- " + swap.Replace("D1", "D2") && !sysL, "ciclo ajustado em movimento: " + mixed);
         c.On = false;
 
         var p = new Profile { CicloT3 = 0 }; p.CicloClasses[0] = new ShotTimes { T1 = 5, T5 = 0, Ciclo = 1 }; p.CicloClasses.RemoveAt(2); p.Normalize();
@@ -361,7 +510,8 @@ static class AimTest
         return "{\"schema\":1,\"id\":\"" + id + "\",\"version\":\"1.0.0\",\"name\":\"" + id + "\",\"kind\":\"" + kind + "\",\"class\":\"" + cls + "\",\"weapons\":[\"" + weapon + "\"],\"requiresCalibration\":true,\"hotkeyHint\":\"F6\",\"mechanism\":\"x\",\"notes\":\"x\",\"minEngine\":\"2.4.0\",\"gameBuild\":\"x\",\"verifiedAt\":\"2026-12-20\",\"author\":\"x\",\"license\":\"CC0-1.0\",\"changelog\":[],\"params\":" + par + "}";
     }
 
-    const int Native_ = 35, Extras = 4;
+    const int Models = 35, Extras = 4;
+    static readonly int Native_ = Models + System.Text.RegularExpressions.Regex.Matches(Catalog.EmbeddedSeed(), "\"kind\":\"macro\"").Count;
 
     static string TestSeed()
     {
@@ -406,8 +556,15 @@ static class AimTest
     static void CatalogRules(string dir)
     {
         var problems = new List<string>(); DateTime when;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var all = Catalog.Parse(Catalog.EmbeddedSeed(), false, problems, out when);
-        Assert(all.Count == Native_ && problems.Count == 0 && all.All(s => s.MinEngine == Catalog.Engine && s.Confidence != null), "itens nativos válidos: " + all.Count + string.Join(" / ", problems));
+        double first = clock.Elapsed.TotalMilliseconds; clock.Restart(); Catalog.Parse(Catalog.EmbeddedSeed(), false, problems, out when); double again = clock.Elapsed.TotalMilliseconds; clock.Restart();
+        for (int i = 0; i < 20; i++) foreach (var s in all) CatalogDesk.Score(s, "colar valores");
+        Console.WriteLine("catálogo: " + all.Count + " itens, primeira leitura " + first.ToString("0.0") + " ms, seguinte " + again.ToString("0.0") + " ms, uma busca " + (clock.Elapsed.TotalMilliseconds / 20).ToString("0.00") + " ms");
+        Assert(all.Count == Native_ && problems.Count == 0 && all.All(s => s.Confidence != null), "itens nativos válidos: " + all.Count + string.Join(" / ", problems));
+        var macros = all.Where(s => s.Macro != null).ToList(); all = all.Where(s => s.Macro == null).ToList();
+        Assert(all.Count == Models && all.All(s => s.MinEngine == new Version(2, 6, 0)) && Catalog.Hash(string.Join("\n", all.OrderBy(s => s.Id, StringComparer.Ordinal).Select(s => Catalog.Canonical(s.Raw)))) == OldItems, "os 35 modelos continuam iguais, campo por campo");
+        ReadyMacros(macros);
         foreach (var family in new[] { "ar", "smg", "pistol", "mg", "sniper", "shotgun" }) Assert(all.Any(s => s.Id == "generic-" + family && s.Class == family), "reserva da classe " + family);
         // cada modelo se explica, sem campo por preencher, e tem nome só dele (o clique na lista procura pelo nome)
         foreach (var s in all)
@@ -415,7 +572,7 @@ static class AimTest
             string told = T.ScriptShort(s) + string.Join(";", T.ScriptSteps(s)) + T.ScriptWhen(s) + T.ScriptNot(s);
             Assert(T.ScriptName(s) != s.Name && T.ScriptSteps(s).Length > 1 && T.ScriptWhen(s) != "" && T.ScriptNot(s) != "" && !told.Contains("#"), s.Id + ": explicação completa: " + told);
         }
-        Assert(all.Select(s => T.ScriptName(s)).Distinct().Count() == Native_ && T.ScriptSteps(all.First(s => s.Id == "k2"))[1].Contains("88 ms") && T.ScriptSteps(all.First(s => s.Id == "rb-454"))[1].Contains("pistola {2}"), "nomes sem repetição; os passos usam os números do item");
+        Assert(all.Select(s => T.ScriptName(s)).Distinct().Count() == Models && T.ScriptSteps(all.First(s => s.Id == "k2"))[1].Contains("88 ms") && T.ScriptSteps(all.First(s => s.Id == "rb-454"))[1].Contains("pistola {2}"), "nomes sem repetição; os passos usam os números do item");
         foreach (var find in new[] { "quickscope|quick-scope-l115a1", "quick scope|generic-sniper", "ferrolho|bolt-cancel", "drop shot|drop-shot", "point blank|aug-a3", "cancelamento|pump-cancel-12", "awp|quick-scope-l115a1" })
             Assert(CatalogDesk.Score(all.First(s => s.Id == find.Split('|')[1]), find.Split('|')[0]) > 0, "busca acha " + find);
         Assert(CatalogDesk.Score(all.First(s => s.Id == "k2"), "recuo") == 0, "o que o modelo não faz não conta na busca");
@@ -477,6 +634,51 @@ static class AimTest
         finally { Console.SetOut(console); }
     }
 
+    const string OldItems = "3375094006531d5de3c03be5212f52eb5dc1f67a574f52f8037964dbf681a303";
+
+    // macros prontas: cada uma pode ligar assim que tiver tecla, se explica, e o leitor recusa o que não estiver no formato
+    static void ReadyMacros(List<Script> macros)
+    {
+        foreach (var s in macros)
+        {
+            var row = s.Macro.AddTo(Config.Create(), s.Name); string missing = MacroHost.Missing(row);
+            Assert(missing == null || missing == T.NeedsShortcut, s.Id + ": " + missing);
+            Assert(s.MinEngine == Catalog.MacroEngine && s.Game != "" && s.Mechanism != "" && s.About.When != "" && s.About.Not != "" && s.About.Needs != "" && s.About.Sources.Count > 0, s.Id + ": diz para que serve, limites e fontes");
+            Assert(T.ScriptSteps(s).Length > 0 && T.MacroUse(s.Macro, s.Macro.Ligar).Count > 0 && Catalog.Timeline(s).Count > 1, s.Id + ": passos legíveis");
+            Assert(Catalog.Leaves(s.Macro).Count == 0 || s.Macro.Modo == Config.Toggle && T.MacroUse(s.Macro, "F6").Last().Contains(T.StopAll), s.Id + ": solta tudo o que aperta, ou é trava que diz como soltar");
+        }
+        Assert(macros.Select(s => s.Name + s.Game).Distinct().Count() == macros.Count, "macros prontas sem nome repetido no mesmo programa");
+
+        Func<Action<Dictionary<string, object>>, string> why = change =>
+        {
+            var raw = (Dictionary<string, object>)Files.FromJson<object>(Ready); if (change != null) change(raw);
+            var errors = new List<string>(); var s = Catalog.Read(Files.FromJson<object>(Files.ToJson(raw)), false, errors);
+            return s == null ? string.Join(" / ", errors) : "";
+        };
+        Func<Dictionary<string, object>, string, Dictionary<string, object>> sub = (e, k) => (Dictionary<string, object>)e[k];
+        Func<Dictionary<string, object>, int, Dictionary<string, object>> step = (e, i) => (Dictionary<string, object>)((System.Collections.IList)sub(e, "params")["Passos"])[i];
+        Assert(why(null) == "", "macro de exemplo passa: " + why(null));
+        Assert(why(e => sub(e, "params")["Desligar"] = "F7").Contains("Desligar") && why(e => step(e, 0)["exe"] = "x").Contains("exe") && why(e => sub(e, "about")["html"] = "x").Contains("html"), "campo desconhecido é recusado em params, passo e about");
+        Assert(why(e => step(e, 0)["Tecla"] = "Esc").Contains("Esc") && why(e => step(e, 0)["Esperar"] = "10").Contains("Esperar") && why(e => step(e, 0)["Esperar"] = MacroModel.MaxMs + 1).Contains("faixa") && why(e => sub(e, "params")["Vezes"] = 0).Contains("repetições") && why(e => sub(e, "params")["Passos"] = new object[0]).Contains("vazio"), "tecla, tipo, faixa e passos conferidos");
+        Action<Dictionary<string, object>> stuck = e => sub(e, "params")["Passos"] = new[] { step(e, 0) };
+        Assert(why(stuck).Contains("apertada") && why(e => { stuck(e); sub(e, "params")["Modo"] = Config.Toggle; }) == "", "tecla que fica apertada só em Liga/desliga");
+        Assert(why(e => e["minEngine"] = "2.6.0").Contains("2.7.0") && why(e => e.Remove("about")).Contains("about") && why(e => e["gameBuild"] = "x").Contains("gameBuild") && why(e => e["name"] = new string('a', 61)).Contains("nome"), "versão, descrição, alvo e nome obrigatórios");
+        foreach (var bad in new[] { "http://a.com", "file:///c:/x.exe", "https://a@b.com/", "javascript:alert(1)", "calc.exe", "" })
+            Assert(why(e => ((Dictionary<string, object>)((System.Collections.IList)sub(e, "about")["sources"])[0])["url"] = bad).Contains("https"), "endereço recusado: " + bad);
+        Assert(why(e => sub(e, "about")["sources"] = new object[0]).Contains("fontes") && why(e => sub(sub(e, "about"), "rule")["verdict"] = "proibido").Contains("proibido"), "sem fonte ou com macro proibida não entra");
+        Assert(why(e => sub(sub(e, "about"), "rule")["verdict"] = "sem regra encontrada").Contains("jogo online") && why(e => { sub(sub(e, "about"), "rule")["verdict"] = "sem regra encontrada"; sub(e, "about")["online"] = false; }) == "" && why(e => sub(e, "about").Remove("rule")).Contains("jogo online"), "jogo online só com regra que permita");
+        Assert(macros.Where(s => Catalog.Types(s.Macro)).Any(s => s.Id == "poe-refugio") && !Catalog.Types(macros.First(s => s.Id == "terraria-pocoes").Macro), "sabe quais digitam texto");
+        Console.WriteLine("digitam texto: " + string.Join(", ", macros.Where(s => Catalog.Types(s.Macro)).Select(s => s.Id)));
+        var made = Catalog.Read(Files.FromJson<object>(Ready), false, new List<string>());
+        Assert(made.Macro.Nome == "Exemplo" && T.ScriptSteps(made).SequenceEqual(new[] { "Aperta {Ctrl} + {Shift} + {V} e espera 200 ms.", "Aperta {Enter}." }) && made.Game == "Jogo X" && CatalogDesk.Score(made, "jogo x") > 0, "macro pronta lida: " + string.Join(" ", T.ScriptSteps(made)));
+        var k2 = (Dictionary<string, object>)Files.FromJson<object>(Item("k2", "1.0.0", null)); k2["about"] = new Dictionary<string, object>(); var said = new List<string>(); Catalog.Read(k2, false, said);
+        Assert(said.Count > 0 && said[0].Contains("about"), "about só em macro pronta");
+    }
+
+    internal const string Ready = "{\"schema\":1,\"id\":\"exemplo\",\"version\":\"1.0.0\",\"name\":\"Exemplo\",\"kind\":\"macro\",\"class\":\"any\",\"weapons\":[\"*\"],\"requiresCalibration\":false,\"confidence\":\"confirmado\",\"hotkeyHint\":\"F6\",\"mechanism\":\"Cola e confirma.\",\"notes\":\"\",\"minEngine\":\"2.7.0\",\"gameBuild\":\"Jogo X: 1.0\",\"verifiedAt\":\"2026-12-28\",\"author\":\"x\",\"license\":\"CC0-1.0\",\"changelog\":[],"
+        + "\"params\":{\"Tipo\":\"passos\",\"Ligar\":\"Ctrl+Num 7\",\"Modo\":\"Uma vez\",\"Passos\":[{\"Tecla\":\"Ctrl\",\"Acao\":\"Pressionar\",\"Esperar\":20},{\"Tecla\":\"Shift\",\"Acao\":\"Pressionar\",\"Esperar\":20},{\"Tecla\":\"V\",\"Acao\":\"Clicar\",\"Esperar\":20},{\"Tecla\":\"Shift\",\"Acao\":\"Soltar\",\"Esperar\":20},{\"Tecla\":\"Ctrl\",\"Acao\":\"Soltar\",\"Esperar\":200},{\"Tecla\":\"Enter\",\"Acao\":\"Clicar\",\"Esperar\":0}]},"
+        + "\"about\":{\"for\":\"game\",\"online\":true,\"when\":\"x\",\"not\":\"x\",\"needs\":\"x\",\"untested\":\"x\",\"process\":\"\",\"rule\":{\"verdict\":\"permitido\",\"text\":\"x\",\"url\":\"https://exemplo.com/regra\",\"read\":\"2026-12-28\"},\"sources\":[{\"url\":\"https://exemplo.com/a\",\"proves\":\"x\",\"read\":\"2026-12-28\"}]}}";
+
     static void CatalogSync(string dir)
     {
         int port; { var t = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); t.Start(); port = ((System.Net.IPEndPoint)t.LocalEndpoint).Port; t.Stop(); }
@@ -533,7 +735,7 @@ static class AimTest
         var store = new ProfileStore(Path.Combine(dir, "cat-perfis"));
         var all = Catalog.Parse(TestSeed(), false, new List<string>(), out when);
         Func<string, Profile> load = id => { var b = Catalog.Build(all.First(s => s.Id == id), new Profile { MiraDx = 5 }); store.Save(b); var p = store.Load(b.Nome); Assert(!Catalog.Broken(p), id + ": selo confere depois de salvar"); return p; };
-        foreach (var s in all) { load(s.Id); Assert(s.Kind == "crosshair" ? Catalog.Timeline(s).Count == 0 : Catalog.Timeline(s).Count > 2, s.Id + ": linha do tempo"); }
+        foreach (var s in all.Where(s => s.Macro == null)) { load(s.Id); Assert(s.Kind == "crosshair" ? Catalog.Timeline(s).Count == 0 : Catalog.Timeline(s).Count > 2, s.Id + ": linha do tempo"); }
         var bad = load("recoil-ar-ak"); bad.Traco[3].Y += 1; Assert(Catalog.Broken(bad), "perfil mexido fora do programa é corrompido");
         bad = load("recoil-ar-ak"); bad.MiraDx = 9; Assert(!Catalog.Broken(bad), "ajustar a mira na tela não corrompe");
 
@@ -761,6 +963,12 @@ static class AimTest
         store.Save(p); store.SaveRecording(p, Sample());
         Assert(store.Names().Single() == "AK 47" && store.Load("AK 47").Traco.Count == p.Traco.Count, "salvar e abrir perfil");
         Assert(store.Load("AK 47").Eventos.All(e => e.Key == Keys.LButton) && store.LoadRaw("AK 47").Eventos.Any(e => e.Key == Keys.LButton) && !store.LoadRaw("AK 47").Eventos.Any(e => e.Key == Keys.D1), "clique gravado continua clique ao reabrir");
+        // nome no limite: a cópia não cai por cima do original
+        var names = new ProfileStore(Path.Combine(dir, "nomes")); string longest = new string('a', 60);
+        for (int i = 0; i < 12; i++) { var q = new Profile { Nome = i % 2 == 0 ? longest : longest + " (cópia)", Tiros = i + 1 }.Normalize(); q.Nome = names.FreeName(q.Nome); names.Save(q); }
+        Assert(names.Names().Length == 12 && names.Load(longest).Tiros == 1 && names.Names().All(n => n.Length <= 60) && names.Names().Select(n => names.Load(n).Tiros).Distinct().Count() == 12, "12 perfis de nome igual e comprido: nenhum se perde: " + names.Names().Length);
+        foreach (var n in new[] { "CON", "nul", "Com1", "LPT9.x", "CON .y" }) { string free = names.FreeName(n); Assert(free == "Perfil " + n, "nome de aparelho do Windows: " + free); names.Save(new Profile { Nome = free }); Assert(names.Load(free).Nome == free, "grava e abre " + free); }
+        Assert(names.FreeName("Console") == "Console" && names.FreeName("COM10") == "COM10", "nome parecido fica como está");
         p.Nome = "M4"; store.Rename("AK 47", p);
         Assert(store.Names().Single() == "M4" && store.LoadRaw("M4").T.Count == Sample().T.Count, "renomear leva a gravação crua");
         var file = Path.Combine(dir, "fora.json");

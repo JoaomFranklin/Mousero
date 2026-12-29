@@ -21,6 +21,9 @@ class Script
     public Version Version, MinEngine;
     public bool NeedsCalibration, Remote;
     public List<string> Changelog = new List<string>();
+    public MacroModel Macro;   // só em kind "macro": o que entra em Macros
+    public MacroAbout About;   // idem: para que serve, regra e fontes
+    public string[] Find;      // textos da busca, prontos; feitos na primeira vez
 
     public bool Compatible { get { return MinEngine <= Catalog.Engine; } }
     // "Jogo: versão" em gameBuild; sem jogo, serve em qualquer um. Vai num texto que já existia porque um campo novo faria as versões anteriores ocultarem o item.
@@ -29,6 +32,13 @@ class Script
     public int N(string name) { return Convert.ToInt32(Params[name], CultureInfo.InvariantCulture); }
     public bool Has(string name) { return Params.ContainsKey(name); }
     public bool Yes(string name) { return Has(name) && (bool)Params[name]; }
+}
+
+class MacroAbout
+{
+    public string For, When, Not, Needs, Untested, Process, Verdict, Rule, RuleUrl, RuleRead;
+    public bool Online;
+    public List<string[]> Sources = new List<string[]>(); // endereço, o que prova, lido em
 }
 
 class ItemState
@@ -43,13 +53,17 @@ class ItemState
 class CatalogState
 {
     public string Url = "", ETag, UrlDoETag, SincronizadoEm;
+    public string Para = "";                     // último "Para" escolhido
+    public bool SemPergunta;                     // a pessoa não quer mais ser perguntada ao trocar o perfil
+    public List<string> RegrasVistas = new List<string>(); // jogos cuja regra a pessoa já aceitou antes de ligar
+    public Dictionary<string, string> Armas = new Dictionary<string, string>(); // macro -> item da última arma escolhida
     public Dictionary<string, ItemState> Itens = new Dictionary<string, ItemState>();
 }
 
 // Catálogo de scripts: os itens embutidos e, se houver endereço, um JSON remoto somado a eles. Nada daqui executa código.
 class Catalog
 {
-    public static readonly Version Engine = new Version(2, 6, 0); // versão do formato que este motor entende
+    public static readonly Version Engine = new Version(2, 7, 0), MacroEngine = new Version(2, 7, 0); // versão do formato que este motor entende; a primeira com kind macro
     public const int MaxBytes = 1024 * 1024, MaxEntries = 500, MaxEntryBytes = 256 * 1024;
 
     // ---- leitura e regras ----
@@ -70,7 +84,7 @@ class Catalog
     public static readonly string[] Sure = { "confirmado", "provavel", "suposicao" }; // quanta prova há do mecanismo
     public static readonly string[] Classes = { "any", "ar", "mg", "smg", "pistol", "sniper", "shotgun" };
     static readonly string[] Texts = "id version name kind class hotkeyHint mechanism notes minEngine gameBuild verifiedAt author license".Split(' ');
-    static readonly string[] Known = Texts.Concat("schema weapons requiresCalibration params changelog sha256 confidence".Split(' ')).ToArray();
+    static readonly string[] Known = Texts.Concat("schema weapons requiresCalibration params changelog sha256 confidence about".Split(' ')).ToArray();
 
     public static Keys KeyOf(string name)
     {
@@ -126,13 +140,110 @@ class Catalog
             s.Changelog.Add(d["v"] + ": " + d["d"]);
         }
         if (log == null) errors.Add("falta changelog");
-        if (!Fields.ContainsKey(s.Kind)) errors.Add("kind desconhecido: " + s.Kind); else ReadParams(s, errors);
+        if (s.Kind == "macro") ReadMacro(s, raw, errors);
+        else if (raw.ContainsKey("about")) errors.Add("about só vale em kind macro");
+        else if (!Fields.ContainsKey(s.Kind)) errors.Add("kind desconhecido: " + s.Kind); else ReadParams(s, errors);
 
+        object hash;
+        if (!sealedOnly && !raw.ContainsKey("sha256")) return errors.Count == 0 ? s : null; // veio no programa: não há o que conferir, e refazer o texto de cada item é o que mais demora
         string text = Canonical(raw);
         if (Encoding.UTF8.GetByteCount(text) > MaxEntryBytes) errors.Add("item maior que 256 KiB");
-        object hash;
         if (raw.TryGetValue("sha256", out hash) ? !Equals(hash, Hash(text)) : sealedOnly) errors.Add(hash == null ? "falta o sha256" : "sha256 não confere: o item foi alterado");
         return errors.Count == 0 ? s : null;
+    }
+
+    public static readonly string[] Targets = { "game", "program", "platform", "access" }, Verdicts = { "permitido", "permitido com limite", "sem regra encontrada" };
+    static readonly string[] AboutTexts = { "for", "when", "not", "needs", "untested", "process" }, RuleTexts = { "verdict", "text", "url", "read" }, SourceTexts = { "url", "proves", "read" };
+
+    public static bool Https(string url) { Uri u; return url != null && url.Length <= 500 && Uri.TryCreate(url, UriKind.Absolute, out u) && u.Scheme == "https" && u.UserInfo == ""; }
+
+    // objeto só com os textos pedidos, todos presentes; null = erro já anotado
+    static Dictionary<string, object> Only(object o, string where, string[] texts, string[] others, List<string> errors)
+    {
+        var d = o as Dictionary<string, object>;
+        if (d == null) { errors.Add("falta " + where); return null; }
+        int before = errors.Count;
+        foreach (var k in d.Keys.Except(texts).Except(others)) errors.Add("campo desconhecido em " + where + ": " + k);
+        foreach (var k in texts) if (!(d.ContainsKey(k) && d[k] is string && ((string)d[k]).Length <= 1000)) errors.Add("falta o texto " + where + "." + k);
+        if (d.ContainsKey("url") && !Https(d["url"] as string)) errors.Add(where + ".url precisa ser https");
+        DateTime day;
+        if (d.ContainsKey("read") && !DateTime.TryParseExact(d["read"] as string, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day)) errors.Add(where + ".read precisa ser aaaa-mm-dd");
+        return errors.Count == before ? d : null;
+    }
+
+    // teclas que os passos apertam e não soltam: trava de propósito, que só acaba ao desligar
+    public static List<string> Leaves(MacroModel m)
+    {
+        var held = new List<string>();
+        foreach (var p in m.Passos) { if (p.Acao == Config.Down && !held.Contains(p.Tecla)) held.Add(p.Tecla); else if (p.Acao == Config.Up) held.Remove(p.Tecla); }
+        return held;
+    }
+
+    // escreve palavras: cinco letras ou números soltos, sem Ctrl, Alt ou Win segurados. Sai em qualquer janela que estiver na frente
+    public static bool Types(MacroModel m)
+    {
+        int held = 0, letters = 0;
+        foreach (var p in m.Passos)
+        {
+            bool mod = p.Tecla == "Ctrl" || p.Tecla == "Alt" || p.Tecla == "Win";
+            if (mod && p.Acao == Config.Down) held++; else if (mod && p.Acao == Config.Up) held--;
+            else if (held == 0 && p.Acao == Config.Click && p.Tecla.Length == 1) letters++;
+        }
+        return letters >= 5;
+    }
+
+    static void ReadMacro(Script s, Dictionary<string, object> raw, List<string> errors)
+    {
+        if (s.MinEngine != null && s.MinEngine < MacroEngine) errors.Add("kind macro pede minEngine " + MacroEngine);
+        if (s.Class != "any" || s.Weapons[0] != "*") errors.Add("kind macro pede class any e weapons \"*\"");
+        if (s.Game == "") errors.Add("gameBuild precisa dizer o jogo ou programa");
+        s.Macro = new MacroModel();
+        Fill(s.Macro, s.Params, "params", new[] { "Tipo", "Ligar", "Gatilho", "Botao", "Intervalo", "Segurar", "Modo", "Vezes", "Toque" }, new[] { "Passos" }, errors);
+        s.Macro.Nome = s.Name;
+        object v;
+        var steps = s.Params.TryGetValue("Passos", out v) ? v as IList : new object[0];
+        if (steps == null || steps.Count > MacroModel.MaxSteps) { errors.Add("Passos precisa ser uma lista de até " + MacroModel.MaxSteps); return; }
+        foreach (var o in steps)
+        {
+            var step = new MacroModel.Passo();
+            if (!(o is Dictionary<string, object>)) errors.Add("Passos: cada passo é um objeto");
+            else Fill(step, (Dictionary<string, object>)o, "Passos", new[] { "Tecla", "Acao", "Segurar", "Esperar", "Fase" }, new string[0], errors);
+            s.Macro.Passos.Add(step);
+        }
+        var about = Only(raw.TryGetValue("about", out v) ? v : null, "about", AboutTexts, new[] { "online", "rule", "sources" }, errors);
+        if (errors.Count > 0) return;
+        string problem = s.Macro.Problem();
+        if (problem != null) errors.Add(problem);
+        if (s.Macro.Tipo == Config.Sequence && steps.Count == 0) errors.Add("Passos está vazio");
+        if (Leaves(s.Macro).Count > 0 && s.Macro.Modo != Config.Toggle) errors.Add("fica apertada no fim, o que só vale em " + Config.Toggle + ": " + string.Join(", ", Leaves(s.Macro)));
+
+        var a = s.About = new MacroAbout { For = (string)about["for"], When = (string)about["when"], Not = (string)about["not"], Needs = (string)about["needs"], Untested = (string)about["untested"], Process = (string)about["process"] };
+        if (!Targets.Contains(a.For)) errors.Add("about.for precisa ser " + string.Join(", ", Targets));
+        if (about.TryGetValue("online", out v)) { if (v is bool) a.Online = (bool)v; else errors.Add("about.online precisa ser true ou false"); }
+        else if (a.For == "game") errors.Add("falta about.online");
+        if (about.TryGetValue("rule", out v))
+        {
+            var rule = Only(v, "about.rule", RuleTexts, new string[0], errors);
+            if (rule != null) { a.Verdict = (string)rule["verdict"]; a.Rule = (string)rule["text"]; a.RuleUrl = (string)rule["url"]; a.RuleRead = (string)rule["read"]; }
+            if (rule != null && !Verdicts.Contains(a.Verdict)) errors.Add("about.rule.verdict não permite publicar: " + a.Verdict);
+        }
+        if (a.Online && (a.Verdict == null || a.Verdict == Verdicts[2])) errors.Add("jogo online precisa de regra que permita");
+        var sources = about.TryGetValue("sources", out v) ? v as IList : null;
+        if (sources == null || sources.Count == 0 || sources.Count > 10) { errors.Add("about.sources precisa ter de 1 a 10 fontes"); return; }
+        foreach (var o in sources) { var d = Only(o, "about.sources", SourceTexts, new string[0], errors); if (d != null) a.Sources.Add(SourceTexts.Select(k => (string)d[k]).ToArray()); }
+    }
+
+    // só os campos da lista, cada um no seu tipo; o que falta fica no padrão. As faixas quem confere é MacroModel.Problem
+    static void Fill(object to, Dictionary<string, object> from, string where, string[] fields, string[] others, List<string> errors)
+    {
+        foreach (var k in from.Keys.Except(others))
+        {
+            int n;
+            if (!fields.Contains(k)) { errors.Add("campo desconhecido em " + where + ": " + k); continue; }
+            var f = to.GetType().GetField(k);
+            if (f.FieldType == typeof(string) ? from[k] is string : Int(from[k], out n)) f.SetValue(to, f.FieldType == typeof(string) ? from[k] : Convert.ToInt32(from[k]));
+            else errors.Add(where + "." + k + " tem o tipo errado");
+        }
     }
 
     static void ReadParams(Script s, List<string> errors)
@@ -311,7 +422,8 @@ class Catalog
     readonly string folder;
     readonly string seed;
     readonly object gate = new object();
-    Dictionary<string, List<Script>> items = new Dictionary<string, List<Script>>();
+    Dictionary<string, List<Script>> items; // null = ainda não lido: só quando alguém precisa, para não pesar na abertura
+    List<Script> newest;
     public CatalogState State = new CatalogState();
     public int[] Waits = { 1000, 2000, 4000 }; // entre as 4 tentativas; o teste encurta
 
@@ -327,14 +439,15 @@ class Catalog
         }
     }
 
-    public Catalog(string folder, string seed)
+    // seed: null = o que veio no programa
+    public Catalog(string folder, string seed = null)
     {
         this.folder = folder; this.seed = seed;
         try { if (File.Exists(StatePath)) State = Files.FromJson<CatalogState>(File.ReadAllText(StatePath)) ?? State; }
         catch (Exception e) { Log.Write("catálogo: estado ilegível, recomeçando: " + e.Message); try { File.Copy(StatePath, StatePath + ".invalido", true); } catch (IOException) { } }
         State.Itens = State.Itens ?? new Dictionary<string, ItemState>();
-        State.Url = State.Url ?? "";
-        Load();
+        State.Url = State.Url ?? ""; State.Para = State.Para ?? "";
+        State.Armas = State.Armas ?? new Dictionary<string, string>(); State.RegrasVistas = State.RegrasVistas ?? new List<string>();
     }
 
     public void SaveState()
@@ -364,7 +477,7 @@ class Catalog
 
     public void Load()
     {
-        var all = Try("nativo", seed, false);
+        var all = Try("nativo", seed ?? EmbeddedSeed(), false);
         try { if (State.Url != "" && File.Exists(RemotePath)) all.AddRange(Try("remoto", File.ReadAllText(RemotePath), true)); }
         catch (IOException e) { Log.Write("catálogo remoto: " + e.Message); }
         foreach (var json in State.Itens.Values.Where(i => i != null && i.Instalado != null).Select(i => i.Instalado))
@@ -376,11 +489,12 @@ class Catalog
         }
         // o nativo nunca sai; o remoto só soma versões. Na mesma versão vale o nativo.
         var merged = all.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.GroupBy(s => s.Version).Select(v => v.First()).OrderByDescending(s => s.Version).ToList());
-        lock (gate) items = merged;
+        lock (gate) { items = merged; newest = merged.Values.Select(v => v[0]).ToList(); }
     }
 
-    public List<Script> Items() { lock (gate) return items.Values.Select(v => v[0]).ToList(); } // a versão mais nova de cada um
-    public Script Find(string id) { lock (gate) return items.ContainsKey(id) ? items[id][0] : null; }
+    Dictionary<string, List<Script>> Read_() { lock (gate) { if (items == null) Load(); return items; } }
+    public List<Script> Items() { lock (gate) { Read_(); return newest; } } // a versão mais nova de cada um; lista nova só quando algo mudou
+    public Script Find(string id) { var all = Read_(); return all.ContainsKey(id) ? all[id][0] : null; }
 
     // versão anterior à informada: a que já foi aplicada aqui ou outra ainda no catálogo
     public Script Previous(string id, Version current)
@@ -391,7 +505,8 @@ class Catalog
             try { s = Read(Files.FromJson<object>(json), false, new List<string>()); } catch (Exception) { }
             if (s != null && s.Id == id && s.Version < current) return s;
         }
-        lock (gate) return items.ContainsKey(id) ? items[id].FirstOrDefault(s => s.Version < current) : null;
+        var all = Read_();
+        return all.ContainsKey(id) ? all[id].FirstOrDefault(s => s.Version < current) : null;
     }
 
     public void Remember(Script s)
@@ -594,9 +709,24 @@ class Catalog
     // Um acionamento, sem enviar nada: tempo, ação e posição da mira. Vazio = só muda o desenho da mira.
     public static List<string[]> Timeline(Script s)
     {
-        var p = Build(s, null);
         var all = new List<string[]>();
         Action<double, string, string> line = (ms, what, where) => all.Add(new[] { ms.ToString("0") + " ms", what, where });
+        if (s.Macro != null)
+        {
+            var m = s.Macro; double t = 0;
+            if (m.Tipo == Config.Mouse) { line(0, "Aperta " + m.Botao, ""); line(m.Segurar, "Solta " + m.Botao, ""); line(m.Intervalo, "Repete", ""); return all; }
+            foreach (var x in m.Passos)
+            {
+                string when = m.Modo == Config.ByPhase ? x.Fase : "";
+                if (x.Acao == Config.Click || x.Acao == Config.Down) line(t, "Aperta " + x.Tecla, when);
+                if (x.Acao == Config.Click) t += x.Segurar;
+                if (x.Acao == Config.Click || x.Acao == Config.Up) line(t, "Solta " + x.Tecla, when);
+                t += x.Esperar;
+            }
+            line(t, m.Modo == Config.WhileHeld || m.Modo == Config.Toggle ? "Repete" : "Fim", "");
+            return all;
+        }
+        var p = Build(s, null);
         if (UsesCycle(p))
         {
             int gun = p.CicloT1 + p.CicloT3;

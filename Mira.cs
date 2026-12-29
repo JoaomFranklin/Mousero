@@ -76,6 +76,7 @@ class AimSettings
     public AimSettings Normalize()
     {
         foreach (var p in Shortcuts()) if (!Config.Shortcuts.Contains((string)p.GetValue(this))) p.SetValue(this, Config.None);
+        if (Config.IsWheel(Config.KeyOf(Calibrar))) Calibrar = Config.None; // mede enquanto a tecla está segura
         Titulo = (Titulo ?? "").Trim(); PerfilAtivo = PerfilAtivo ?? "";
         if (!(DistanciaPx >= 1 && DistanciaPx <= 100000)) DistanciaPx = 500;
         if (!(LimiteDesvio > 0)) LimiteDesvio = 3;
@@ -123,6 +124,7 @@ class AimHost : Control
     bool active, nudging, nudgeKeys, gameKeys;
     bool paused; // ligado, mas parado pela pessoa ou por outro que usa o mesmo botão: só a tecla ou religar retoma
     double recordingSince;
+    double waiting; // desde quando uma mudança espera a volta terminar; -1 = já avisou
     string notice, refusal = ""; // aviso no jogo; último motivo de não ter começado, para não repetir
     Color noticeColor;
     DateTime noticeUntil;
@@ -263,13 +265,13 @@ class AimHost : Control
         gameKeys = Foreground.PointerLocked();
         nudgeKeys = profile.MiraLigada; // com a mira desligada, F11 continua sendo a tela cheia do navegador
         var adjust = BaseKey(settings.AjustarMira);
-        if (nudgeKeys && adjust > Keys.XButton2 && RegisterHotKey(Handle, 1, 6 | 0x4000, (uint)adjust)) hotkeys.Add(1, Recenter);
+        if (nudgeKeys && !Config.IsMouse(adjust) && RegisterHotKey(Handle, 1, 6 | 0x4000, (uint)adjust)) hotkeys.Add(1, Recenter);
         // combinações primeiro; depois a tecla sozinha, que também vale com Shift/Ctrl/Alt apertados no jogo
         foreach (var name in UsedKeys().Distinct().OrderBy(k => Modifier(k) == 0))
         {
             if (name == settings.AjustarMira && !nudgeKeys || settings.OnlyInGame(name) && !gameKeys) continue;
             var key = BaseKey(name);
-            if (key <= Keys.XButton2 || taken.Contains(name)) continue; // botão do mouse chega por Pressed
+            if (Config.IsMouse(key) || taken.Contains(name)) continue; // botão e roda do mouse chegam por Pressed
             bool any = false;
             for (uint m = 0; m < 8; m++)
             {
@@ -384,6 +386,8 @@ class AimHost : Control
         if (paused || calibrator.Busy || capture != null || KeyDialog.Active || Catalog.Broken(profile)) return;
         bool shots = Catalog.UsesCycle(profile);
         if (shots ? cycle.On : player.Busy) return;
+        string empty = shots ? null : profile.Problem();
+        if (empty != null) { if (empty != refusal) Flash(T.ProfileStopped(profile.Nome, empty, true), Tone.Warn); refusal = empty; return; } // senão tentaria a cada Tick
         paused = true; // se algo impedir, fala uma vez só; a tecla tenta de novo
         if (shots) ToggleCycle(true); else Play();
     }
@@ -480,6 +484,7 @@ class AimHost : Control
         if (calibrating != Keys.None && !Input.IsDown(calibrating)) FinishCalibration();
         KeepOn();
         TellPlayer(target);
+        TellPending();
         ShowHud();
     }
 
@@ -512,6 +517,14 @@ class AimHost : Control
         if (player.Reason != "") { if (player.Reason != refusal && (asked || target)) Flash(T.ProfileStopped(playing.Nome, player.Reason, asked), Tone.Warn); refusal = player.Reason; }
         else if (asked) Flash(T.ProfileStarted(playing.Nome)); // curto demais para ser visto rodando
         asked = false;
+    }
+
+    // volta curta troca sem ninguém notar; só a longa precisa de explicação
+    void TellPending()
+    {
+        if (!player.Pending || player.State != PlayState.Rodando) waiting = 0;
+        else if (waiting == 0) waiting = Clock.Now;
+        else if (waiting > 0 && Clock.Now - waiting > 1000) { waiting = -1; Say(T.NextRound); }
     }
 
     // ---- ciclo de disparo ----
@@ -633,6 +646,18 @@ class AimHost : Control
         });
     }
 
+    // O perfil em uso mudou: o que está tocando recebe uma cópia nova, sem parar. Para só quando não há o que continuar.
+    void Follow()
+    {
+        if (!player.Busy) return;
+        var p = Copy(profile);
+        if (p.Problem() != null || p.Ligado && (Catalog.UsesCycle(p) || !StartsAlone(p))) { StopPlayer(); return; }
+        // o novo gatilho é de outro que está ligado: pergunta como em qualquer início
+        if (FireTrigger(p) != FireTrigger(playing) && Armed.Against(Armed.Playing, FireTrigger(p)).Count > 0) { StopPlayer(); if (p.Ligado) Claim(); else Play(); return; }
+        playing = p;
+        player.Change(p);
+    }
+
     static Profile Copy(Profile p) { return Files.FromJson<Profile>(Files.ToJson(p)).Normalize(); }
 
     public bool Playing { get { return player.State == PlayState.Rodando || cycle.Running; } }
@@ -712,6 +737,7 @@ class AimHost : Control
             Say(T.Redone(profile.Traco.Count));
         });
         ShowProfile();
+        Follow();
     }
 
     void StartCalibration(Keys key)
@@ -821,6 +847,15 @@ class AimHost : Control
         Undo.Push(T.Removed(name), () => Guarded(T.RestoreFailed, () => { StopPlaying(); Select(store.Restore(kept, name)); }));
     }
 
+    // sai sem criar outro Desfazer: quem chama já está desfazendo
+    public void Discard(string name)
+    {
+        if (!Names().Contains(name)) return;
+        if (profile.Nome == name) { StopPlaying(); var next = Names().FirstOrDefault(n => n != name); if (next == null || !Select(next)) AddProfile(new Profile()); }
+        Guarded(T.RemoveFailed, () => store.Trash(name));
+        ShowProfile();
+    }
+
     public void RenameProfile(string name)
     {
         string old = profile.Nome;
@@ -829,10 +864,11 @@ class AimHost : Control
         settings.PerfilAtivo = profile.Nome;
         SaveSettings();
         ShowProfile();
+        Follow();
     }
 
     // a tela já escreveu no perfil
-    public void ProfileEdited() { if (profile.Ligado) StopPlayer(); profile.Normalize(); SaveProfile(); ShowProfile(); }
+    public void ProfileEdited() { profile.Normalize(); SaveProfile(); ShowProfile(); Follow(); }
 
     public void Import(string file) { Guarded(T.ImportFailed, () => { var p = ProfileStore.ReadFile(file); p.Antes = null; p.Ligado = p.SoMira = false; AddProfile(p); }); }
     public void Export(string file) { Guarded(T.ExportFailed, () => { var p = Copy(profile); p.Antes = null; p.Ligado = p.SoMira = false; Files.WriteAtomic(file, Files.ToJson(p)); }); }
