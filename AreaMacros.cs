@@ -451,7 +451,7 @@ class MacrosArea : AreaPane
 // Os quatro conjuntos: atalho de cada um e, com a troca automática, o programa que o traz
 class SetShortcuts : Dialog
 {
-    const int Short = 350, Tall = 548;
+    const int Short = 350, Tall = 564;
     readonly Action keep;
 
     // o que já estava escolhido continua na lista, mesmo com o programa fechado
@@ -717,6 +717,7 @@ class MacroEditor : Stack
         {
             columns.Show(lines["Vezes"], MacroHost.UsesTimes(Row)); columns.Show(lines["Toque"], MacroHost.UsesTap(Row));
             lines["Vezes"].Unit = (int)Row["Vezes"] == 1 ? T.TimeOne : T.Times;
+            lines["Vezes"].Help = (int)Row["Vezes"] == 1 ? null : T.StopTimes(host.Aim.Settings.Panico);
             lines["Modo"].Help = T.ModeHelp((string)Row["Modo"]);
             lines["Gatilho"].Help = (string)Row["Gatilho"] == Config.None ? T.StartHelp : null;
         }
@@ -724,8 +725,8 @@ class MacroEditor : Stack
         lines["Toque"].Help = T.TapHelp((string)Row["Toque"]);
         var uses = KeyUses.All(host);
         foreach (var f in new[] { "Ligar", "Desligar", "Gatilho" }) if (lines.ContainsKey(f)) lines[f].Error = KeyUses.Problem(uses, Row, f);
-        var missing = MacroHost.Missing(Row);
-        if (missing != null && missing != T.NeedsStep) { var l = lines[missing == T.SameKeyTwice || missing == T.NeedsMouseButton ? "Gatilho" : "Ligar"]; if (l.Error == null || missing != T.NeedsShortcut && missing != T.NeedsSingleKey) l.Error = T.Sentence(missing); }
+        string where, missing = MacroHost.Missing(Row, out where);
+        if (missing != null && lines.ContainsKey(where)) { var l = lines[where]; if (l.Error == null || missing != T.NeedsShortcut && missing != T.NeedsSingleKey) l.Error = T.Sentence(missing); }
         if (steps == null)
         {
             var real = Config.Steps(Row)[0]; // o motor limita os tempos: a conta usa o que ele faz

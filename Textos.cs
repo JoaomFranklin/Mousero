@@ -51,13 +51,13 @@ static class T
     public const string Repeat = "Clique repetido", Sequence = "Sequência", RepeatHelp = "Aperta a mesma tecla várias vezes enquanto você segura outra.", SequenceHelp = "Aperta várias teclas em ordem.",
         NewMacro = "Nova macro", NewRepeat = "Clique repetido", NewSequence = "Sequência", CopySuffix = " (cópia)", MacroListName = "Macros", NoMacros = "Nenhuma macro ainda", NoMacrosHelp = "Uma macro aperta teclas por você quando recebe um atalho.",
         Set = "Conjunto", AllSets = "Todos", SetShortcuts = "Atalhos e programas", SetShortcutsHelp = "Um conjunto é um grupo de macros. Só as do conjunto em uso, e as de Todos, respondem. O atalho troca de conjunto.",
-        SwitchAlone = "Trocar sozinho", SwitchAloneHelp = "Quando você entra no programa de um conjunto, esse conjunto passa a valer.", SwitchAloneHow = "Escolha o programa de cada conjunto. Se ele não está na lista, abra-o antes. O título é opcional: serve para um site ou arquivo só.", NoProgram = "Nenhum programa",
+        SwitchAlone = "Trocar sozinho", SwitchAloneHelp = "Quando você entra no programa de um conjunto, esse conjunto passa a valer.", SwitchAloneHow = "Escolha o programa de cada conjunto. Se ele não está na lista, abra-o antes. O título é opcional: serve para um site ou arquivo só. Se mais de um servir, vale o primeiro, do 1 ao 4.", NoProgram = "Nenhum programa",
         ShortcutsGroup = "Atalhos", TurnOn = "Ligar", TurnOff = "Desligar", WhatItDoes = "O que ela faz", WhileHolding = "Enquanto seguro", WhileHoldingHelp = "Sem tecla, ela repete sozinha depois de ligada.", Press = "Apertar",
         KeepPressed = "Manter apertado", WaitBetween = "Esperar entre apertos", WaitBetweenHelp = "Conta de um aperto ao outro.", WhereItWorks = "Onde vale",
         StartWith = "Começar com", Repeat_ = "Repetir", StepsTitle = "Passos", Step = "Passo", Record = "Gravar", RecordTip = "F12 encerra a gravação e não pode ser gravado.", Number = "Nº", KeyOrButton = "Tecla ou botão", Action = "Ação", HoldMs = "Manter (ms)", WaitMs = "Esperar (ms)",
         NoSteps = "Nenhum passo. Adicione um ou grave.", StepsHelp = "Arraste um passo para mudar a ordem. Para escolher vários, clique com Ctrl ou Shift.",
         HowMany = "Quantas vezes", TimeOne = "vez", Tap = "Toque", StartHelp = "Sem tecla aqui, o próprio atalho dispara.", PhaseField = "Quando sai", Keep = "Manter", Wait = "Esperar", Recording_ = "Gravando",
-        NeedsShortcut = "falta definir o atalho", NeedsStep = "falta adicionar um passo", NeedsSingleKey = "use uma tecla sem Ctrl, Shift ou Alt", NeedsMouseButton = "em Começar com, escolha um botão do mouse", SameKeyTwice = "a tecla que dispara precisa ser outra, diferente da que liga",
+        NeedsShortcut = "falta definir o atalho", NeedsStep = "falta adicionar um passo", NeedsSingleKey = "use uma tecla sem Ctrl, Shift ou Alt", NeedsMouseButton = "em Começar com, escolha um botão do mouse", NeedsHold = "a roda do mouse não fica apertada; escolha outra tecla", SameKeyTwice = "a tecla que dispara precisa ser outra, diferente da que liga",
         WorksInTitle = "Onde as macros funcionam", WorksInHelp = "Vazio vale para qualquer janela. Sem marcar um programa, as macros agem em todos.", Program = "Programa", WindowTitle = "Título contém", AnyProgram = "Qualquer programa", AnyTitle = "Qualquer título", OpenPrograms = "Programas abertos";
     public static readonly string[] Modes = { "Uma ou mais vezes", "Enquanto seguro", "Até apertar de novo", "No lugar do clique", "Quando eu soltar", "Apertar, segurar e soltar" }, // na ordem de Config.Once, WhileHeld, Toggle, Instead, Release, ByPhase
         Taps = { "Normal", "Duplo", "Longo" }; // na ordem de Config.Taps
@@ -66,7 +66,8 @@ static class T
         return mode == Config.Once ? "Faz todos os passos e para." : mode == Config.WhileHeld ? "Repete os passos até você soltar a tecla." : mode == Config.Toggle ? "Repete os passos até você apertar de novo."
             : mode == Config.Instead ? "No jogo, os passos saem em vez do clique." : mode == Config.Release ? "No jogo, segure o botão: os passos saem quando você solta." : "Cada passo sai num momento: quando você aperta, enquanto segura ou quando solta.";
     }
-    public static string TapHelp(string tap) { return tap == Config.TapDouble ? "Só responde a dois toques seguidos." : tap == Config.TapLong ? "Só responde se você segurar por um instante." : "Responde assim que você aperta."; }
+    public static string TapHelp(string tap) { return tap == Config.TapDouble ? "Só responde a dois toques seguidos." : tap == Config.TapLong ? "Só responde se você segurar por meio segundo." : "Um toque comum."; }
+    public static string StopTimes(string key) { return "Para interromper: " + StopAll + (key == Config.None ? "" : " (" + key + ")") + "."; } // apertar o atalho de novo no meio não faz nada
     public static string PhaseName(string phase) { return phase; } // os de Config já são a frase da tela
     public static string PhaseTitle(string phase, int steps) { return PhaseName(phase) + ": " + (steps == 0 ? "nenhum passo" : phase == Config.PhaseHold ? "repete até você soltar" : "sai uma vez"); }
     public static string PickedSteps(int n) { return n == 1 ? "1 escolhido" : n + " escolhidos"; }
@@ -84,8 +85,8 @@ static class T
     public static string Clock(long ms) { return (ms / 60000).ToString("00") + ":" + (ms / 1000 % 60).ToString("00") + "," + ms / 100 % 10; }
     public static string Steps(int n) { return Many(n, "passo", "passos"); }
     public static string StepWrong(int row, string text) { return "Passo " + row + ": " + Q(text) + " não vale. " + UseWhole; }
-    public static string ActionName(string a) { return a == Config.Click ? "Apertar e soltar" : a == Config.Down ? "Só apertar" : "Só soltar"; }
-    public static string ActionHelp(string a) { return a == Config.Click ? null : a == Config.Down ? "Fica apertada até um passo soltar." : "Solta o que um passo anterior apertou."; }
+    public static string ActionName(string a) { return a == Config.Click ? "Apertar e soltar" : a == Config.Down ? "Só apertar" : a == Config.Pause ? "Só esperar" : "Só soltar"; }
+    public static string ActionHelp(string a) { return a == Config.Click || a == Config.Pause ? null : a == Config.Down ? "Fica apertada até um passo soltar." : "Solta o que um passo anterior apertou."; }
     public static string CannotTurnOn(string name, string why) { return Q(name) + " não ligou: " + why.TrimEnd('.') + "."; }
     public static string DirectSequence(string name, string key) { return Q(name) + " sempre responde a " + key + ". Para poder desligar, defina Começar com."; }
     public static string DidNotFire(string name, string other, string key) { return Q(name) + " não disparou: " + other + " já usa " + key + "."; }
