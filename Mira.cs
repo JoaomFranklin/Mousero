@@ -821,6 +821,15 @@ class AimHost : Control
         Undo.Push(T.Removed(name), () => Guarded(T.RestoreFailed, () => { StopPlaying(); Select(store.Restore(kept, name)); }));
     }
 
+    // sai sem criar outro Desfazer: quem chama já está desfazendo
+    public void Discard(string name)
+    {
+        if (!Names().Contains(name)) return;
+        if (profile.Nome == name) { StopPlaying(); var next = Names().FirstOrDefault(n => n != name); if (next == null || !Select(next)) AddProfile(new Profile()); }
+        Guarded(T.RemoveFailed, () => store.Trash(name));
+        ShowProfile();
+    }
+
     public void RenameProfile(string name)
     {
         string old = profile.Nome;
