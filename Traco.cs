@@ -179,151 +179,190 @@ struct PlanItem
     public int Cycle;             // ciclos completos até aqui
 }
 
+// O que passa de uma volta para a outra. A troca de perfil no meio continua daqui: a mira não salta e a cadência não dobra um tiro.
+class Flow
+{
+    public Profile For;                       // perfil da volta anterior
+    public int Cycle;
+    public double Begin, NextShot, ShotUp = -1;
+    public double IdealX, IdealY, SentX, SentY, RestX, RestY, Jx, Jy;
+    public double[] X, Y;
+    public Random Random;
+    public readonly HashSet<Keys> Held = new HashSet<Keys>();
+}
+
 // A mesma sequência alimenta o motor, o desenho e o relatório de desvio.
 static class Plan
 {
+    const int Look = 50; // ms entre uma olhada e outra durante a espera entre repetições
+
     // cycles: 0 = o que o perfil manda (sem fim em Automatico e Segurar)
-    public static IEnumerable<PlanItem> Build(Profile p, int cycles)
+    public static IEnumerable<PlanItem> Build(Profile p, int cycles) { return Build(() => p, cycles); }
+
+    // now é lido no começo de cada volta: outro perfil entra ali; null encerra. O perfil entregue não pode mudar depois.
+    public static IEnumerable<PlanItem> Build(Func<Profile> now, int cycles)
     {
-        return p.Disparo == FireMode.Pulsos ? Pulses(p, cycles) : p.Degraus && p.Disparo == FireMode.Cadencia && p.Traco.Count > 0 ? Stairs(p, cycles) : Curve(p, cycles);
+        var f = new Flow();
+        Profile p;
+        while ((p = now()) != null && f.Cycle < Total(p, cycles))
+        {
+            if (p != f.For) foreach (var i in Change(p, f)) yield return i;
+            foreach (var i in p.Disparo == FireMode.Pulsos ? Pulse(p, f) : Stepped(p) ? Stairs(p, f) : Curve(p, f, cycles, now)) yield return i;
+            f.Cycle++;
+            if (p.IntervaloMs == 0 || p.Disparo == FireMode.Pulsos) continue;
+            double at = f.Begin, due = at + p.IntervaloMs;
+            if (cycles == 0) // no motor a espera acompanha o ajuste: 10 minutos trocados por 1 s valem já
+                for (; ; at += Look)
+                {
+                    p = now();
+                    due = p == null || f.Cycle >= Total(p, 0) ? at : Math.Max(at, f.Begin + (p.Disparo == FireMode.Pulsos ? 0 : p.IntervaloMs));
+                    if (due - at <= Look) break;
+                    yield return new PlanItem { Ms = at + Look, IdealX = f.IdealX, IdealY = f.IdealY, Cycle = f.Cycle };
+                }
+            f.Begin = f.NextShot = due;
+        }
     }
 
-    static bool Endless(Profile p, int cycles) { return cycles == 0 && (p.Modo == PlayMode.Automatico || p.Modo == PlayMode.Segurar && !p.UmaVez); }
+    static bool Stepped(Profile p) { return p.Degraus && p.Disparo == FireMode.Cadencia && p.Traco.Count > 0; }
 
-    // Reclique: cada pulso é aperta, segura, solta. O ajuste vertical sai antes de soltar, para fazer parte do pulso. Um ciclo = um pulso.
-    static IEnumerable<PlanItem> Pulses(Profile p, int cycles)
+    // Um ciclo de cliques repetidos é um pulso.
+    static int Total(Profile p, int cycles)
     {
-        bool endless = cycles == 0 && (p.Modo == PlayMode.Automatico || p.Modo == PlayMode.Segurar);
-        if (cycles == 0) cycles = p.Modo == PlayMode.Rajada ? p.Ciclos * p.Tiros : p.Ciclos;
-        var fire = Config.KeyMap[p.BotaoDisparo];
-        var random = p.Semente == 0 ? new Random() : new Random(p.Semente);
-        double at = 0, y = 0;
-        for (int c = 0; endless || c < cycles; c++)
+        bool pulse = p.Disparo == FireMode.Pulsos;
+        if (cycles == 0 && (p.Modo == PlayMode.Automatico || p.Modo == PlayMode.Segurar && (pulse || !p.UmaVez))) return int.MaxValue;
+        return cycles > 0 ? cycles : pulse && p.Modo == PlayMode.Rajada ? p.Ciclos * p.Tiros : p.Ciclos;
+    }
+
+    static double Shot(Profile p) { return p.Disparo == FireMode.Pulsos ? p.PulsoIntervalo : p.SoltarMs > 0 ? p.SegurarMs + p.SoltarMs : 60000 / p.CadenciaRpm; }
+
+    // entra outro perfil entre duas voltas
+    static IEnumerable<PlanItem> Change(Profile p, Flow f)
+    {
+        if (f.For == null || f.For.Semente != p.Semente) f.Random = p.Semente == 0 ? new Random() : new Random(p.Semente);
+        bool first = f.For == null, curve = p.Disparo != FireMode.Pulsos && !Stepped(p);
+        if (curve) Trace.Resample(p.Traco, out f.X, out f.Y);
+        f.For = p;
+        if (first) yield break;
+        // o clique em andamento só continua se o novo também clica com esse botão
+        if (f.Held.Count > 0 && !(curve && p.Disparo == FireMode.Cadencia && f.Held.Contains(Config.KeyMap[p.BotaoDisparo])))
         {
-            yield return Button(at, fire, true, 0, y, c);
-            double up = at + p.PulsoSegurar;
-            if (p.PulsoTrimDy != 0) { y += p.PulsoTrimDy; yield return new PlanItem { Ms = up, Dy = p.PulsoTrimDy, IdealY = y, Cycle = c }; }
-            yield return Button(up, fire, false, 0, y, c + 1);
-            at += p.PulsoIntervalo * (1 + (random.NextDouble() * 2 - 1) * p.PulsoJitter / 100);
+            foreach (var k in f.Held.ToList()) yield return Button(f.Begin, k, false, f.IdealX, f.IdealY, f.Cycle);
+            f.Held.Clear(); f.ShotUp = -1;
         }
+        // o próximo tiro respeita o intervalo do último, sem esperar mais que um intervalo novo
+        f.NextShot = Math.Min(Math.Max(f.NextShot, f.Begin), f.Begin + Shot(p));
+        if (f.ShotUp >= 0) f.NextShot = Math.Max(f.NextShot, f.ShotUp + 1);
+        if (!curve || p.Modo == PlayMode.Rajada) f.Begin = f.NextShot;
+        f.RestX = f.IdealX - f.SentX; f.RestY = f.IdealY - f.SentY;
+    }
+
+    // Reclique: cada pulso é aperta, segura, solta. O ajuste vertical sai antes de soltar, para fazer parte do pulso.
+    static IEnumerable<PlanItem> Pulse(Profile p, Flow f)
+    {
+        var fire = Config.KeyMap[p.BotaoDisparo];
+        yield return Button(f.Begin, fire, true, f.IdealX, f.IdealY, f.Cycle);
+        double up = f.Begin + p.PulsoSegurar;
+        if (p.PulsoTrimDy != 0) { f.IdealY += p.PulsoTrimDy; f.SentY += p.PulsoTrimDy; yield return new PlanItem { Ms = up, Dy = p.PulsoTrimDy, IdealX = f.IdealX, IdealY = f.IdealY, Cycle = f.Cycle }; }
+        yield return Button(up, fire, false, f.IdealX, f.IdealY, f.Cycle + 1);
+        f.Begin += p.PulsoIntervalo * (1 + (f.Random.NextDouble() * 2 - 1) * p.PulsoJitter / 100);
     }
 
     // Traço do catálogo: cada ponto sai no próprio instante; os tiros têm horário à parte.
-    static IEnumerable<PlanItem> Stairs(Profile p, int cycles)
+    static IEnumerable<PlanItem> Stairs(Profile p, Flow f)
     {
-        bool endless = Endless(p, cycles);
-        if (cycles == 0) cycles = p.Ciclos;
-        double shot = p.SoltarMs > 0 ? p.SegurarMs + p.SoltarMs : 60000 / p.CadenciaRpm, holdMs = Math.Max(1, Math.Min(p.SegurarMs, shot - 1));
+        double shot = Shot(p), holdMs = Math.Max(1, Math.Min(p.SegurarMs, shot - 1)), begin = f.Begin;
         double length = p.Modo == PlayMode.Rajada ? p.Tiros * shot : Math.Max(shot, p.Traco.Last().T / p.Velocidade);
         var fire = Config.KeyMap[p.BotaoDisparo];
-        var random = p.Semente == 0 ? new Random() : new Random(p.Semente);
-        double begin = 0, idealX = 0, idealY = 0, sentX = 0, sentY = 0;
-        for (int c = 0; endless || c < cycles; c++)
+        int c = f.Cycle;
+        var all = new List<PlanItem>();
+        for (int i = 0; i * shot < length - 1e-6; i++) { all.Add(Button(begin + i * shot, fire, true, 0, 0, c)); all.Add(Button(begin + Math.Min(length, i * shot + holdMs), fire, false, 0, 0, c)); }
+        double x = 0, y = 0;
+        foreach (var k in p.Traco.Where(k => k.T / p.Velocidade < length))
         {
-            var all = new List<PlanItem>();
-            for (int i = 0; i * shot < length - 1e-6; i++) { all.Add(Button(begin + i * shot, fire, true, 0, 0, c)); all.Add(Button(begin + Math.Min(length, i * shot + holdMs), fire, false, 0, 0, c)); }
-            double x = 0, y = 0;
-            foreach (var k in p.Traco.Where(k => k.T / p.Velocidade < length))
-            {
-                if (k.X != x || k.Y != y) all.Add(new PlanItem { Ms = begin + k.T / p.Velocidade, IdealX = (k.X - x) * p.ScaleX, IdealY = (k.Y - y) * p.ScaleY, Cycle = c });
-                x = k.X; y = k.Y;
-            }
-            foreach (var item in all.OrderBy(i => i.Ms)) // estável: no mesmo instante, o tiro vem antes do movimento
-            {
-                var i = item;
-                idealX += i.IdealX; idealY += i.IdealY; i.IdealX = idealX; i.IdealY = idealY;
-                if (i.Key == Keys.None)
-                {
-                    double nx = p.Humanizar ? random.NextDouble() * 2 - 1 : 0, ny = p.Humanizar ? random.NextDouble() * 2 - 1 : 0; // em torno do ponto: não acumula
-                    i.Dx = (int)Math.Round(idealX + nx - sentX); i.Dy = (int)Math.Round(idealY + ny - sentY);
-                    if (i.Dx == 0 && i.Dy == 0) continue;
-                    sentX += i.Dx; sentY += i.Dy;
-                }
-                yield return i;
-            }
-            begin += length;
-            int rx = (int)Math.Round(idealX - sentX), ry = (int)Math.Round(idealY - sentY);
-            sentX += rx; sentY += ry;
-            yield return new PlanItem { Ms = begin, Dx = rx, Dy = ry, IdealX = idealX, IdealY = idealY, Cycle = c + 1 }; // fim do ciclo
-            begin += p.IntervaloMs;
+            if (k.X != x || k.Y != y) all.Add(new PlanItem { Ms = begin + k.T / p.Velocidade, IdealX = (k.X - x) * p.ScaleX, IdealY = (k.Y - y) * p.ScaleY, Cycle = c });
+            x = k.X; y = k.Y;
         }
+        foreach (var item in all.OrderBy(i => i.Ms)) // estável: no mesmo instante, o tiro vem antes do movimento
+        {
+            var i = item;
+            f.IdealX += i.IdealX; f.IdealY += i.IdealY; i.IdealX = f.IdealX; i.IdealY = f.IdealY;
+            if (i.Key == Keys.None)
+            {
+                double nx = p.Humanizar ? f.Random.NextDouble() * 2 - 1 : 0, ny = p.Humanizar ? f.Random.NextDouble() * 2 - 1 : 0; // em torno do ponto: não acumula
+                i.Dx = (int)Math.Round(f.IdealX + nx - f.SentX); i.Dy = (int)Math.Round(f.IdealY + ny - f.SentY);
+                if (i.Dx == 0 && i.Dy == 0) continue;
+                f.SentX += i.Dx; f.SentY += i.Dy;
+            }
+            yield return i;
+        }
+        f.Begin = f.NextShot = begin + length;
+        int rx = (int)Math.Round(f.IdealX - f.SentX), ry = (int)Math.Round(f.IdealY - f.SentY);
+        f.SentX += rx; f.SentY += ry;
+        yield return new PlanItem { Ms = f.Begin, Dx = rx, Dy = ry, IdealX = f.IdealX, IdealY = f.IdealY, Cycle = c + 1 }; // fim do ciclo
     }
 
-    static IEnumerable<PlanItem> Curve(Profile p, int cycles)
+    static IEnumerable<PlanItem> Curve(Profile p, Flow f, int cycles, Func<Profile> now)
     {
-        double[] x, y;
-        Trace.Resample(p.Traco, out x, out y);
-        int n = x.Length - 1;
-        double step = Trace.Tick / p.Velocidade, shot = 60000 / p.CadenciaRpm;
-        if (p.SoltarMs > 0) shot = p.SegurarMs + p.SoltarMs;
-        double holdMs = Math.Max(1, Math.Min(p.SegurarMs, shot - 1));
+        double[] x = f.X, y = f.Y;
+        int n = x.Length - 1, c = f.Cycle;
+        double step = Trace.Tick / p.Velocidade, shot = Shot(p), holdMs = Math.Max(1, Math.Min(p.SegurarMs, shot - 1)), begin = f.Begin;
         bool cadence = p.Disparo == FireMode.Cadencia, recorded = p.Disparo == FireMode.Gravado;
-        bool endless = Endless(p, cycles);
-        if (cycles == 0) cycles = p.Ciclos;
         double trace = n * step;
         double length = p.Modo == PlayMode.Rajada ? p.Tiros * shot : trace > 0 ? trace : shot;
         int ticks = (int)Math.Max(1, Math.Round(length / step));
         length = p.Modo == PlayMode.Rajada ? length : ticks * step;
-
-        var random = p.Semente == 0 ? new Random() : new Random(p.Semente);
-        double restX = 0, restY = 0, idealX = 0, idealY = 0, jx = 0, jy = 0, begin = 0, nextShot = 0, shotUp = -1;
         var fire = Config.KeyMap[p.BotaoDisparo];
-        var held = new HashSet<Keys>();
 
-        for (int c = 0; endless || c < cycles; c++)
+        int e = 0, loop = 0; // próximo evento gravado e volta do traço dentro da rajada
+        for (int i = 1; i <= ticks; i++)
         {
-            int e = 0, loop = 0; // próximo evento gravado e volta do traço dentro da rajada
-            for (int i = 1; i <= ticks; i++)
+            double at = begin + i * step;
+            if (i == ticks) at = begin + length;
+            while (cadence) // botões com horário próprio, entre um movimento e outro
             {
-                double at = begin + i * step;
-                if (i == ticks) at = begin + length;
-                while (cadence) // botões com horário próprio, entre um movimento e outro
+                if (f.ShotUp >= 0 && f.ShotUp <= at) { double up = f.ShotUp; f.ShotUp = -1; f.Held.Remove(fire); yield return Button(up, fire, false, f.IdealX, f.IdealY, c); }
+                else if (f.ShotUp < 0 && f.NextShot < at - 1e-6)
                 {
-                    if (shotUp >= 0 && shotUp <= at) { held.Remove(fire); yield return Button(shotUp, fire, false, idealX, idealY, c); shotUp = -1; }
-                    else if (shotUp < 0 && nextShot < at - 1e-6)
-                    {
-                        held.Add(fire); yield return Button(nextShot, fire, true, idealX, idealY, c);
-                        shotUp = nextShot + holdMs; nextShot += shot;
-                    }
-                    else break;
+                    double down = f.NextShot; f.ShotUp = down + holdMs; f.NextShot += shot;
+                    f.Held.Add(fire); yield return Button(down, fire, true, f.IdealX, f.IdealY, c);
                 }
-                while (recorded && p.Eventos.Count > 0)
-                {
-                    if (e == p.Eventos.Count) { if (n == 0) break; e = 0; loop++; }
-                    var ev = p.Eventos[e];
-                    double t = begin + loop * trace + Math.Min(ev.T / p.Velocidade, trace);
-                    if (t > at) break;
-                    e++;
-                    if (loop * trace >= length - 1e-6) break; // a volta seguinte já é outro ciclo
-                    if (ev.Down ? held.Add(ev.Key) : held.Remove(ev.Key)) yield return Button(t, ev.Key, ev.Down, idealX, idealY, c);
-                }
+                else break;
+            }
+            // clicando parado, a espera até o próximo tiro (pode ser de 1 minuto) é encurtada pela mudança
+            if (cycles == 0 && n == 0 && cadence && p.Modo != PlayMode.Rajada && f.ShotUp < 0 && f.NextShot > at && i < ticks && now() != p) { ticks = i; length = i * step; }
+            while (recorded && p.Eventos.Count > 0)
+            {
+                if (e == p.Eventos.Count) { if (n == 0) break; e = 0; loop++; }
+                var ev = p.Eventos[e];
+                double t = begin + loop * trace + Math.Min(ev.T / p.Velocidade, trace);
+                if (t > at) break;
+                e++;
+                if (loop * trace >= length - 1e-6) break; // a volta seguinte já é outro ciclo
+                if (ev.Down ? f.Held.Add(ev.Key) : f.Held.Remove(ev.Key)) yield return Button(t, ev.Key, ev.Down, f.IdealX, f.IdealY, c);
+            }
 
-                double dx = 0, dy = 0;
-                if (n > 0) { int k = (i - 1) % n; dx = (x[k + 1] - x[k]) * p.ScaleX; dy = (y[k + 1] - y[k]) * p.ScaleY; }
-                idealX += dx; idealY += dy;
-                if (p.Humanizar)
-                {
-                    // variação em torno do caminho: a do passo anterior é devolvida, e o ciclo termina em zero
-                    bool last = i == ticks;
-                    double nx = last ? 0 : random.NextDouble() * 2 - 1, ny = last ? 0 : random.NextDouble() * 2 - 1;
-                    dx += nx - jx; dy += ny - jy; jx = nx; jy = ny;
-                    if (!last) at += (random.NextDouble() * 2 - 1) * 0.03 * step;
-                }
-                // só a parte inteira sai; o resto fica para o próximo passo
-                restX += dx; restY += dy;
-                int ix = (int)Math.Round(restX), iy = (int)Math.Round(restY);
-                restX -= ix; restY -= iy;
-                yield return new PlanItem { Ms = at, Dx = ix, Dy = iy, IdealX = idealX, IdealY = idealY, Cycle = i == ticks ? c + 1 : c };
-            }
-            begin += length;
-            bool lastCycle = !endless && c + 1 == cycles;
-            if (recorded || lastCycle || p.IntervaloMs > 0)
+            double dx = 0, dy = 0;
+            if (n > 0) { int k = (i - 1) % n; dx = (x[k + 1] - x[k]) * p.ScaleX; dy = (y[k + 1] - y[k]) * p.ScaleY; }
+            f.IdealX += dx; f.IdealY += dy;
+            if (p.Humanizar)
             {
-                foreach (var k in held.ToList()) yield return Button(begin, k, false, idealX, idealY, c + 1);
-                held.Clear(); shotUp = -1;
+                // variação em torno do caminho: a do passo anterior é devolvida, e o ciclo termina em zero
+                bool last = i == ticks;
+                double nx = last ? 0 : f.Random.NextDouble() * 2 - 1, ny = last ? 0 : f.Random.NextDouble() * 2 - 1;
+                dx += nx - f.Jx; dy += ny - f.Jy; f.Jx = nx; f.Jy = ny;
+                if (!last) at += (f.Random.NextDouble() * 2 - 1) * 0.03 * step;
             }
-            begin += p.IntervaloMs;
-            if (p.IntervaloMs > 0) nextShot = begin;
+            // só a parte inteira sai; o resto fica para o próximo passo
+            f.RestX += dx; f.RestY += dy;
+            int ix = (int)Math.Round(f.RestX), iy = (int)Math.Round(f.RestY);
+            f.RestX -= ix; f.RestY -= iy; f.SentX += ix; f.SentY += iy;
+            yield return new PlanItem { Ms = at, Dx = ix, Dy = iy, IdealX = f.IdealX, IdealY = f.IdealY, Cycle = i == ticks ? c + 1 : c };
+        }
+        f.Begin += length;
+        if (recorded || c + 1 >= Total(p, cycles) || p.IntervaloMs > 0)
+        {
+            foreach (var k in f.Held.ToList()) yield return Button(f.Begin, k, false, f.IdealX, f.IdealY, c + 1);
+            f.Held.Clear(); f.ShotUp = -1;
         }
     }
 

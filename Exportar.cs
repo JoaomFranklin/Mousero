@@ -152,12 +152,11 @@ static class Bundle
         return late >= 0 ? T.StepTooLong(late + 1, MacroModel.MaxMs) : x.Problem();
     }
 
-    static readonly Regex reserved = new Regex(@"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9¹²³])\s*(\.|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     static void Moves(Item item, Dictionary<string, object> d)
     {
         var p = Files.FromJson<Profile>(Files.ToJson(d)).Normalize().Own(); // Normalize tira barras e pontos do nome e limita os números
-        if (reserved.IsMatch(p.Nome)) p.Nome = Cut(T.Profile + " " + p.Nome, 60); // nomes que o Windows guarda para aparelhos
+        if (ProfileStore.Reserved.IsMatch(p.Nome)) p.Nome = Cut(T.Profile + " " + p.Nome, 60); // nomes que o Windows guarda para aparelhos
         item.Moves = p; item.Name = p.Nome;
     }
 

@@ -96,7 +96,7 @@ static class T
     // ---- captura de tecla ----
     public const string PressKey = "Aperte a tecla", OrMouse = "ou clique aqui com um botão do mouse", OrWheel = "ou clique aqui com um botão do mouse, ou gire a roda", Now = "Agora:", FromList = "Escolher da lista", ByPressing = "Apertar a tecla", NoShortcut = "Sem tecla", FindKey = "Buscar tecla", UseKey = "Usar esta tecla", NoSuchKey = "Nenhuma tecla com esse nome.",
         KeyUnknown = "O Mousero não reconhece essa tecla. Aperte outra.";
-    public static string KeyRefused(string key) { return key + " não pode ser usada aqui. Aperte outra."; }
+    public static string KeyRefused(string key) { return Config.IsWheel(Config.KeyOf(key)) ? "A roda do mouse não fica apertada. Escolha outra tecla." : key + " não pode ser usada aqui. Aperte outra."; }
 
     // ---- conflitos ----
     public const string ConflictTitle = "Mesmo botão em dois lugares", TurnOffOther = "Desligar o outro e iniciar";
@@ -160,7 +160,7 @@ static class T
         RedoFailed = "Não consegui refazer", NoRecording = "Este perfil não tem gravação para refazer.", MeasureFailed = "Não consegui medir", MeasureIgnored = "O mouse quase não se moveu. Segure a tecla e ande a distância conhecida.", Capture_ = "Não consegui encerrar a captura",
         CopyRecording = "A cópia ficou sem a gravação original", RemoveFailed = "Não consegui remover", RestoreFailed = "Não consegui desfazer", RenameFailed = "Não consegui renomear", ImportFailed = "Não consegui importar", ExportFailed = "Não consegui exportar";
     // aviso no jogo: aparece e some
-    public const string RecordingOn = "Gravação iniciada", MeasuringNow = "Medindo a sensibilidade";
+    public const string RecordingOn = "Gravação iniciada", MeasuringNow = "Medindo a sensibilidade", NextRound = "A mudança entra quando esta volta do movimento terminar.";
     public static string MacroIs(string name, bool on) { return Q(name) + (on ? " ligada" : " desligada"); }
     public static string ProfileStarted(string name) { return Q(name) + " iniciado"; }
     public static string ProfileStopped(string name, string why, bool neverStarted) { return Q(name) + (neverStarted ? " não começou" : " parado") + (why == "" ? "" : ": " + why); }
@@ -228,7 +228,7 @@ static class T
     public static string BelongsTo(string profile) { return "Pertence ao perfil " + profile; }
 
     // ---- catálogo ----
-    public const string FindScript = "Buscar nome, jogo ou arma", AllKinds = "Todos os tipos", AllTargets = "Jogos e programas", AllGames = "Todos os jogos", AllPrograms = "Programas e sites", Access = "Acessibilidade", AnyGame = "Qualquer jogo", OnlyAnyGame = "Só os de qualquer jogo", TargetTitle = "Para", AllWeapons = "Todas", Filters_ = "Filtros", KindTitle = "Tipo de macro", WeaponTitle = "Arma", NoScripts = "Nenhum modelo encontrado", ClearFilters = "Limpar filtros",
+    public const string FindScript = "Nome, jogo ou arma", AllKinds = "Todos os tipos", AllTargets = "Jogos e programas", AllGames = "Todos os jogos", AllPrograms = "Programas e sites", Access = "Acessibilidade", AnyGame = "Qualquer jogo", OnlyAnyGame = "Só os de qualquer jogo", TargetTitle = "Para", AllWeapons = "Todas", Filters_ = "Filtros", KindTitle = "Tipo de macro", WeaponTitle = "Arma", NoScripts = "Nenhum modelo encontrado", ClearFilters = "Limpar filtros",
         WhatHappens = "O que acontece no jogo", WhenToUse = "Quando usar", WhatNot = "O que não faz", HowToUse = "Como usar", TimesOf = "Tempos e configuração", AuthorAndVersion = "Autor, versão e mudanças", AnyWeapon = "Qualquer arma", Download = "Baixar e usar", TurnAllOff = "Desligar tudo", AllTurnedOff = "Tudo do catálogo desligado.", ReplaceTitle = "Antes de ligar", Select = "Selecionar", OpenInMoves = "Abrir em Movimentos", OpenInLook = "Abrir em Mira fixa", Update = "Atualizar", Redo = "Refazer",
         DuplicateWhat = "O que é duplicar", DuplicateHelp = "Cria uma cópia sua em Movimentos, desligada, para renomear e editar à vontade.\nO modelo continua no catálogo, sem mudar. Atualizações do catálogo não mexem na cópia.\nAtalho: Ctrl+D", OpenCopy = "Abrir a cópia", FlipFirst = "Ligue na chave ao lado do nome, na lista.",
         SeeSequence = "Ver a sequência", Favorite = "Favorito", Unfavorite = "Tirar dos favoritos", Worked = "Marcar que funcionou", DidNotWork = "Marcar que não funcionou", StayHere = "Manter nesta versão", FollowAgain = "Voltar a atualizar", OldVersion = "Voltar versão", MakeDiagnosis = "Gerar diagnóstico",

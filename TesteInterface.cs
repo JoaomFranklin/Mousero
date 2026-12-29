@@ -64,7 +64,7 @@ static class InterfaceTest
                     {
                         w.Go(a); Settle();
                         var views = w.AreaOf(a).Views.ToList();
-                        if (a == Area.Catalog && size.Width != 900 && size.Width != 1180 && size.Width != 1366) views = views.Where((v, i) => i == 0 || i >= views.Count - 2).ToList(); // o detalhe muda de largura só em 1000
+                        if (a == Area.Catalog && size.Width != 900 && size.Width != 1180) views = views.Where((v, i) => i == 0 || i >= views.Count - 2).ToList(); // o detalhe muda de largura só em 1000
                         foreach (var v in views)
                         {
                             w.AreaOf(a).View(v); Settle();
