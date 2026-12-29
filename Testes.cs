@@ -886,6 +886,12 @@ static class AimTest
         store.Save(p); store.SaveRecording(p, Sample());
         Assert(store.Names().Single() == "AK 47" && store.Load("AK 47").Traco.Count == p.Traco.Count, "salvar e abrir perfil");
         Assert(store.Load("AK 47").Eventos.All(e => e.Key == Keys.LButton) && store.LoadRaw("AK 47").Eventos.Any(e => e.Key == Keys.LButton) && !store.LoadRaw("AK 47").Eventos.Any(e => e.Key == Keys.D1), "clique gravado continua clique ao reabrir");
+        // nome no limite: a cópia não cai por cima do original
+        var names = new ProfileStore(Path.Combine(dir, "nomes")); string longest = new string('a', 60);
+        for (int i = 0; i < 12; i++) { var q = new Profile { Nome = i % 2 == 0 ? longest : longest + " (cópia)", Tiros = i + 1 }.Normalize(); q.Nome = names.FreeName(q.Nome); names.Save(q); }
+        Assert(names.Names().Length == 12 && names.Load(longest).Tiros == 1 && names.Names().All(n => n.Length <= 60) && names.Names().Select(n => names.Load(n).Tiros).Distinct().Count() == 12, "12 perfis de nome igual e comprido: nenhum se perde: " + names.Names().Length);
+        foreach (var n in new[] { "CON", "nul", "Com1", "LPT9.x", "CON .y" }) { string free = names.FreeName(n); Assert(free == "Perfil " + n, "nome de aparelho do Windows: " + free); names.Save(new Profile { Nome = free }); Assert(names.Load(free).Nome == free, "grava e abre " + free); }
+        Assert(names.FreeName("Console") == "Console" && names.FreeName("COM10") == "COM10", "nome parecido fica como está");
         p.Nome = "M4"; store.Rename("AK 47", p);
         Assert(store.Names().Single() == "M4" && store.LoadRaw("M4").T.Count == Sample().T.Count, "renomear leva a gravação crua");
         var file = Path.Combine(dir, "fora.json");

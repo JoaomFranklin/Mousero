@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
@@ -202,8 +203,11 @@ class Profile
     static string CleanName(string name)
     {
         name = new string((name ?? "").Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray()).Trim(' ', '.');
-        return name == "" ? "Sem nome" : name.Length > 60 ? name.Substring(0, 60).Trim(' ', '.') : name;
+        return name == "" ? "Sem nome" : Cut(name, MaxName);
     }
+
+    public const int MaxName = 60;
+    public static string Cut(string name, int max) { return name.Length > max ? name.Substring(0, max).Trim(' ', '.') : name; }
 
     // recalibrar depois de mudar a sensibilidade do jogo reescala o traço antigo
     [ScriptIgnore] public double ScaleX { get { return MultX * (GravX > 0 && CalX > 0 ? GravX / CalX : 1); } }
@@ -236,10 +240,15 @@ class ProfileStore
 
     public string[] Names() { return Directory.GetFiles(folder, "*.json").Select(Path.GetFileNameWithoutExtension).OrderBy(n => n).ToArray(); }
 
+    // nomes que o Windows guarda para aparelhos, com ou sem extensão
+    public static readonly Regex Reserved = new Regex(@"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9¹²³])\s*(\.|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // cabe no limite já com o número: Save cortaria o que passa e gravaria por cima do outro
     public string FreeName(string name)
     {
-        string result = name;
-        for (int i = 2; File.Exists(FilePath(result)); i++) result = name + " (" + i + ")";
+        if (Reserved.IsMatch(name)) name = T.Profile + " " + name;
+        string result = Profile.Cut(name, Profile.MaxName);
+        for (int i = 2; File.Exists(FilePath(result)); i++) { string end = " (" + i + ")"; result = Profile.Cut(name, Profile.MaxName - end.Length) + end; }
         return result;
     }
 
