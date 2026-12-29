@@ -79,7 +79,7 @@ static class T
     // ---- captura de tecla ----
     public const string PressKey = "Aperte a tecla", OrMouse = "ou clique aqui com um botão do mouse", Now = "Agora:", FromList = "Escolher da lista", ByPressing = "Apertar a tecla", NoShortcut = "Sem tecla", FindKey = "Buscar tecla", UseKey = "Usar esta tecla", NoSuchKey = "Nenhuma tecla com esse nome.",
         KeyUnknown = "O Mousero não reconhece essa tecla. Aperte outra.";
-    public static string KeyRefused(string key) { return key + " não pode ser usada aqui. Aperte outra."; }
+    public static string KeyRefused(string key) { return Config.IsWheel(Config.KeyOf(key)) ? "A roda do mouse não fica apertada. Escolha outra tecla." : key + " não pode ser usada aqui. Aperte outra."; }
 
     // ---- conflitos ----
     public const string ConflictTitle = "Mesmo botão em dois lugares", TurnOffOther = "Desligar o outro e iniciar";

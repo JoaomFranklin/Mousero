@@ -157,7 +157,7 @@ class Profile
         MiraContorno = (int)Clamp(MiraContorno, 0, 3, 1); if (!Enum.IsDefined(typeof(CrosshairStyle), MiraEstilo)) MiraEstilo = CrosshairStyle.X;
         MiraOpacidade = (int)Clamp(MiraOpacidade, 30, 100, 100); MiraCor = Color.FromArgb(255, MiraCor);
         if (BotaoDisparo == null || BotaoDisparo == "Esc" || !Config.KeyMap.ContainsKey(BotaoDisparo)) BotaoDisparo = "Mouse esquerdo";
-        if (Gatilho == null || Gatilho == "Esc" || !Config.KeyMap.ContainsKey(Gatilho)) Gatilho = "Mouse esquerdo";
+        if (Gatilho == null || Gatilho == "Esc" || !Config.KeyMap.ContainsKey(Gatilho) || Config.IsWheel(Config.KeyMap[Gatilho])) Gatilho = "Mouse esquerdo";
         if (!Enum.IsDefined(typeof(PlayMode), Modo)) Modo = PlayMode.Segurar;
         if (!Enum.IsDefined(typeof(FireMode), Disparo)) Disparo = FireMode.Nenhum;
         if (!Enum.IsDefined(typeof(ShotClass), CicloClasse)) CicloClasse = ShotClass.Ferrolho;

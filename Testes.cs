@@ -39,7 +39,7 @@ static class AimTest
     public static void Run(string dir, string part)
     {
         if (part == null || part == "motor") { Motor(dir); Store(dir); }
-        if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); Edits(Path.Combine(dir, "edicoes")); }
+        if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); Edits(Path.Combine(dir, "edicoes")); WheelKeys(Path.Combine(dir, "roda-mira")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
         if (part == null || part == "cadencia") { Turns(); Conflict(); Pulses(); Ammo(); Calibrate(); }
     }
@@ -188,6 +188,28 @@ static class AimTest
         pl.Start(auto(p => { })); run(100); pl.Change(auto(hold)); run(350); Assert(pl.State == PlayState.Armado && free(), "de Automático para Segurar: para no fim da volta e espera o gatilho");
         for (int i = 0; i < 300; i++) { pl.Change(auto(p => { hold(p); p.CadenciaRpm = 300 + i; p.BotaoDisparo = i % 2 == 0 ? "E" : "Mouse esquerdo"; })); finger = i % 50 < 40; Thread.Sleep(1); }
         finger = true; run(100); pl.Stop(); Assert(free(), "300 mudanças seguidas e parar no meio não prendem nada");
+    }
+
+    // a roda não fica apertada nem vira atalho do Windows: chega pelo mouse, como os botões
+    static void WheelKeys(string dir)
+    {
+        const string up = "Roda para cima", down = "Roda para baixo";
+        Directory.CreateDirectory(dir); var window = Armed.OwnWindow; Armed.OwnWindow = () => false;
+        File.WriteAllText(Path.Combine(dir, "mira.json"), Files.ToJson(new AimSettings { TrocarPerfil = down, AlternarHud = "Ctrl+" + down, AjustarMira = up, Calibrar = up, MiraNaTela = "F10", CicloLigar = "F5" }));
+        var host = new MacroHost(Path.Combine(dir, "config.xml")); var aim = host.Aim;
+        try
+        {
+            aim.Ready = () => false; aim.OwnArea = () => true; aim.AddProfile(new Profile { Nome = "Outro", MiraLigada = true });
+            Action pump = () => { for (int i = 0; i < 30; i++) { Application.DoEvents(); Thread.Sleep(10); } };
+            pump(); var keys = (Dictionary<int, string>)typeof(AimHost).GetField("hotkeys", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(aim);
+            Assert(!keys.Values.Any(k => k.Contains("Roda") || k == "voltar ao centro"), "a roda não é registrada no Windows, nem na mira: " + string.Join(" ", keys.Values));
+            string was = aim.Current.Nome; aim.Pressed(new[] { down }); pump(); Assert(aim.Current.Nome != was, "a roda troca de perfil");
+            bool shown = aim.Settings.HudVisivel; aim.Pressed(new[] { "Ctrl+" + down }); Assert(aim.Settings.HudVisivel != shown, "Ctrl com a roda");
+            Assert(aim.Settings.Calibrar == Config.None, "medir pede tecla segura: a roda sai do ajuste");
+        }
+        finally { host.Shutdown(); Input.Replace = null; Armed.Sources.Clear(); Armed.OwnWindow = window; }
+        Assert(new Profile { Gatilho = up }.Normalize().Gatilho == "Mouse esquerdo", "a roda não serve de gatilho para segurar");
+        Assert(T.KeyRefused(up).Contains("não fica apertada") && !T.KeyRefused("A").Contains("roda"), "diz por que recusa");
     }
 
     // a edição feita na tela chega ao que está tocando

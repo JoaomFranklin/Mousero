@@ -76,6 +76,7 @@ class AimSettings
     public AimSettings Normalize()
     {
         foreach (var p in Shortcuts()) if (!Config.Shortcuts.Contains((string)p.GetValue(this))) p.SetValue(this, Config.None);
+        if (Config.IsWheel(Config.KeyOf(Calibrar))) Calibrar = Config.None; // mede enquanto a tecla está segura
         Titulo = (Titulo ?? "").Trim(); PerfilAtivo = PerfilAtivo ?? "";
         if (!(DistanciaPx >= 1 && DistanciaPx <= 100000)) DistanciaPx = 500;
         if (!(LimiteDesvio > 0)) LimiteDesvio = 3;
@@ -264,13 +265,13 @@ class AimHost : Control
         gameKeys = Foreground.PointerLocked();
         nudgeKeys = profile.MiraLigada; // com a mira desligada, F11 continua sendo a tela cheia do navegador
         var adjust = BaseKey(settings.AjustarMira);
-        if (nudgeKeys && adjust > Keys.XButton2 && RegisterHotKey(Handle, 1, 6 | 0x4000, (uint)adjust)) hotkeys.Add(1, Recenter);
+        if (nudgeKeys && !Config.IsMouse(adjust) && RegisterHotKey(Handle, 1, 6 | 0x4000, (uint)adjust)) hotkeys.Add(1, Recenter);
         // combinações primeiro; depois a tecla sozinha, que também vale com Shift/Ctrl/Alt apertados no jogo
         foreach (var name in UsedKeys().Distinct().OrderBy(k => Modifier(k) == 0))
         {
             if (name == settings.AjustarMira && !nudgeKeys || settings.OnlyInGame(name) && !gameKeys) continue;
             var key = BaseKey(name);
-            if (key <= Keys.XButton2 || taken.Contains(name)) continue; // botão do mouse chega por Pressed
+            if (Config.IsMouse(key) || taken.Contains(name)) continue; // botão e roda do mouse chegam por Pressed
             bool any = false;
             for (uint m = 0; m < 8; m++)
             {

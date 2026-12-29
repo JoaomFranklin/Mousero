@@ -142,7 +142,8 @@ class MovesArea : AreaPane
     static int tab;
     bool filling;
 
-    static readonly string[] Send_ = Config.KeyMap.Keys.Where(k => k != "Esc").ToArray();
+    static readonly string[] Send_ = Config.KeyMap.Keys.Where(k => k != "Esc").ToArray(), Hold_ = Send_.Where(k => !Config.IsWheel(Config.KeyMap[k])).ToArray(),
+        HoldShortcuts = Config.Shortcuts.Where(k => !Config.IsWheel(Config.KeyOf(k))).ToArray(); // a roda não fica apertada
 
     public MovesArea(MainWindow window) : base(window, T.AreaName(Area.Moves))
     {
@@ -273,14 +274,14 @@ class MovesArea : AreaPane
 
     void Key(Stack s, string key, string text, Func<Profile, string> get, Action<Profile, string> set, Func<Profile, string> useless, string usual = null)
     {
-        var line = s.Add(new Line_(text, new KeyField(text, Send_, () => get(Aim.Current), v => Edit(p => set(p, v))), 150));
+        var line = s.Add(new Line_(text, new KeyField(text, key == "Gatilho" ? Hold_ : Send_, () => get(Aim.Current), v => Edit(p => set(p, v))), 150));
         binds.Add(new Bind { Line = line, Useless = useless, Changed = () => usual != null && get(Aim.Current) != usual, OfProfile = true, Tab = s, Key = key });
     }
 
     void Shortcut(Stack s, string field, string text, Func<bool> changed = null, string help = null)
     {
         var p = typeof(AimSettings).GetProperty(field);
-        var line = s.Add(new Line_(text, new KeyField(text, Config.Shortcuts, () => (string)p.GetValue(Aim.Settings, null), v => { p.SetValue(Aim.Settings, v, null); Aim.SettingsChanged(); }), 150, "", help));
+        var line = s.Add(new Line_(text, new KeyField(text, field == "Calibrar" ? HoldShortcuts : Config.Shortcuts, () => (string)p.GetValue(Aim.Settings, null), v => { p.SetValue(Aim.Settings, v, null); Aim.SettingsChanged(); }), 150, "", help));
         binds.Add(new Bind { Line = line, Changed = changed ?? (() => false), Tab = s, Key = field });
     }
 
