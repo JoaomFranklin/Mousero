@@ -159,6 +159,18 @@ static class T
     public static string RecordedOver(string name) { return "Gravação nova no lugar da anterior em " + Q(name) + "."; }
     public static string Recorded(int points) { return "Gravado: " + Many(points, "ponto", "pontos") + "."; }
     public static string Redone(int points) { return "Refeito a partir da gravação: " + Many(points, "ponto", "pontos") + "."; }
+    // sensibilidade igual à do CS2
+    public const string SensTitle = "Sensibilidade do CS2", SensOptionHelp = "Descobre o valor que deixa outro jogo com o mesmo giro.", SensOpen = "Igualar",
+        SensIntro = "Lê a sensibilidade do CS2 e calcula o valor para outro jogo girar igual, inclusive no navegador. Use o mesmo mouse e o mesmo DPI nos dois.",
+        SensCs = "Sensibilidade do CS2", SensNow = "Valor atual no outro jogo", SensNowHelp = "O número que está agora nas opções dele.",
+        SensSteps = "1. Clique em Medir e volte ao jogo.\n2. Mire num ponto fácil de reconhecer e aperte Insert.\n3. Gire 5 voltas completas para o mesmo lado, sem abrir a mira.\n4. Pare exatamente no mesmo ponto e aperte Insert de novo.",
+        SensMeasure = "Medir", SensCopy = "Copiar valor", SensCopied = "Copiado. Cole nas opções do jogo e meça de novo para conferir.",
+        SensWaiting = "No jogo, mire no ponto e aperte Insert.", SensCanceled = "Medição cancelada.", SensNoCs = "Não achei o CS2 neste computador. Digite o seu valor.",
+        TurnGo = "Contando: 5 voltas e Insert de novo", TurnNotInGame = "Entre na partida, com o ponteiro preso, e aperte Insert", SensTooShort = "Giro muito curto. Meça de novo com 5 voltas.", SensEqual = "Igual ao CS2";
+    public static string SensTurn(double yaw, double counts) { return "m_yaw " + yaw.ToString("0.####", Br) + ". Uma volta usa " + counts.ToString("0", Br) + " contagens do mouse."; }
+    public static string SensPut(string value) { return "Coloque " + value + " no jogo"; }
+    public static string SensOff(double percent, double got, double want) { return "Com o valor atual, o jogo gira " + Math.Abs(percent).ToString("0.0", Br) + "% " + (percent > 0 ? "a mais" : "a menos") + " que o CS2: " + got.ToString("0", Br) + " contagens por volta, contra " + want.ToString("0", Br) + "."; }
+
     public static string Measured(bool horizontal, double factor) { return "Sensibilidade " + (horizontal ? "horizontal" : "vertical") + ": " + factor.ToString("0.####", Br) + " px."; }
     public static string Drift(bool ok, int times, double drift, double limit) { return (ok ? "Preciso" : "Passou do limite") + ": depois de " + times + " ciclos, desvio de " + drift.ToString("0.00", Br) + " px. O limite é " + limit.ToString("0.##", Br) + " px."; }
 

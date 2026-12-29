@@ -381,6 +381,7 @@ static class Journeys
         Modal(() => { using (var d = new WhereDialog(w.Host)) d.ShowDialog(w); }, f => Picture(f, "Onde"));
         Modal(() => w.ShowSupport(false), f => Picture(f, "Apoiar"));
         bool stop = true; Modal(() => stop = Dialog.Ask(w, T.ConflictTitle, T.Conflict("O ciclo de disparo", "a macro “Fuzil”", "Mouse esquerdo"), T.TurnOffOther), f => Picture(f, "Conflito-janela")); Is(!stop, "fechar o aviso não desliga nada");
+        Modal(() => w.Host.Aim.OpenSens(w.Icon), f => { Picture(f, "Sensibilidade"); Button_(f, T.Close).PerformClick(); });
         Modal(() => w.Host.Aim.OpenCalibrator(w.Icon), f => Picture(f, "Medir-cadencia"));
         using (var h = new Hud()) { h.Display("Fuzil", "Ligado · Ferrolho", Theme.Signal, new Rectangle(0, 0, 800, 600)); Wait(); if (images != null) InterfaceTest.Shot(h, Path.Combine(images, "Aviso.png")); }
         w.Show(Tone.Error, T.TakenByOther("F9")); Wait(); Shot("Faixa-erro"); w.Show(Tone.Warn, T.PointerPrecision); Wait(); Shot("Faixa-aviso");

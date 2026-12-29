@@ -41,7 +41,7 @@ static class AimTest
         if (part == null || part == "motor") { Motor(dir); Store(dir); }
         if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
-        if (part == null || part == "cadencia") { Conflict(); Pulses(); Ammo(); Calibrate(); }
+        if (part == null || part == "cadencia") { Turns(); Conflict(); Pulses(); Ammo(); Calibrate(); }
     }
 
     static void Motor(string dir)
@@ -580,6 +580,23 @@ static class AimTest
             c.On = true; Thread.Sleep(20); l = sl = true; c.Fire(); Thread.Sleep(10); l = sl = false; Thread.Sleep(aim ? 700 : 350); c.On = false;
             Assert(string.Join(" ", log) == (id == "rb-454" ? swap.Replace("D1", "D2") : swap) + (aim ? " RButton- RButton+" : ""), id + ": " + string.Join(" ", log));
         }
+    }
+
+    static void Turns()
+    {
+        double s, y;
+        Assert(Sens.Parse("\"zoom_sensitivity_ratio\"\t\"1\"\n\"sensitivity_y_scale\" \"1\"\n\t\"sensitivity\"\t\t\"2.5\"\n\"m_yaw\" \"0.022\"", out s, out y) && s == 2.5 && y == 0.022, "lê a sensibilidade do CS2");
+        Assert(!Sens.Parse("\"sensitivity\" \"abc\"", out s, out y) && y == Sens.DefaultYaw, "arquivo sem valor não inventa");
+        double want = Sens.PerTurn(2.5, 0.022); Assert(Math.Abs(want - 6545.4545) < 0.001, "contagens por volta");
+        // giro proporcional acerta de primeira; com deslocamento (graus = 0,01 + 0,02 v), acerta na segunda medida
+        Assert(Math.Abs(Sens.Suggest(want, 1, 360 / 0.1) - 0.55) < 1e-9, "proporcional");
+        Func<double, double> odd = v => 360 / (0.01 + 0.02 * v); double first = Sens.Suggest(want, 5, odd(5)), second = Sens.Suggest(want, first, odd(first), 5, odd(5));
+        Assert(Math.Abs(odd(second) - want) < 0.01, "com deslocamento, a segunda medida acerta: " + odd(second));
+        // Insert marca começo e fim; segurar não conta duas vezes, e sem ponteiro preso não começa
+        bool locked = false; long n = -1; var said = new List<string>(); var c = new TurnCounter(() => locked, said.Add, v => n = v);
+        c.Key(0, Keys.Insert, true); c.Key(0, Keys.Insert, false); c.Move(0, 500, 0); Assert(said.Last() == T.TurnNotInGame && n == -1, "fora do jogo não conta");
+        locked = true; c.Key(0, Keys.Insert, true); c.Key(0, Keys.Insert, true); c.Move(0, -1010, 7); c.Move(0, 10, 0); Assert(n == -1 && said.Last() == T.TurnGo, "segurar a tecla não encerra");
+        c.Key(0, Keys.Insert, false); c.Key(0, Keys.Insert, true); Assert(n == 1000, "voltas para a esquerda, com correção: " + n);
     }
 
     static void Conflict()

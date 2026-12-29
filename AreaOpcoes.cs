@@ -36,6 +36,7 @@ class OptionsArea : AreaPane
         form.Group(T.InGame);
         form.Add(new OptionLine(T.Notice, T.NoticeHelp, notice)); form.Add(new OptionLine(T.NoticeKey, T.NoticeKeyHelp, noticeKey));
         form.Add(new OptionLine(T.Resume, T.ResumeHelp, resume)); form.Add(new OptionLine(T.GamePage, T.GamePageHelp, page));
+        form.Add(new OptionLine(T.SensTitle, T.SensOptionHelp, new Btn(T.SensOpen, Look.Secondary, () => Aim.OpenSens(Window.Icon))));
         form.Group(T.OnlineCatalog);
         form.Add(new Txt(T.OnlineHelp, Theme.Small, Theme.Dim), 4);
         form.Add(new Bar(8, url, fetch));

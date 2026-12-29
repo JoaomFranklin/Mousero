@@ -132,6 +132,16 @@ São cliques consecutivos: enquanto você segura o botão, o Mousero solta e ape
 | Ajuste vertical | -6 a 6 px por clique, positivo desce | 0: só clica |
 | Variação | 0 a 15% | 0 |
 
+### Sensibilidade igual à do CS2
+
+Em Opções, No jogo, **Igualar**. O Mousero lê `sensitivity` e `m_yaw` da pasta do CS2 na Steam, sem alterar nada, e calcula o valor para outro jogo girar igual, inclusive no navegador.
+
+1. Digite o valor que está agora nas opções do outro jogo e clique em **Medir**.
+2. No jogo, mire num ponto, aperte **Insert**, gire 5 voltas completas para o mesmo lado, pare no mesmo ponto e aperte **Insert** de novo.
+3. Coloque no jogo o valor mostrado e meça mais uma vez para conferir.
+
+O Mousero só lê o mouse durante a medição: não escreve no jogo nem na página. Vale para o giro horizontal, com o mesmo mouse e o mesmo DPI. Se o campo de visão for diferente, a volta completa fica igual, mas a sensação na mira pode mudar.
+
 ### Medir cadência
 
 Botão **Medir cadência**, em Movimentos, Uso, Mais opções. Procura o menor intervalo em que todos os tiros são registrados, olhando o contador de munição na tela. Leva até 90 s por arma.
@@ -366,6 +376,7 @@ Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.
 | `MiraNaTela.cs` | mira na tela: desenho, posição, auto-ocultar |
 | `Ciclo.cs` | ciclo de disparo: tempos, travas e sequência |
 | `Armados.cs` | quem está armado e com que botão; bloqueio de conflito |
+| `Sensibilidade.cs` | leitura do CS2, medição das voltas e a janela dela |
 | `Calibrador.cs` | contador de munição, medição de cadência e a janela dela |
 | `Catalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil |
 | `assets\catalog\catalog.seed.json` | os 35 scripts nativos, embutidos no exe |

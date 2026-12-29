@@ -163,13 +163,27 @@ class AimHost : Control
     readonly string startNote;
     public string StartNote { get { return startNote; } }
     public AimSettings Settings { get { return settings; } }
-    public bool Recording { get { return capture != null && calibrating == Keys.None; } }
+    public bool Turning { get; private set; } // medindo voltas para a sensibilidade
+    public bool Recording { get { return capture != null && calibrating == Keys.None && !Turning; } }
     public double RecordingMs { get { return Clock.Now - recordingSince; } }
     public int Recorded { get { return raw == null ? 0 : raw.T.Count; } }
     public bool CycleOn { get { return cycle.On; } }
     public PlayState PlayerState { get { return player.State; } }
     public Player Player { get { return player; } }
     public ShotCycle Cycle { get { return cycle; } }
+    SensForm sens;
+    public void OpenSens(Icon icon) { if (sens == null) sens = new SensForm(this); sens.Icon = icon; sens.Open(); }
+
+    public bool StartTurns(TurnCounter c)
+    {
+        if (capture != null) { Say(T.StopRecordingFirst, Tone.Warn); return false; }
+        StopPlaying();
+        Guarded(T.MeasureFailed, () => capture = RawCapture.Start(c.Move, c.Key));
+        return Turning = capture != null;
+    }
+
+    public void StopTurns() { if (!Turning) return; Turning = false; EndCapture(); }
+
     public void OpenCalibrator(Icon icon) { calibrator.Icon = icon; calibrator.Open(); }
 
     // Uma palavra para cada estado, com o marcador e o motivo
@@ -192,6 +206,7 @@ class AimHost : Control
         crosshair.Dispose();
         saveLook.Dispose();
         calibrator.Shutdown();
+        if (sens != null) sens.Shutdown();
         hud.Dispose();
         store.EmptyTrash();
         Dispose();
@@ -622,7 +637,7 @@ class AimHost : Control
 
     public void StopPlaying()
     {
-        calibrator.Cancel();
+        calibrator.Cancel(); StopTurns();
         cycle.On = false;
         EndNudge();
         FlushLook();
@@ -637,7 +652,7 @@ class AimHost : Control
 
     public void ToggleRecording()
     {
-        if (calibrating != Keys.None) return;
+        if (calibrating != Keys.None || Turning) return;
         if (capture == null)
         {
             if (Locked()) return;

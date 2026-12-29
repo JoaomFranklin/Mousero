@@ -99,6 +99,7 @@ static class InterfaceTest
             { "Janela-conjuntos", () => new SetShortcuts(w.Host) }, { "Janela-programa", () => new WhereDialog(w.Host) },
             { "Janela-tecla", () => new KeyDialog(T.TurnOn, Config.Shortcuts, "Ctrl+F6") }, { "Janela-tecla-lista", () => new KeyDialog(T.WhileHolding, some, "Mouse esquerdo") },
             { "Janela-cadencia", () => { var c = new CalibratorForm(w.Host.Aim, w.Host.Aim.Settings, () => { }, () => null); c.Fill(); return c; } },
+            { "Janela-sensibilidade", () => { var c = new SensForm(w.Host.Aim); c.Fill(null); c.Done(20000); return c; } },
             { "Janela-nome", () => Dialog.ForName(T.RenameTitle, T.Name, "Troca rápida", T.Rename, out name) },
             { "Janela-pergunta", () => Dialog.ForQuestion(T.ReplaceTitle, T.Replace("Fuzil", "Quick Scope Cheytac M200"), T.ReplaceVerb) },
             { "Janela-conflito", () => Dialog.ForQuestion(T.ConflictTitle, T.Conflict("Fuzil", T.TheCycle, "Mouse esquerdo"), T.TurnOffOther) } };
