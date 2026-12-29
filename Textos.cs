@@ -160,23 +160,27 @@ static class T
     public static string Recorded(int points) { return "Gravado: " + Many(points, "ponto", "pontos") + "."; }
     public static string Redone(int points) { return "Refeito a partir da gravação: " + Many(points, "ponto", "pontos") + "."; }
     // sensibilidade igual à do CS2
-    public const string SensTitle = "Sensibilidade do CS2", SensOptionHelp = "Deixa outro jogo girando igual ao CS2.", SensOpen = "Igualar",
-        SensIntro = "Copia o giro do CS2 para outro jogo, como um jogo no navegador. Você escolhe a janela dele, e um guia aparece por cima do jogo com o que fazer.",
-        SensCs = "Sensibilidade do CS2", SensWindow = "Janela do outro jogo", SensWindowHelp = "No Chrome ou Brave, deixe a aba do jogo na frente: a lista mostra a aba aberta em cada janela.",
+    public const string SensTitle = "Sensibilidade do CS2", SensOptionHelp = "Deixa outro jogo com a mira na velocidade do CS2.", SensOpen = "Igualar",
+        SensIntro = "Deixa a mira do outro jogo andando na tela igual à do CS2. Um guia aparece por cima do jogo: são dois apertos de tecla e um movimento curto.",
+        SensCs = "Sensibilidade do CS2", SensStretch = "CS2 enche o monitor", SensStretchHelp = "Desligue se o CS2 aparece com faixas pretas dos lados.",
+        SensWindow = "Janela do outro jogo", SensWindowHelp = "No Chrome ou Brave, deixe a aba do jogo na frente: a lista mostra a aba aberta em cada janela.",
         SensNow = "Sensibilidade nele hoje", SensNowHelp = "O número que está agora nas opções do outro jogo.",
-        SensKey = "Tecla para marcar", SensKeyHelp = "Marca o começo e o fim do giro. Escolha uma que o jogo não use.",
-        SensMeasure = "Mostrar no jogo", SensCopy = "Copiar valor", SensCopied = "Copiado. Coloque nas opções do jogo e meça de novo para conferir.",
+        SensKey = "Tecla para marcar", SensKeyHelp = "Escolha uma que o jogo não use.",
+        SensMeasure = "Mostrar no jogo", SensCopy = "Copiar valor", SensCopied = "Copiado. Coloque nas opções do jogo.",
         SensReady = "Entre em uma sala e clique em Mostrar no jogo", SensReadyHelp = "O jogo vem para a frente com um círculo no centro e as instruções no alto.",
         SensNeedValue = "Digite a sensibilidade que está hoje no outro jogo", SensNeedWindow = "Escolha a janela do outro jogo",
         SensWaiting = "Siga o guia que está por cima do jogo", SensWaitingHelp = "Se o jogo não veio para a frente, clique nele.",
-        GuideAim = "1 de 2: escolha um ponto do cenário", GuideTurn = "2 de 2: gire 3 voltas completas",
+        GuideAim = "1 de 2: quina no círculo", GuideMove = "2 de 2: leve a quina até a linha verde",
         SensCanceled = "Medição cancelada", SensNoCs = "Não achei o CS2 neste computador. Digite o seu valor.",
-        SensTooShort = "Giro muito curto", SensTooShortHelp = "Meça de novo, com 3 voltas completas.", SensEqual = "Igual ao CS2";
-    public static string GuideAimHelp(string key) { return "Pode ser a quina de uma parede, um poste ou uma janela. Deixe esse detalhe dentro do círculo, bem na mira, e aperte " + key + "."; }
-    public static string GuideTurnHelp(string key, bool picture) { return "Sempre para o mesmo lado, sem abrir a mira. Na terceira volta, pare " + (picture ? "com a tela igual à imagem abaixo" : "com o mesmo ponto dentro do círculo") + " e aperte " + key + "."; }
-    public static string SensTurn(double yaw, double counts) { return "m_yaw " + yaw.ToString("0.####", Br) + ". Uma volta usa " + counts.ToString("0", Br) + " contagens do mouse."; }
-    public static string SensPut(string value) { return "Coloque " + value + " no jogo"; }
-    public static string SensOff(double percent, double got, double want) { return "Com o valor atual, o jogo gira " + Math.Abs(percent).ToString("0.0", Br) + "% " + (percent > 0 ? "a mais" : "a menos") + " que o CS2: " + got.ToString("0", Br) + " contagens por volta, contra " + want.ToString("0", Br) + "."; }
+        SensTooShort = "O mouse quase não andou", SensEqual = "Igual ao CS2", SensEqualHelp = "A mira anda na tela na mesma velocidade. Pode fechar o Mousero e jogar.",
+        SensSame = "O jogo continua na mesma velocidade";
+    public static string SensRead(int w, int h) { return "Lida do CS2, que está em " + w + " x " + h + "."; }
+    public static string GuideAimHelp(string key) { return "Fique parado. Coloque a quina de uma parede dentro do círculo, na altura dos olhos, sem abrir a mira, e aperte " + key + "."; }
+    public static string GuideMoveHelp(string key) { return "Mova o mouse devagar para a esquerda. Quando a mesma quina chegar na linha verde, aperte " + key + "."; }
+    public static string SensPut(string now, string value) { return "Troque " + now + " por " + value + " nas opções do jogo"; }
+    public static string SensOff(double rate) { return "A mira está " + (rate > 1 ? rate : 1 / rate).ToString("0.00", Br) + " vezes mais " + (rate > 1 ? "rápida" : "lenta") + " que no CS2."; }
+    public static string SensAgain(string key) { return "Depois, para conferir, coloque a quina no círculo e aperte " + key + "."; }
+    public static string SensSameHelp(string value, string key) { return "Veja se " + value + " ficou salvo nas opções. " + SensAgain(key); }
 
     public static string Measured(bool horizontal, double factor) { return "Sensibilidade " + (horizontal ? "horizontal" : "vertical") + ": " + factor.ToString("0.####", Br) + " px."; }
     public static string Drift(bool ok, int times, double drift, double limit) { return (ok ? "Preciso" : "Passou do limite") + ": depois de " + times + " ciclos, desvio de " + drift.ToString("0.00", Br) + " px. O limite é " + limit.ToString("0.##", Br) + " px."; }

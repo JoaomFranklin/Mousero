@@ -587,11 +587,11 @@ static class AimTest
         double s, y;
         Assert(Sens.Parse("\"zoom_sensitivity_ratio\"\t\"1\"\n\"sensitivity_y_scale\" \"1\"\n\t\"sensitivity\"\t\t\"2.5\"\n\"m_yaw\" \"0.022\"", out s, out y) && s == 2.5 && y == 0.022, "lê a sensibilidade do CS2");
         Assert(!Sens.Parse("\"sensitivity\" \"abc\"", out s, out y) && y == Sens.DefaultYaw, "arquivo sem valor não inventa");
-        double want = Sens.PerTurn(2.5, 0.022); Assert(Math.Abs(want - 6545.4545) < 0.001, "contagens por volta");
-        // giro proporcional acerta de primeira; com deslocamento (graus = 0,01 + 0,02 v), acerta na segunda medida
-        Assert(Math.Abs(Sens.Suggest(want, 1, 360 / 0.1) - 0.55) < 1e-9, "proporcional");
-        Func<double, double> odd = v => 360 / (0.01 + 0.02 * v); double first = Sens.Suggest(want, 5, odd(5)), second = Sens.Suggest(want, first, odd(first), 5, odd(5));
-        Assert(Math.Abs(odd(second) - want) < 0.01, "com deslocamento, a segunda medida acerta: " + odd(second));
+        Size four; Assert(Sens.ParseVideo("\"setting.defaultres\"\t\t\"1440\"\n\"setting.defaultresheight\"\t\"1080\"", out four) && four == new Size(1440, 1080), "lê a resolução do CS2");
+        // 16:9 em 1920x1080: a borda da tela fica a 53,13 graus; 4:3 esticado, a 45; com faixas, a borda da imagem (720 px) fica a 45
+        var full = new Size(1920, 1080); Func<double, Size, bool, double> degrees = (px, r, fill) => Sens.Counts(px, 2.5, 0.022, r, full, fill) * 0.055;
+        Assert(Math.Abs(degrees(960, full, true) - 53.1301) < 0.001 && Math.Abs(degrees(960, full, false) - 53.1301) < 0.001, "campo de visão em 16:9");
+        Assert(Math.Abs(degrees(960, four, true) - 45) < 0.001 && Math.Abs(degrees(720, four, false) - 45) < 0.001, "campo de visão em 4:3");
         // a tecla marca começo e fim; segurar não conta duas vezes, e fora do jogo não começa
         bool ready = false; long n = -1; int away = 0, began = 0; var c = new TurnCounter(Keys.Insert, () => ready, () => away++, () => began++, v => n = v);
         c.Key(0, Keys.Insert, true); c.Key(0, Keys.Insert, false); c.Move(0, 500, 0); Assert(away == 1 && began == 0 && c.Count == 0, "fora do jogo não conta");

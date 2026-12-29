@@ -134,15 +134,15 @@ São cliques consecutivos: enquanto você segura o botão, o Mousero solta e ape
 
 ### Sensibilidade igual à do CS2
 
-Em Opções, No jogo, **Igualar**. O Mousero lê `sensitivity` e `m_yaw` da pasta do CS2 na Steam, sem alterar nada, e calcula o valor para outro jogo girar igual, inclusive no navegador.
+Em Opções, No jogo, **Igualar**. O Mousero lê a sensibilidade e a resolução da pasta do CS2 na Steam, sem alterar nada, e descobre o valor que deixa a mira do outro jogo andando na tela na mesma velocidade, inclusive no navegador.
 
-1. Escolha a **janela do outro jogo**. No navegador, deixe a aba do jogo na frente.
-2. Digite a sensibilidade que está hoje nele e clique em **Mostrar no jogo**. O jogo vem para a frente com um círculo no centro e as instruções no alto.
-3. Coloque um detalhe fixo do cenário dentro do círculo e aperte **Insert** (dá para trocar a tecla). O guia guarda uma imagem desse ponto.
-4. Gire 3 voltas completas para o mesmo lado, pare com a tela igual à imagem e aperte a tecla de novo.
-5. Coloque no jogo o valor mostrado e meça mais uma vez para conferir.
+1. Escolha a **janela do outro jogo** e digite a sensibilidade que está hoje nele. No navegador, deixe a aba do jogo na frente.
+2. Clique em **Mostrar no jogo**. O jogo vem para a frente com um círculo no centro e as instruções no alto.
+3. Coloque a quina de uma parede no círculo e aperte **Insert** (dá para trocar a tecla).
+4. Mova o mouse para a esquerda até a mesma quina chegar na linha verde e aperte a tecla de novo.
+5. Troque o valor nas opções do jogo, como o guia disser, e repita para conferir, até aparecer **Igual ao CS2**.
 
-O Mousero só lê o mouse durante a medição: não escreve no jogo nem na página. A imagem do ponto some ao terminar. Vale para o giro horizontal, com o mesmo mouse e o mesmo DPI. Se o campo de visão for diferente, a volta completa fica igual, mas a sensação na mira pode mudar.
+O que fica igual é a velocidade da imagem na tela, perto da mira e na horizontal. A volta de 360° só fica igual também se os dois jogos tiverem o mesmo campo de visão. Se o CS2 roda em 4:3 com faixas pretas, desligue **CS2 enche o monitor**. Use o mesmo mouse e o mesmo DPI. O Mousero só lê o mouse durante a medição: não escreve no jogo nem na página.
 
 ### Medir cadência
 
@@ -378,7 +378,7 @@ Versão nova: mude o número em `Versao.cs`, compile e publique a versão `vX.Y.
 | `MiraNaTela.cs` | mira na tela: desenho, posição, auto-ocultar |
 | `Ciclo.cs` | ciclo de disparo: tempos, travas e sequência |
 | `Armados.cs` | quem está armado e com que botão; bloqueio de conflito |
-| `Sensibilidade.cs` | leitura do CS2, medição das voltas e a janela dela |
+| `Sensibilidade.cs` | leitura do CS2, medição no outro jogo e a janela dela |
 | `Calibrador.cs` | contador de munição, medição de cadência e a janela dela |
 | `Catalogo.cs` | catálogo de scripts: regras, sincronização, conversão em perfil |
 | `assets\catalog\catalog.seed.json` | os 35 scripts nativos, embutidos no exe |

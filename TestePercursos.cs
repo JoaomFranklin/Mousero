@@ -142,13 +142,24 @@ static class Journeys
                 var now = Named<TextBox>(f, T.SensNow); now.Focus(); now.Text = "2"; go.Focus(); Send(now.Handle, 8, IntPtr.Zero, IntPtr.Zero); Wait();
                 go.PerformClick(); Is(Shows(f, T.SensNeedWindow) && !w.Host.Aim.Turning, "sem janela, pede para escolher");
                 Named<Choice>(f, T.SensWindow).SelectedIndex = 1; go.PerformClick(); Wait(200);
-                var page = game.RectangleToScreen(game.ClientRectangle); var c = f.Guide.Center;
-                Is(brought == 1 && f.Guide.Visible && f.Guide.RingVisible && f.Guide.Head == T.GuideAim && page.Contains(f.Guide.Bounds), "o jogo vem para a frente com o guia, sem apertar nada");
-                Is(Math.Abs(c.X - page.X - page.Width / 2) < 2 && Math.Abs(c.Y - page.Y - page.Height / 2) < 2, "círculo no centro do jogo");
-                f.Counter.Key(0, Keys.Insert, true); f.Counter.Key(0, Keys.Insert, false); Wait(200); Is(f.Guide.Head == T.GuideTurn, "a tecla marca o ponto e mostra o passo 2");
-                playing = false; go.FindForm().ActiveControl = null; w.Activate(); Wait(300); Is(!f.Guide.Visible, "em outro programa o guia some"); playing = true; Wait(300); Is(f.Guide.Visible, "e volta com o jogo");
-                f.Counter.Move(0, 3 * 4000, 0); f.Counter.Key(0, Keys.Insert, true); Wait(200);
-                Is(!w.Host.Aim.Turning && f.Guide.Visible && f.Guide.Head == T.SensPut("1,2222") && Shows(f, T.SensPut("1,2222")) && !f.Guide.HasPicture, "o valor aparece no jogo e na janela: " + f.Guide.Head); Picture(f, "Sensibilidade");
+                var page = game.RectangleToScreen(game.ClientRectangle); Func<int, bool> at = x => Math.Abs(f.Guide.Center.X - page.X - page.Width / 2 - x) < 2 && Math.Abs(f.Guide.Center.Y - page.Y - page.Height / 2) < 2 && f.Guide.MarkVisible;
+                Is(brought == 1 && f.Guide.Visible && f.Guide.Head == T.GuideAim && page.Contains(f.Guide.Bounds) && at(0), "o jogo vem para a frente com o guia e o círculo no centro, sem apertar nada");
+                Action press = () => { f.Counter.Key(0, Keys.Insert, true); f.Counter.Key(0, Keys.Insert, false); Wait(200); };
+                press(); Is(f.Guide.Head == T.GuideMove && at(page.Width / 4), "a tecla troca o círculo pela linha");
+                playing = false; w.Activate(); Wait(300); Is(!f.Guide.Visible, "em outro programa o guia some"); playing = true; Wait(300); Is(f.Guide.Visible, "e volta com o jogo");
+
+                // jogo de mentira: outro campo de visão, giro com deslocamento e opções com duas casas. Segue o guia até igualar
+                var screen = Screen.PrimaryScreen.Bounds.Size; double slider = 2, want = Sens.Counts(page.Width / 4, 2.5, 0.022, screen, screen, false);
+                Func<int> need = () => (int)Math.Round(Math.Atan(page.Width / 4 / 1100.0) * 180 / Math.PI / (0.01 + 0.09 * slider)); int rounds = 0;
+                f.Counter.Move(0, -need(), 5); press(); string told = f.Guide.Head;
+                Is(told.StartsWith("Troque 2,0 por ") && w.Host.Aim.Turning && at(0) && Shows(f, told), "diz o valor sem sair do jogo: " + told); Picture(f, "Sensibilidade");
+                press(); f.Counter.Move(0, -need(), 0); press(); Is(f.Guide.Head == T.SensSame, "valor não salvo no jogo: avisa em vez de inventar outro");
+                for (; rounds < 5 && w.Host.Aim.Turning; rounds++)
+                {
+                    if (told.StartsWith("Troque")) slider = Math.Round(double.Parse(told.Split(' ')[3], System.Globalization.CultureInfo.GetCultureInfo("pt-BR")), 2);
+                    press(); f.Counter.Move(0, -need(), 0); press(); told = f.Guide.Head;
+                }
+                Is(told == T.SensEqual && Math.Abs(want / need() - 1) < 0.03 && rounds <= 3 && Shows(f, T.SensEqual), "igualou em " + rounds + " conferências: " + slider);
                 go.PerformClick(); Wait(200); game.WindowState = FormWindowState.Minimized; Wait(300); Is(!f.Guide.Visible, "jogo minimizado: o guia não fica solto");
                 go.PerformClick(); Is(!w.Host.Aim.Turning && !f.Guide.Visible && go.Text == T.SensMeasure, "Cancelar tira tudo da tela");
             }

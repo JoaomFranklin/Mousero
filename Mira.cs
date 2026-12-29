@@ -28,6 +28,7 @@ class AimSettings
     public bool RetomarSozinho { get; set; }
     public bool HudVisivel { get; set; }
     public string MarcarVolta { get; set; } // tecla da medição da sensibilidade; só vale durante ela
+    public double SensOutro { get; set; } // sensibilidade que está no outro jogo
     public string JanelaVolta { get; set; } // título da última janela medida
     public double DistanciaPx { get; set; }
     public int CiclosTeste { get; set; }
@@ -79,6 +80,7 @@ class AimSettings
         if (!(DistanciaPx >= 1 && DistanciaPx <= 100000)) DistanciaPx = 500;
         if (!(LimiteDesvio > 0)) LimiteDesvio = 3;
         Keys mark; if (!Config.KeyMap.TryGetValue(MarcarVolta ?? "", out mark)) MarcarVolta = "Insert";
+        if (!(SensOutro >= 0 && SensOutro <= 1000)) SensOutro = 0;
         CiclosTeste = Math.Max(1, Math.Min(10000, CiclosTeste));
         Pente = Math.Max(0, Math.Min(200, Pente)); Municao = Area(Municao); Alvo = Area(Alvo);
         return this;
@@ -166,7 +168,7 @@ class AimHost : Control
     readonly string startNote;
     public string StartNote { get { return startNote; } }
     public AimSettings Settings { get { return settings; } }
-    public bool Turning { get; private set; } // medindo voltas para a sensibilidade
+    public bool Turning { get; private set; } // medindo a sensibilidade do outro jogo
     public bool Recording { get { return capture != null && calibrating == Keys.None && !Turning; } }
     public double RecordingMs { get { return Clock.Now - recordingSince; } }
     public int Recorded { get { return raw == null ? 0 : raw.T.Count; } }
