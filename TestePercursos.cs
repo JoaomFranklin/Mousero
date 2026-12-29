@@ -130,7 +130,7 @@ static class Journeys
     // igualar ao CS2, do botão ao resultado: o guia aparece sobre o jogo escolhido antes de qualquer tecla
     static void Matching()
     {
-        var find = Windows_.Open; var front = Windows_.InFront; var bring = Windows_.Bring; bool playing = false; int brought = 0;
+        var find = Windows_.Open; var front = Windows_.InFront; var bring = Windows_.Bring; bool playing = false; int brought = 0; w.Desk.InGame = () => w.Host.Aim.InGame; // a de verdade: item na fila do catálogo espera a medição
         using (var game = new Form { Text = "Jogo", StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(40, 40, 900, 600) })
         using (var f = new SensForm(w.Host.Aim))
             try
