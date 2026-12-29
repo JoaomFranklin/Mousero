@@ -182,6 +182,8 @@ static class Journeys
         var p = read(one); Is(p.Fonte == null && p.Selo == null && p.Item == null && p.Antes == null && !p.Ligado && p.Disparo == FireMode.Pulsos && p.PulsoIntervalo == model("k2").N("interval") && p.PulsoTrimDy == 0, "cópia sem vínculo, desligada, com os valores do modelo");
 
         Button_(w, T.OpenCopy).PerformClick(); Wait(150); Is(aim.Current.Nome == two && w.AreaOf(Area.Moves).Visible && !Shows(w, T.LockedProfile), "Abrir a cópia: em Movimentos, editável"); Shot("Copia-aberta");
+        var fine = w.AreaOf(Area.Moves); fine.View(T.MoveTabs[2] + "+"); Wait(); Func<string, bool> usable = n => !Named<TextBox>(fine, n).ReadOnly; string state = usable(T.ScaleX) + " " + usable(T.ScaleY) + " " + usable(T.VaryNumber) + " " + Named<Toggle>(fine, T.Vary).Enabled; bool idle = !usable(T.ScaleX) && !usable(T.ScaleY) && usable(T.VaryNumber) == (aim.Current.PulsoJitter > 0) && !Named<Toggle>(fine, T.Vary).Enabled;
+        aim.Current.Disparo = FireMode.Cadencia; aim.ProfileEdited(); Wait(400); Is(idle && usable(T.ScaleX) && Named<Toggle>(fine, T.Vary).Enabled, "com cliques repetidos, o que só muda o traço fica desativado: " + idle + " " + state); aim.Current.Disparo = FireMode.Pulsos; aim.ProfileEdited(); fine.View(T.MoveTabs[0]); Wait();
         string other = aim.TextOf(one); aim.Current.PulsoIntervalo = 101; aim.ProfileEdited(); Modal(() => w.AreaOf(Area.Moves).Rename(), f => { Named<TextBox>(f, T.Name).Text = "Minha K-2"; Button_(f, T.Rename).PerformClick(); }); Wait();
         Is(aim.Current.Nome == "Minha K-2" && read("Minha K-2").PulsoIntervalo == 101 && !aim.Names().Contains(two), "cópia editada e renomeada");
         Is(aim.TextOf(one) == other && library() == before, "a outra cópia e o modelo não mudaram");

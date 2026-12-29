@@ -238,10 +238,11 @@ class MovesArea : AreaPane
         f.Add(new Bar(8, new Btn(T.RedoFromRecording, Look.Secondary, Aim.Recompress), new Btn(T.CheckPrecision, Look.Secondary, Check)), 12);
         drift = f.Add(new Txt("", Theme.Small, Theme.Dim), 8);
         folds[2] = f.Begin(new Fold("fino", T.MoreOptions));
-        Num(f, T.ScaleX, -20, 20, 2, p => p.MultX, (p, v) => p.MultX = v, "×", T.ScaleHelp, null, 1);
-        Num(f, T.ScaleY, -20, 20, 2, p => p.MultY, (p, v) => p.MultY = v, "×", null, null, 1);
-        vary = Switch(f, T.Vary, p => p.Humanizar, (p, v) => p.Humanizar = v, T.VaryHelp, null);
-        Num(f, T.VaryNumber, 0, int.MaxValue, 0, p => p.Semente, (p, v) => p.Semente = (int)v, "", T.VaryNumberHelp, p => p.Humanizar || p.Disparo == FireMode.Pulsos && p.PulsoJitter > 0 ? null : T.OnlyVary, 0);
+        Func<Profile, string> traced = p => p.Disparo == FireMode.Pulsos ? T.NotPulses : null;
+        Num(f, T.ScaleX, -20, 20, 2, p => p.MultX, (p, v) => p.MultX = v, "×", T.ScaleHelp, traced, 1);
+        Num(f, T.ScaleY, -20, 20, 2, p => p.MultY, (p, v) => p.MultY = v, "×", null, traced, 1);
+        vary = Switch(f, T.Vary, p => p.Humanizar, (p, v) => p.Humanizar = v, T.VaryHelp, traced);
+        Num(f, T.VaryNumber, 0, int.MaxValue, 0, p => p.Semente, (p, v) => p.Semente = (int)v, "", T.VaryNumberHelp, p => (p.Disparo == FireMode.Pulsos ? p.PulsoJitter > 0 : p.Humanizar) ? null : T.OnlyVary, 0);
         startAtShot = Switch(f, T.StartAtShot, p => p.ComecarNoTiro, (p, v) => p.ComecarNoTiro = v, T.StartAtShotHelp, null, true);
         usedX = ReadOnly(f, T.UsedX); usedY = ReadOnly(f, T.UsedY);
         Setting(f, T.KnownDistance, 1, 100000, 0, s => s.DistanciaPx, (s, v) => s.DistanciaPx = v, "px", T.KnownDistanceHelp, 500);
