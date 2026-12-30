@@ -12,7 +12,7 @@ class OptionsArea : AreaPane
     readonly Txt all, repeated, syncNote;
     readonly Toggle hidden, rain, notice, resume;
     readonly KeyField stopKey, noticeKey;
-    readonly Field page, url;
+    readonly Field page, program, url;
     readonly Btn fetch;
     List<KeyUse> uses = new List<KeyUse>();
     HashSet<KeyUse> clashes = new HashSet<KeyUse>();
@@ -26,6 +26,8 @@ class OptionsArea : AreaPane
         resume = new Toggle(T.Resume, v => { Aim.Settings.RetomarSozinho = v; Aim.SettingsChanged(); });
         stopKey = KeyOf("Panico", T.StopAll); noticeKey = KeyOf("AlternarHud", T.NoticeKey);
         page = new Field(T.GamePage, T.AnyTab) { Width = Theme.S(150) };
+        program = new Field(T.GameProgram, T.NoGame) { Width = Theme.S(150) };
+        Commit(program, () => { if (program.Box.Text.Trim() != Aim.Settings.ProgramaDoJogo) { Aim.Settings.ProgramaDoJogo = program.Box.Text; Aim.SettingsChanged(); } });
         Commit(page, () => { if (page.Box.Text.Trim() != Aim.Settings.Titulo) { Aim.Settings.Titulo = page.Box.Text; Aim.SettingsChanged(); } });
         url = new Field(T.OnlineAddress) { Width = Theme.S(380) }; url.Box.Text = Window.Desk.Url;
         fetch = new Btn(T.FetchScripts, Look.Secondary, () => Window.Desk.StartSync(url.Box.Text.Trim(), true));
@@ -35,7 +37,7 @@ class OptionsArea : AreaPane
         form.Add(new OptionLine(T.StopAll, T.StopAllHelp, stopKey));
         form.Group(T.InGame);
         form.Add(new OptionLine(T.Notice, T.NoticeHelp, notice)); form.Add(new OptionLine(T.NoticeKey, T.NoticeKeyHelp, noticeKey));
-        form.Add(new OptionLine(T.Resume, T.ResumeHelp, resume)); form.Add(new OptionLine(T.GamePage, T.GamePageHelp, page));
+        form.Add(new OptionLine(T.Resume, T.ResumeHelp, resume)); form.Add(new OptionLine(T.GamePage, T.GamePageHelp, page)); form.Add(new OptionLine(T.GameProgram, T.GameProgramHelp, program));
         form.Add(new OptionLine(T.SensTitle, T.SensOptionHelp, new Btn(T.SensOpen, Look.Secondary, () => Aim.OpenSens(Window.Icon))));
         form.Group(T.YourData);
         form.Add(new OptionLine(T.ExportAll, T.ExportAllHelp, new Btn(T.Export, Look.Secondary, () => Transfer.Export(Window, null)) { AccessibleName = T.ExportAll }));
@@ -85,6 +87,7 @@ class OptionsArea : AreaPane
         hidden.Show((bool)Host.Settings["Minimizado"]); rain.Show(Prefs.Now.Chuva); notice.Show(Aim.Settings.HudVisivel); resume.Show(Aim.Settings.RetomarSozinho);
         stopKey.Reload(); noticeKey.Reload();
         if (!page.Box.Focused) page.Box.Text = Aim.Settings.Titulo;
+        if (!program.Box.Focused) program.Box.Text = Aim.Settings.ProgramaDoJogo;
         fetch.Enabled = !Window.Desk.Syncing;
         if (syncNote.Text != Window.Desk.SyncNote) { syncNote.Text = Window.Desk.SyncNote; form.PerformLayout(); }
 

@@ -386,6 +386,10 @@ static class AimTest
         foreach (var code in new[] { null, "", "MIRA1", "MIRA1-a-1-1-1-1-1-1-80-00FF7F", "MIRA1-1-12-3-2-0-1-1-80-00FF7F-9" }) Assert(!shared.UseCrosshair(code) && shared.MiraCodigo == kept, "código ruim não muda nada");
         Assert(shared.UseCrosshair("MIRA1-9-999-999-999-999-1-0-1-FFFFFF") && shared.MiraCodigo == "MIRA1-0-30-20-6-3-1-0-30-FFFFFF", "código absurdo é limitado");
 
+        var only = Files.FromJson<AimSettings>("{\"MiraNaTela\":\"Num *\",\"AjustarMira\":\"Num -\",\"Iniciar\":\"F6\",\"Gravar\":\"F9\"}").Normalize();
+        Assert(only.ProgramaDoJogo == "" && Foreground.Installed("") == IntPtr.Zero && Foreground.Fits("PointBlank", "", "pointblank.exe", ""), "ajuste antigo não escolhe jogo instalado; nome com .exe vale");
+        Assert(only.ForCrosshair("Num *") && only.ForCrosshair("Num -") && !only.ForCrosshair("F6") && !only.ForCrosshair("F9"), "no jogo instalado só valem as teclas da mira");
+
         var eat = typeof(Input).GetMethod("Eat", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
         Func<Keys, bool, bool> arrow = (k, d) => (bool)eat.Invoke(null, new object[] { k, d });
         int seen = 0;

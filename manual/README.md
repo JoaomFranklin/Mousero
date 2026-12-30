@@ -139,7 +139,7 @@ O ajuste vertical é opcional, começa em 0 e nenhum modelo do catálogo usa. Co
 
 ## <img src="../docs/icones/mira.svg" width="32" align="top" alt="" hspace="6">Mira fixa
 
-Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Só aparece em jogo aberto num dos navegadores acima, em foco e com o título da aba escolhido; não precisa do ponteiro travado. Fica salva em cada perfil de arma: **Novo, Perfil para luneta** cria um perfil com ela ligada; os outros começam com ela desligada. Exportar o perfil leva a mira junto.
+Um X (ou cruz) desenhado por cima do jogo, atravessado pelos cliques. Aparece em jogo aberto num dos navegadores acima, em foco e com o título da aba escolhido, e no jogo instalado que você escrever em **Opções > Jogo instalado**, como `PointBlank`. Não precisa do ponteiro travado. No jogo instalado valem só as teclas da mira, de parar tudo, de trocar perfil e dos avisos; esconder a mira na luneta só funciona no navegador. Se ela não aparecer com o jogo em tela cheia, use no jogo o modo janela. Fica salva em cada perfil de arma: **Novo, Perfil para luneta** cria um perfil com ela ligada; os outros começam com ela desligada. Exportar o perfil leva a mira junto.
 
 - **F10** liga e desliga. **F11** entra e sai do ajuste: setas movem 1 px, Shift+seta 10 px, e as setas não chegam ao jogo. **Ctrl+Shift+F11** volta ao centro.
 - Com a mira ligada, F11 deixa de ser a tela cheia do navegador. Entre em tela cheia antes, ou troque o atalho.

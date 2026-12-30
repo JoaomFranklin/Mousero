@@ -12,7 +12,7 @@
 - Preço: gratuito, com doação opcional
 - Licença: própria, com código público; adaptação permitida com condições, venda proibida
 - As macros agem em qualquer programa. Se ele estiver aberto como administrador, o Mousero também precisa estar.
-- Movimentos, cadência, ciclo de disparo, modelos para jogos de tiro e mira na tela só agem em jogos abertos no Chrome, Edge, Brave, Vivaldi, Opera ou Chromium. Todos, menos a mira, precisam do ponteiro travado pelo jogo.
+- Movimentos, cadência, ciclo de disparo e modelos para jogos de tiro só agem em jogos abertos no Chrome, Edge, Brave, Vivaldi, Opera ou Chromium, com o ponteiro travado pelo jogo. A mira na tela aparece nesses navegadores e no jogo instalado que a pessoa escolher.
 
 ## Limites
 

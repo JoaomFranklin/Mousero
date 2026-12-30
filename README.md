@@ -53,14 +53,14 @@ Só em jogo no navegador: cliques em ritmo fixo e troca de arma depois do tiro.
 <td width="33%" align="center" valign="top">
 <a name="mira-fixa" href="manual/README.md#mira-fixa"><img src="docs/icones/mira.svg" width="72" alt=""></a><br>
 <b><a href="manual/README.md#mira-fixa">Mira fixa</a></b><br>
-Só em jogo no navegador: X, cruz ou T no centro da tela, com cor e tamanho.
+X, cruz ou T no centro da tela, com cor e tamanho. No navegador ou no jogo instalado que você escolher.
 </td>
 </tr>
 </table>
 
 ## Para quem é
 
-Para quem repete os mesmos cliques, teclas ou atalhos no Windows e quer fazer isso com um botão, sem escrever script. Movimentos, cadência, ciclo de disparo, modelos de tiro e mira fixa são só para jogos abertos no navegador.
+Para quem repete os mesmos cliques, teclas ou atalhos no Windows e quer fazer isso com um botão, sem escrever script. Movimentos, cadência, ciclo de disparo e modelos de tiro são só para jogos abertos no navegador.
 
 **Jogos online:** muitos proíbem macros e podem banir a conta. Leia as regras e não use onde for proibido. O Point Blank, por exemplo, [proíbe macros no jogo inteiro](https://pointblank-latam.zepetto.com/br/member/policy/penalty), não só em torneios. Veja [o que diz a regra de cada jogo](https://joaomfranklin.github.io/Mousero/regras-dos-jogos/), com a fonte e a data.
 
@@ -90,7 +90,7 @@ O catálogo vem no programa e funciona sem internet:
 Para a primeira macro, siga o [guia](https://joaomfranklin.github.io/Mousero/guia/). O [manual](manual/README.md) explica cada área e os ajustes principais:
 
 - [Macros](manual/README.md#macros): repetir, toque duplo e longo, roda do mouse, conjuntos, importar e exportar
-- [Movimentos](manual/README.md#movimentos), [cadência](manual/README.md#cadência), <a name="ciclo-de-disparo" href="manual/README.md#ciclo-de-disparo">ciclo de disparo</a> e [mira fixa](manual/README.md#mira-fixa), para jogos no navegador
+- [Movimentos](manual/README.md#movimentos), [cadência](manual/README.md#cadência), <a name="ciclo-de-disparo" href="manual/README.md#ciclo-de-disparo">ciclo de disparo</a>, para jogos no navegador, e [mira fixa](manual/README.md#mira-fixa), que também aparece no jogo instalado que você escolher
 - [Sensibilidade igual à do CS2](manual/README.md#sensibilidade-igual-à-do-cs2) em outro jogo ([explicação no site](https://joaomfranklin.github.io/Mousero/sensibilidade-cs2/))
 - [Catálogo](manual/README.md#catálogo-de-scripts): usar uma macro pronta, ligar e duplicar modelos
 
@@ -107,7 +107,7 @@ Os outros estão no [manual](manual/README.md#limites).
 
 **O Mousero mira sozinho ou controla o recuo?** Não. Ele repete cliques, teclas e movimentos definidos por você. Não lê a memória do jogo nem encontra alvos.
 
-**Em quais navegadores funciona?** As macros agem em qualquer programa. Movimentos, cadência, ciclo de disparo, mira fixa e os 35 modelos para jogos de tiro só agem em jogo aberto no Chrome, Edge, Brave, Vivaldi, Opera ou Chromium.
+**Em quais navegadores funciona?** As macros agem em qualquer programa. Movimentos, cadência, ciclo de disparo e os 35 modelos para jogos de tiro só agem em jogo aberto no Chrome, Edge, Brave, Vivaldi, Opera ou Chromium. A mira fixa aparece neles e no jogo instalado que você escolher em Opções.
 
 **Funciona no Mac, no Linux ou no celular?** Não, só no Windows.
 

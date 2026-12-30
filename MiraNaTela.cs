@@ -83,6 +83,7 @@ class Crosshair : NativeWindow, IDisposable
     int changing;
 
     public Action Lost;                          // o jogo saiu de foco
+    public Func<bool> CanSample = () => true;    // ler a tela de um jogo instalado pode travar o quadro
     public bool OverGame { get; private set; }
     public bool Shown { get { return shown; } }
 
@@ -129,7 +130,7 @@ class Crosshair : NativeWindow, IDisposable
         if (dirty || wanted != size) { at = to; size = wanted; Paint(); }
         else if (to != at) { at = to; SetWindowPos(Handle, IntPtr.Zero, at.X, at.Y, 0, 0, 0x15); } // NOSIZE, NOZORDER, NOACTIVATE
 
-        scope.Enabled = profile.MiraAutoOcultar && !adjusting;
+        scope.Enabled = profile.MiraAutoOcultar && !adjusting && CanSample();
         if (!scope.Enabled) { hidden = false; changing = 0; }
         Show(!hidden);
         if (shown && Covered(game)) SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); // TOPMOST sem mover nem ativar

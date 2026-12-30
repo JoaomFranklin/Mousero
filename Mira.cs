@@ -25,6 +25,7 @@ class AimSettings
     [TypeConverter(typeof(ShortcutNames))] public string Classe2 { get; set; }
     [TypeConverter(typeof(ShortcutNames))] public string Classe3 { get; set; }
     public string Titulo { get; set; }
+    public string ProgramaDoJogo { get; set; } // jogo instalado onde a mira também aparece
     public bool RetomarSozinho { get; set; }
     public bool HudVisivel { get; set; }
     public string MarcarVolta { get; set; } // tecla da medição da sensibilidade; só vale durante ela
@@ -41,7 +42,7 @@ class AimSettings
     public AimSettings()
     {
         Iniciar = Pausar = Panico = Gravar = Calibrar = TrocarPerfil = AlternarHud = Config.None;
-        Titulo = PerfilAtivo = ""; RetomarSozinho = HudVisivel = true; DistanciaPx = 500; CiclosTeste = 1000; LimiteDesvio = 3; Pente = 30;
+        Titulo = ProgramaDoJogo = PerfilAtivo = ""; RetomarSozinho = HudVisivel = true; DistanciaPx = 500; CiclosTeste = 1000; LimiteDesvio = 3; Pente = 30;
     }
 
     // F6 a F10; se uma macro já usa a tecla, vai com Ctrl
@@ -71,13 +72,14 @@ class AimSettings
     }
 
     // são teclas úteis do navegador (F5 recarrega): só valem com o ponteiro travado no jogo
+    public bool ForCrosshair(string key) { return key == MiraNaTela || key == AjustarMira || key == Panico || key == TrocarPerfil || key == AlternarHud; }
     public bool OnlyInGame(string key) { return key == CicloLigar || key == CicloRemira || key == Classe1 || key == Classe2 || key == Classe3; }
 
     public AimSettings Normalize()
     {
         foreach (var p in Shortcuts()) if (!Config.Shortcuts.Contains((string)p.GetValue(this))) p.SetValue(this, Config.None);
         if (Config.IsWheel(Config.KeyOf(Calibrar))) Calibrar = Config.None; // mede enquanto a tecla está segura
-        Titulo = (Titulo ?? "").Trim(); PerfilAtivo = PerfilAtivo ?? "";
+        Titulo = (Titulo ?? "").Trim(); ProgramaDoJogo = (ProgramaDoJogo ?? "").Trim(); PerfilAtivo = PerfilAtivo ?? "";
         if (!(DistanciaPx >= 1 && DistanciaPx <= 100000)) DistanciaPx = 500;
         if (!(LimiteDesvio > 0)) LimiteDesvio = 3;
         Keys mark; if (!Config.KeyMap.TryGetValue(MarcarVolta ?? "", out mark)) MarcarVolta = "Insert";
@@ -121,7 +123,7 @@ class AimHost : Control
     RawTrace raw;
     Keys calibrating;
     long countX, countY;
-    bool active, nudging, nudgeKeys, gameKeys;
+    bool active, nudging, nudgeKeys, gameKeys, installed; // installed: jogo instalado na frente, só valem as teclas da mira
     bool paused; // ligado, mas parado pela pessoa ou por outro que usa o mesmo botão: só a tecla ou religar retoma
     double recordingSince;
     double waiting; // desde quando uma mudança espera a volta terminar; -1 = já avisou
@@ -139,7 +141,7 @@ class AimHost : Control
         store = new ProfileStore(Path.Combine(folder, "profiles"));
         settings = LoadSettings();
         player.Window = () => Foreground.BrowserProblem(settings.Titulo);
-        crosshair = new Crosshair(() => Foreground.Game(settings.Titulo)) { Lost = EndNudge };
+        crosshair = new Crosshair(() => { var page = Foreground.Game(settings.Titulo); return page != IntPtr.Zero ? page : Foreground.Installed(settings.ProgramaDoJogo); }) { CanSample = () => Foreground.Installed(settings.ProgramaDoJogo) == IntPtr.Zero, Lost = EndNudge };
         cycle.Problem = () => Foreground.Game(settings.Titulo) == IntPtr.Zero ? T.GameNotFront : Foreground.PointerLocked() ? null : T.PointerFree;
         Input.LeftDown = cycle.Fire;
         calibrator = new CalibratorForm(this, settings, SaveSettings, cycle.Problem);
@@ -269,7 +271,7 @@ class AimHost : Control
         // combinações primeiro; depois a tecla sozinha, que também vale com Shift/Ctrl/Alt apertados no jogo
         foreach (var name in UsedKeys().Distinct().OrderBy(k => Modifier(k) == 0))
         {
-            if (name == settings.AjustarMira && !nudgeKeys || settings.OnlyInGame(name) && !gameKeys) continue;
+            if (name == settings.AjustarMira && !nudgeKeys || settings.OnlyInGame(name) && !gameKeys || installed && !settings.ForCrosshair(name)) continue;
             var key = BaseKey(name);
             if (Config.IsMouse(key) || taken.Contains(name)) continue; // botão e roda do mouse chegam por Pressed
             bool any = false;
@@ -439,7 +441,7 @@ class AimHost : Control
 
     void Act(string name)
     {
-        if (name == Config.None || KeyDialog.Active || settings.OnlyInGame(name) && !gameKeys) return;
+        if (name == Config.None || KeyDialog.Active || settings.OnlyInGame(name) && !gameKeys || installed && name != Recenter && !settings.ForCrosshair(name)) return;
         if (calibrator.Busy && name != settings.Panico) { Toast(T.MeasuringBusy(settings.Panico)); return; }
         if (name == settings.Panico) { panic(); Say(T.AllStopped); }
         else if (name == settings.CicloLigar) ToggleCycle();
@@ -477,7 +479,9 @@ class AimHost : Control
     {
         if (Native.Isolated) return;
         bool target = Foreground.BrowserProblem(settings.Titulo) == null;
-        bool wanted = !KeyDialog.Active && (target || player.Busy || capture != null || OwnArea());
+        bool front = Foreground.Installed(settings.ProgramaDoJogo) != IntPtr.Zero;
+        if (front != installed) { Unregister(); installed = front; }
+        bool wanted = !KeyDialog.Active && (target || front || player.Busy || capture != null || OwnArea());
         if (wanted && !active) { active = true; Register(); }
         else if (!wanted && active) Unregister();
         else if (active && gameKeys != Foreground.PointerLocked()) { Unregister(); active = true; Register(); }

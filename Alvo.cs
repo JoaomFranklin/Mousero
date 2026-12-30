@@ -63,6 +63,18 @@ static class Foreground
         }
     }
 
+    // jogo instalado, escolhido em Opções, em foco; senão zero
+    public static IntPtr Installed(string wantedProgram)
+    {
+        if (wantedProgram == "") return IntPtr.Zero;
+        lock (gate)
+        {
+            int length;
+            var window = Look(out length);
+            return !browser && Fits(program, "", wantedProgram, "") ? window : IntPtr.Zero;
+        }
+    }
+
     public static bool Contains(char[] text, int length, string wanted)
     {
         for (int i = 0; i + wanted.Length <= length; i++)
