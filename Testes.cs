@@ -38,12 +38,27 @@ static class AimTest
     // part: null = tudo; as partes não dependem uma da outra e podem rodar ao mesmo tempo
     public static void Run(string dir, string part)
     {
-        if (part == null || part == "motor") { Motor(dir); Store(dir); }
+        if (part == null || part == "motor") { Privilege(); Motor(dir); Store(dir); }
         if (part == null || part == "motor" || part == "arquivo") BundleTest.Run(Path.Combine(dir, "arquivo"));
         if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); Edits(Path.Combine(dir, "edicoes")); WheelKeys(Path.Combine(dir, "roda-mira")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
         if (part == "desempenho") PerfTest.Run(dir); // só a pedido: leva quase um minuto
         if (part == null || part == "cadencia") { Turns(); Conflict(); Pulses(); Ammo(); Calibrate(); }
+    }
+
+    static void Privilege()
+    {
+        bool admin = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        Assert(Elevation.Mine == admin, "sabe se está como administrador");
+        string name = "Mousero.Teste." + Guid.NewGuid().ToString("N");
+        Mutex first, second = null;
+        Assert(Elevation.Alone(name, false, out first), "primeiro a abrir");
+        bool other = true;
+        Action<bool> try_ = wait => { var t = new Thread(() => other = Elevation.Alone(name, wait, out second)); t.Start(); if (wait) { Thread.Sleep(200); first.ReleaseMutex(); } t.Join(); second.Dispose(); };
+        try_(false); Assert(!other, "o segundo não abre");
+        try_(true); Assert(other, "o reaberto espera o anterior sair");
+        first.Dispose();
+        using (var signal = Elevation.Signal(name)) using (var updater = EventWaitHandle.OpenExisting(name)) { updater.Set(); Assert(signal.WaitOne(0), "o atualizador pede para sair"); }
     }
 
     static void Motor(string dir)

@@ -201,7 +201,7 @@ class MainWindow : Form
     readonly NotifyIcon tray;
     readonly Icon logo = LoadIcon("mousero.ico"), idle = new Icon(LoadIcon("mousero-parado.ico"), SystemInformation.SmallIconSize), active = new Icon(LoadIcon("mousero.ico"), SystemInformation.SmallIconSize);
     readonly System.Windows.Forms.Timer beat = new System.Windows.Forms.Timer { Interval = 100 }, slow = new System.Windows.Forms.Timer { Interval = 250 };
-    readonly EventWaitHandle quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "Mousero.Sair"); // o instalador pede para sair antes de atualizar
+    readonly EventWaitHandle quitSignal = Elevation.Signal("Mousero.Sair"); // o instalador pede para sair antes de atualizar
     Pane strip, page;
     TabBtn[] tabs;
     Rain rain;
@@ -219,6 +219,7 @@ class MainWindow : Form
     AreaPane[] areas;
     int area;
     DateTime bannerUntil;
+    readonly HashSet<string> warned = new HashSet<string>();
     bool startHidden, clickedX, quitting, dirty, building;
 
     public MainWindow(string configPath)
@@ -390,6 +391,17 @@ class MainWindow : Form
         bool shown = Visible && WindowState != FormWindowState.Minimized;
         if (shown != beat.Enabled) beat.Enabled = shown;
         rain.Wake();
+        if (!Native.Isolated) WarnElevated();
+    }
+
+    // uma vez por programa; fica na janela até ser fechado, porque quem lê está no outro programa
+    void WarnElevated()
+    {
+        string name = Elevation.Blocking();
+        if (name == null || !warned.Add(name)) return;
+        Show(Tone.Warn, T.Elevated(name), T.ReopenElevated, () => { if (Elevation.Reopen()) Finish(); });
+        bannerUntil = DateTime.MaxValue;
+        if (!Visible || WindowState == FormWindowState.Minimized) tray.ShowBalloonTip(5000, "Mousero", T.Elevated(name), ToolTipIcon.Warning);
     }
 
     // ir para o jogo com Alt+Tab não tira o foco do campo: o que foi digitado passa a valer aqui

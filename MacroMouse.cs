@@ -20,10 +20,11 @@ static class Program
         if (at >= 0 && at + 1 < args.Length && float.TryParse(args[at + 1], out scale) && scale >= 100 && scale <= 300) MainWindow.TestScale = scale / 100;
         if (args.Contains("--test")) return SelfTest.Run(args.SkipWhile(a => a != "--test").Skip(1).FirstOrDefault());
         if (args.Length == 2 && (args[0] == "--catalogo-selar" || args[0] == "--catalogo-validar")) { AttachConsole(-1); return Catalog.Command(args[0], args[1]); }
-        bool first;
-        using (new Mutex(true, "MacroMouse.SingleInstance", out first))
+        Mutex mutex;
+        bool alone = Elevation.Alone("MacroMouse.SingleInstance", args.Contains(Elevation.Reopened), out mutex);
+        using (mutex)
         {
-            if (!first) { Native.DpiAware(); Theme.Use(MainWindow.SystemScale()); Dialog.Ask(null, "Mousero", T.AlreadyOpen, T.Understood, ""); return 0; }
+            if (!alone) { Native.DpiAware(); Theme.Use(MainWindow.SystemScale()); Dialog.Ask(null, "Mousero", T.AlreadyOpen, T.Understood, ""); return 0; }
             Native.DpiAware();
             Application.EnableVisualStyles();
             Native.PreciseTimer();

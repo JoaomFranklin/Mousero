@@ -16,7 +16,8 @@ static class T
     // ---- gerais ----
     public const string Cancel = "Cancelar", Close = "Fechar", Save = "Salvar", Remove = "Remover", Rename = "Renomear", Duplicate = "Duplicar", Name = "Nome", RenameTitle = "Renomear", Understood = "Entendi",
         MoreActions = "Mais ações", MoreOptions = "Mais opções", CloseMessage = "Fechar mensagem", NoKey = "Nenhuma", ChosenTab = "Selecionada", UndoAction = "Desfazer", Stop = "Parar",
-        AlreadyOpen = "O Mousero já está aberto. Procure o ícone dele perto do relógio.";
+        AlreadyOpen = "O Mousero já está aberto. Procure o ícone dele perto do relógio.", ReopenElevated = "Reabrir como administrador";
+    public static string Elevated(string program) { return program + " está aberto como administrador. O Windows só deixa o Mousero agir nele se também for aberto assim."; }
     public static string Changed(int n) { return n == 1 ? "1 alterada" : n + " alteradas"; }
     public static string Removed(string name) { return "Perfil " + Q(name) + " removido."; }
     public static string RemovedShe(string name) { return "Macro " + Q(name) + " removida."; }

@@ -633,7 +633,7 @@ static class Journeys
         Matching(); Carry(dir);
         Modal(() => w.Host.Aim.OpenCalibrator(w.Icon), f => Picture(f, "Medir-cadencia"));
         using (var h = new Hud()) { h.Display("Fuzil", "Ligado · Ferrolho", Theme.Signal, new Rectangle(0, 0, 800, 600)); Wait(); if (images != null) InterfaceTest.Shot(h, Path.Combine(images, "Aviso.png")); }
-        w.Show(Tone.Error, T.TakenByOther("F9")); Wait(); Shot("Faixa-erro"); w.Show(Tone.Warn, T.PointerPrecision); Wait(); Shot("Faixa-aviso");
+        w.Show(Tone.Error, T.TakenByOther("F9")); Wait(); Shot("Faixa-erro"); w.Show(Tone.Warn, T.PointerPrecision); Wait(); Shot("Faixa-aviso"); w.Show(Tone.Warn, T.Elevated("PointBlank"), T.ReopenElevated, () => { }); Wait(); Shot("Faixa-administrador");
 
         // fechar e abrir: lembra a área; o que ficou, ficou
         w.Go(Area.Options); w.Size = new Size(1000, 640); Wait(); w.Finish(); Wait(100); Open(first);

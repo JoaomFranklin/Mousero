@@ -303,7 +303,7 @@ Mudou a sensibilidade do jogo? Meça de novo com a mesma distância: o traço an
 - As teclas numéricas saem por scancode: com Num Lock desligado, viram setas/Home/End, como num teclado real.
 - Esc nunca é enviado.
 - Os botões laterais do mouse também chegam ao navegador.
-- Se o programa ou o navegador rodar como administrador, o Mousero também precisa.
+- Se o programa ou o navegador rodar como administrador, o Mousero também precisa. Ele avisa quando isso acontece e oferece **Reabrir como administrador**. Aberto assim, o Windows não deixa arrastar arquivos para a janela: use **Opções > Importar de um arquivo**.
 
 ## Atualizar e guardar
 

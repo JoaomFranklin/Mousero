@@ -98,7 +98,7 @@ Para a primeira macro, siga o [guia](https://joaomfranklin.github.io/Mousero/gui
 
 - Só funciona no Windows 10 e 11 de 64 bits, e a interface é só em português.
 - A cadência é um intervalo fixo entre cliques: não lê o recuo da arma, não corrige a mira e não reduz o espalhamento dos tiros.
-- Se o programa ou o navegador estiver aberto como administrador, abra o Mousero também como administrador.
+- Se o programa ou o navegador estiver aberto como administrador, abra o Mousero também como administrador; ele avisa e oferece o botão.
 - A tecla Esc nunca é enviada.
 
 Os outros estão no [manual](manual/README.md#limites).
