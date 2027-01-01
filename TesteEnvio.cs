@@ -18,6 +18,7 @@ static class SendTest
         log.Sent(log.Sending(Keys.LButton, true), 5);
         var lost = log.Sending(Keys.PageDown, false); lost.At -= 2 * SendLog.Late;
         log.Sending(Keys.B, true);
+        log.Outside(Keys.LButton, true, false); log.Outside(Keys.P, true, true); log.Outside(Keys.P, true, true);
         return log;
     }
 
@@ -25,9 +26,12 @@ static class SendTest
     {
         var all = Sample().Copy(); double now = Clock.Now; var s = SendLog.Sum(all, now);
         Assert(s.Sent == 4 && s.Arrived == 1 && s.Refused == 1 && s.Missing == 1 && Math.Abs(s.Mean - 0.4) < 1e-6, "contagem do envio");
-        Assert(string.Join(" ", all.Select(e => T.ArrivedText(e, now))) == "Sim Recusado (erro 5) Não Esperando", "o que aconteceu com cada um");
+        Assert(string.Join(" ", all.Select(e => T.ArrivedText(e, now))) == "Sim Recusado (erro 5) Não Esperando  ", "o que aconteceu com cada um");
         var csv = SendLog.Csv(all, now).Split(new[] { "\r\n" }, StringSplitOptions.None);
-        Assert(csv.Length == 6 && csv[1] == "1;0,000;A;Apertou;Sim;0,400;0" && csv.Take(5).All(l => l.Split(';').Length == 7), "CSV: " + csv[1]);
+        Assert(csv.Length == 8 && csv[1] == "1;0,000;A;Apertou;Sim;0,400;0;Mousero" && csv.Take(7).All(l => l.Split(';').Length == 8), "CSV: " + csv[1]);
+        Assert(csv[5].EndsWith(";Mouse esquerdo;Apertou;;;0;Não (físico)") && csv[6].EndsWith(";(tecla);Apertou;;;0;Outro programa"), "origem, sem a tecla do teclado nem a repetição: " + csv[5] + " " + csv[6]);
+
+        var clicks = new SendLog(); clicks.Outside(Keys.LButton, true, false); clicks.Outside(Keys.LButton, true, false); Assert(clicks.Copy().Length == 2, "botão solto sobre a janela de diagnóstico não esconde o próximo aperto");
 
         var log = new SendLog(); // a mesma tecla duas vezes: cada chegada fecha a mais antiga
         var a = log.Sending(Keys.Insert, true); var b = log.Sending(Keys.Insert, true);

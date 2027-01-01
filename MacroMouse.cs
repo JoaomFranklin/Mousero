@@ -186,6 +186,12 @@ static class Input
             var up = m == 0x202 ? Keys.LButton : m == 0x205 ? Keys.RButton : m == 0x208 ? Keys.MButton : m != 0x20C ? Keys.None : (d.Data >> 16) == 1 ? Keys.XButton1 : Keys.XButton2;
             swallow = d.Extra != Native.Mine && up != Keys.None && up == Shield;
             var press = m == 0x201 ? Keys.LButton : m == 0x204 ? Keys.RButton : m == 0x207 ? Keys.MButton : m != 0x20B ? Keys.None : (d.Data >> 16) == 1 ? Keys.XButton1 : Keys.XButton2;
+            var log = Native.Watch;
+            if (log != null && d.Extra != Native.Mine && Control.FromHandle(WindowFromPoint(Cursor.Position)) == null) // clicar na própria janela de diagnóstico não conta
+            {
+                var k = m == 0x20A ? (short)(d.Data >> 16) > 0 ? Config.WheelUp : Config.WheelDown : press != Keys.None ? press : up;
+                if (k != Keys.None) log.Outside(k, m == 0x20A || press != Keys.None, (d.Flags & 1) != 0);
+            }
             if (d.Extra != Native.Mine && (press != Keys.None || up != Keys.None)) swallow |= Swap(press != Keys.None ? press : up, press != Keys.None);
         }
         if (swallow) return new IntPtr(1);
@@ -217,6 +223,8 @@ static class Input
             uint vk = d.Vk >= 160 && d.Vk <= 165 ? 16 + (d.Vk - 160) / 2 : d.Vk == 0x5C ? 0x5B : d.Vk; // Shift/Ctrl/Alt/Win esquerdo e direito viram um só
             if (d.Extra != Native.Mine && vk < 256)
             {
+                var log = Native.Watch;
+                if (log != null) log.Outside((Keys)vk, (d.Flags & 0x80) == 0, (d.Flags & 0x10) != 0); // 0x10 = LLKHF_INJECTED
                 if (Eat((Keys)vk, (d.Flags & 0x80) == 0)) return new IntPtr(1);
                 Set((Keys)vk, (d.Flags & 0x80) == 0);
             }

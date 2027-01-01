@@ -408,11 +408,12 @@ static class T
 
     // ---- importar e exportar ----
     public const string SendTitle = "Conferir envio", SendOptionHelp = "Mostra se cada tecla e clique das macros chegou ao Windows.", OpenIt = "Abrir", SeeSending = "Conferir envio", SaveCsv = "Salvar CSV", Clear_ = "Limpar",
-        SendHelp = "Deixe esta janela aberta, vá ao outro programa e use a macro pelo atalho. Aqui aparece o que o Mousero enviou e se o Windows entregou. O programa na frente ainda pode ignorar. Movimentos da mira não entram na lista.",
+        SendHelp = "Deixe esta janela aberta, vá ao outro programa e use a macro pelo atalho. Aqui aparece o que o Mousero enviou e se o Windows entregou. O programa na frente ainda pode ignorar. Movimentos da mira não entram na lista. Teclas do teclado que não vieram do Mousero aparecem sem dizer qual foi.",
         Pressed = "Apertou", Released = "Soltou", DidArrive = "Chegou?", DelayMs = "Atraso (ms)", CsvFilter = "Planilha CSV|*.csv", SaveCsvFailed = "Não consegui salvar", DiagnosisFailed = "Não consegui conferir o envio",
-        CloseDiagnosis = "Feche a janela Conferir envio antes de gravar.", SendCsvHead = "numero;tempo_ms;tecla;acao;chegou;atraso_ms;erro_do_windows";
+        CloseDiagnosis = "Feche a janela Conferir envio antes de gravar.", SendCsvHead = "numero;tempo_ms;tecla;acao;chegou;atraso_ms;erro_do_windows;injetado", Injected = "Injetado", SomeKey = "(tecla)";
     public static string RefusedCode(int code) { return "Recusado (erro " + code + ")"; }
-    public static string ArrivedText(SendLog.Entry e, double now) { return e.Error != 0 ? RefusedCode(e.Error) : e.Delay >= 0 ? "Sim" : SendLog.Lost(e, now) ? "Não" : "Esperando"; }
+    public static string ArrivedText(SendLog.Entry e, double now) { return e.From != Origin.Mousero ? "" : e.Error != 0 ? RefusedCode(e.Error) : e.Delay >= 0 ? "Sim" : SendLog.Lost(e, now) ? "Não" : "Esperando"; }
+    public static string InjectedText(Origin o) { return o == Origin.Mousero ? "Mousero" : o == Origin.OtherProgram ? "Outro programa" : "Não (físico)"; }
     public static string SendSum(SendLog.Totals t) { return t.Sent == 0 ? "Nada enviado ainda." : "Enviados: " + t.Sent + "   Chegaram: " + t.Arrived + "   Não chegaram: " + t.Missing + "   Recusados: " + t.Refused + "   Atraso médio: " + t.Mean.ToString("0.0") + " ms   Maior: " + t.Worst.ToString("0.0") + " ms"; }
     public static string SendRefused(int code) { return code == 5 ? "O Windows recusou uma tecla ou um clique da macro: acesso negado. Pode ser a tela de bloqueio ou um programa de administrador." : "O Windows recusou uma tecla ou um clique da macro" + (code > 0 ? " (erro " + code + ")." : "."); }
 
