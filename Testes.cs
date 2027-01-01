@@ -42,6 +42,8 @@ static class AimTest
         if (part == null || part == "motor" || part == "arquivo") BundleTest.Run(Path.Combine(dir, "arquivo"));
         if (part == null || part == "tela") { OnScreen(dir); Shots(); Notices(Path.Combine(dir, "avisos")); Edits(Path.Combine(dir, "edicoes")); WheelKeys(Path.Combine(dir, "roda-mira")); }
         if (part == null || part == "catalogo") { CatalogRules(dir); CatalogSync(dir); CatalogPlay(dir); }
+        if (part == null || part == "envio") SendTest.Rules();
+        if (part == "envio-real") SendTest.Real(); // só a pedido: digita de verdade, numa janela própria
         if (part == "desempenho") PerfTest.Run(dir); // só a pedido: leva quase um minuto
         if (part == null || part == "cadencia") { Turns(); Conflict(); Pulses(); Ammo(); Calibrate(); }
     }

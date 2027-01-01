@@ -392,6 +392,7 @@ class MainWindow : Form
         if (shown != beat.Enabled) beat.Enabled = shown;
         rain.Wake();
         if (!Native.Isolated) WarnElevated();
+        if (Native.Refused > 0) WarnRefused();
     }
 
     // uma vez por programa; fica na janela até ser fechado, porque quem lê está no outro programa
@@ -402,6 +403,17 @@ class MainWindow : Form
         Show(Tone.Warn, T.Elevated(name), T.ReopenElevated, () => { if (Elevation.Reopen()) Finish(); });
         bannerUntil = DateTime.MaxValue;
         if (!Visible || WindowState == FormWindowState.Minimized) tray.ShowBalloonTip(5000, "Mousero", T.Elevated(name), ToolTipIcon.Warning);
+    }
+
+    bool toldRefused; // uma vez por vez que o programa é aberto; a macro segue
+    void WarnRefused()
+    {
+        if (toldRefused) return;
+        toldRefused = true;
+        string text = T.SendRefused(Native.RefusedError);
+        Show(Tone.Warn, text, T.SeeSending, () => SendDialog.Open(this, Host.Aim));
+        bannerUntil = DateTime.MaxValue;
+        if (!Visible || WindowState == FormWindowState.Minimized) tray.ShowBalloonTip(5000, "Mousero", text, ToolTipIcon.Warning);
     }
 
     // ir para o jogo com Alt+Tab não tira o foco do campo: o que foi digitado passa a valer aqui

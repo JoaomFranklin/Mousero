@@ -15,9 +15,11 @@ class RawCapture : NativeWindow
         [FieldOffset(0)] public uint Type;
         [FieldOffset(24)] public ushort MouseFlags;
         [FieldOffset(28)] public ushort Buttons;
+        [FieldOffset(30)] public short Notch;
         [FieldOffset(36)] public int X;
         [FieldOffset(40)] public int Y;
         [FieldOffset(44)] public uint MouseExtra;
+        [FieldOffset(24)] public ushort MakeCode;
         [FieldOffset(26)] public ushort KeyFlags;
         [FieldOffset(30)] public ushort VKey;
         [FieldOffset(36)] public uint KeyExtra;
@@ -29,14 +31,15 @@ class RawCapture : NativeWindow
     static readonly Keys[] ButtonKeys = { Keys.LButton, Keys.RButton, Keys.MButton, Keys.XButton1, Keys.XButton2 };
     readonly Action<double, int, int> move;
     readonly Action<double, Keys, bool> key;
+    readonly Action<double, uint, bool> own; // o que o próprio Mousero enviou, só para o diagnóstico
     Control owner; // só para encerrar a thread certa
 
-    RawCapture(Action<double, int, int> move, Action<double, Keys, bool> key) { this.move = move; this.key = key; }
+    RawCapture(Action<double, int, int> move, Action<double, Keys, bool> key, Action<double, uint, bool> own) { this.move = move; this.key = key; this.own = own; }
 
     // os avisos chegam na thread da captura
-    public static RawCapture Start(Action<double, int, int> move, Action<double, Keys, bool> key)
+    public static RawCapture Start(Action<double, int, int> move, Action<double, Keys, bool> key, Action<double, uint, bool> own = null)
     {
-        var c = new RawCapture(move, key);
+        var c = new RawCapture(move, key, own);
         Exception error = null;
         using (var ready = new ManualResetEvent(false))
         {
@@ -94,6 +97,16 @@ class RawCapture : NativeWindow
                         if ((r.Buttons & (2 << 2 * i)) != 0) key(now, ButtonKeys[i], false);
                     }
                 }
+                else if (own != null && r.Type == 0 && r.MouseExtra == mine)
+                {
+                    for (int i = 0; i < 5; i++)
+                    {
+                        if ((r.Buttons & (1 << 2 * i)) != 0) own(now, Native.Code(ButtonKeys[i]), true);
+                        if ((r.Buttons & (2 << 2 * i)) != 0) own(now, Native.Code(ButtonKeys[i]), false);
+                    }
+                    if ((r.Buttons & 0x400) != 0) own(now, Native.Code(r.Notch > 0 ? Config.WheelUp : Config.WheelDown), true);
+                }
+                else if (own != null && r.Type == 1 && r.KeyExtra == mine) own(now, r.MakeCode | ((r.KeyFlags & 2) != 0 ? 0xE000u : 0u), (r.KeyFlags & 1) == 0);
                 else if (r.Type == 1 && r.KeyExtra != mine && r.VKey < 255) key(now, (Keys)r.VKey, (r.KeyFlags & 1) == 0);
             }
         }

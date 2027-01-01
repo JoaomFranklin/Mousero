@@ -173,7 +173,7 @@ class AimHost : Control
     public string StartNote { get { return startNote; } }
     public AimSettings Settings { get { return settings; } }
     public bool Turning { get; private set; } // medindo a sensibilidade do outro jogo
-    public bool Recording { get { return capture != null && calibrating == Keys.None && !Turning; } }
+    public bool Recording { get { return capture != null && calibrating == Keys.None && !Turning && !diagnosing; } }
     public double RecordingMs { get { return Clock.Now - recordingSince; } }
     public int Recorded { get { return raw == null ? 0 : raw.T.Count; } }
     public bool CycleOn { get { return cycle.On; } }
@@ -192,6 +192,19 @@ class AimHost : Control
     }
 
     public void StopTurns() { if (!Turning) return; Turning = false; EndCapture(); }
+
+    bool diagnosing; // a janela que confere o envio está aberta
+
+    public bool StartDiagnosis(SendLog log)
+    {
+        if (capture != null) { Say(T.StopRecordingFirst, Tone.Warn); return false; }
+        Guarded(T.DiagnosisFailed, () => capture = RawCapture.Start((t, x, y) => { }, (t, k, d) => { }, log.Arrived));
+        if (capture == null) return false;
+        diagnosing = true; Native.Watch = log;
+        return true;
+    }
+
+    public void StopDiagnosis() { Native.Watch = null; diagnosing = false; EndCapture(); }
 
     public void OpenCalibrator(Icon icon) { calibrator.Icon = icon; calibrator.Open(); }
 
@@ -687,6 +700,7 @@ class AimHost : Control
     public void ToggleRecording()
     {
         if (calibrating != Keys.None || Turning) return;
+        if (diagnosing) { Say(T.CloseDiagnosis, Tone.Warn); return; }
         if (capture == null)
         {
             if (Locked()) return;

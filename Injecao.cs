@@ -90,34 +90,59 @@ static class Native
         return MapVirtualKey((uint)k, 0) | (Extended.Contains(k) ? 0xE000u : 0u);
     }
 
-    static void Mouse(uint flags, int dx, int dy, uint data)
+    static int Mouse(uint flags, int dx, int dy, uint data)
     {
-        if (Isolated) return;
+        if (Isolated) return 0;
         var i = new INPUT { Type = 0, Mouse = new MOUSEINPUT { Dx = dx, Dy = dy, Data = data, Flags = flags, Extra = Mine } };
-        SendInput(1, ref i, 40);
+        return Check(SendInput(1, ref i, 40), Marshal.GetLastWin32Error());
     }
+
+    // Recusa do Windows nunca passa em silêncio. Um programa aberto como administrador é outro caso: o Windows descarta
+    // e pode responder que aceitou; quem avisa disso é Elevation.Blocking.
+    static int refused;
+    public static int Refused { get { return refused; } }
+    public static volatile int RefusedError;
+    public static volatile SendLog Watch; // só com a janela de diagnóstico aberta
+
+    public static int Check(uint accepted, int error) // 0 = aceito
+    {
+        if (accepted == 1) return 0;
+        RefusedError = error == 0 ? -1 : error;
+        Interlocked.Increment(ref refused);
+        return RefusedError;
+    }
+
+    // como o evento volta pelo Raw Input
+    public static uint Code(Keys k) { return Config.IsMouse(k) ? 0x10000u | (uint)k : Scan(k); }
 
     // deslocamento relativo: a única forma de mover a mira neste programa
     public static void Move(int dx, int dy) { Mouse(0x0001, dx, dy, 0); }
 
     public static void Send(Keys k, bool down)
     {
-        if (Isolated) return;
+        if (Isolated || k == Keys.Escape) return; // o navegador usa Esc para soltar o ponteiro
+        if (!down && (k == Config.WheelUp || k == Config.WheelDown)) return; // um dente; a roda não tem o que soltar
+        var log = Watch;
+        var entry = log == null ? null : log.Sending(k, down);
+        int error = Put(k, down);
+        if (entry != null) log.Sent(entry, error);
+    }
+
+    static int Put(Keys k, bool down)
+    {
         switch (k)
         {
-            case Keys.Escape: return; // o navegador usa Esc para soltar o ponteiro
-            case Keys.LButton: Mouse(down ? 0x02u : 0x04u, 0, 0, 0); break;
-            case Keys.RButton: Mouse(down ? 0x08u : 0x10u, 0, 0, 0); break;
-            case Keys.MButton: Mouse(down ? 0x20u : 0x40u, 0, 0, 0); break;
-            case Keys.XButton1: Mouse(down ? 0x80u : 0x100u, 0, 0, 1); break;
-            case Keys.XButton2: Mouse(down ? 0x80u : 0x100u, 0, 0, 2); break;
-            case Config.WheelUp: if (down) Mouse(0x0800u, 0, 0, 120); break; // MOUSEEVENTF_WHEEL: um dente; a roda não tem o que soltar
-            case Config.WheelDown: if (down) Mouse(0x0800u, 0, 0, unchecked((uint)-120)); break;
+            case Keys.LButton: return Mouse(down ? 0x02u : 0x04u, 0, 0, 0);
+            case Keys.RButton: return Mouse(down ? 0x08u : 0x10u, 0, 0, 0);
+            case Keys.MButton: return Mouse(down ? 0x20u : 0x40u, 0, 0, 0);
+            case Keys.XButton1: return Mouse(down ? 0x80u : 0x100u, 0, 0, 1);
+            case Keys.XButton2: return Mouse(down ? 0x80u : 0x100u, 0, 0, 2);
+            case Config.WheelUp: return Mouse(0x0800u, 0, 0, 120); // MOUSEEVENTF_WHEEL
+            case Config.WheelDown: return Mouse(0x0800u, 0, 0, unchecked((uint)-120));
             default:
                 uint scan = Scan(k), flags = 0x0008u | (down ? 0u : 2u) | (scan > 0xFF ? 1u : 0u);
                 var i = new INPUT { Type = 1, Keyboard = new KEYBDINPUT { Scan = (ushort)(scan & 0xFF), Flags = flags, Extra = Mine } };
-                SendInput(1, ref i, 40);
-                break;
+                return Check(SendInput(1, ref i, 40), Marshal.GetLastWin32Error());
         }
     }
 }
