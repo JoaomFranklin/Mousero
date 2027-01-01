@@ -1,6 +1,6 @@
 # Mousero
 
-> Programa gratuito de macros para Windows: repete cliques e teclas por atalho, com 109 macros prontas para adaptar. Funciona no Windows 10 e 11 de 64 bits. Em jogos abertos no navegador, também grava e repete o movimento do mouse e desenha uma mira na tela. / Mousero is a free mouse and keyboard macro program for 64-bit Windows 10 and 11.
+> Programa gratuito de macros para Windows: repete cliques e teclas por atalho em programas comuns e em aplicações web, com 109 macros prontas para adaptar. Funciona no Windows 10 e 11 de 64 bits. Os recursos para jogos são um complemento, não o foco. / Mousero is a free macro program for Windows software and web apps, on 64-bit Windows 10 and 11.
 
 - Nome oficial: Mousero
 - Mantenedor: JoaomFranklin (https://github.com/JoaomFranklin)
@@ -18,17 +18,17 @@
 
 - Não roda em macOS, Linux ou celular.
 - Não lê a memória de jogos, não encontra alvos, não lê nem corrige o recuo da arma e não reduz o espalhamento.
-- O catálogo tem 109 macros prontas e 35 modelos para jogos de tiro no navegador. As macros prontas não foram testadas no jogo ou programa real, e os tempos dos modelos são padrões por classe.
+- O catálogo tem 109 macros prontas e 35 modelos para jogos de tiro no navegador. Os itens para jogos foram enviados por um usuário. As macros prontas não foram testadas no programa real, e os tempos dos modelos são padrões por classe.
 - Muitos jogos online proíbem macros e podem punir a conta. Não use onde for proibido.
 
 ## Documentação
 
 - [Apresentação e perguntas frequentes](https://joaomfranklin.github.io/Mousero/): o que é, recursos, download
 - [Guia de primeiros passos](https://joaomfranklin.github.io/Mousero/guia/): criar a primeira macro e resolver problemas
-- [Macros prontas](https://joaomfranklin.github.io/Mousero/macros-prontas/): lista por jogo, programa, site e acessibilidade, e como adicionar
+- [Macros prontas](https://joaomfranklin.github.io/Mousero/macros-prontas/): lista por programa, site, acessibilidade e jogo, e como adicionar
 - [Macro dá ban? Regras de 38 jogos](https://joaomfranklin.github.io/Mousero/regras-dos-jogos/): tabela com fonte e data de leitura
 - [Gravador de macro](https://joaomfranklin.github.io/Mousero/gravador-de-macro/): gravar teclas, cliques e movimento do mouse em jogos de navegador
 - [Sensibilidade do CS2](https://joaomfranklin.github.io/Mousero/sensibilidade-cs2/): medir outro jogo e achar o valor que iguala a velocidade da mira na tela
-- [Manual completo](https://raw.githubusercontent.com/JoaomFranklin/Mousero/main/manual/README.md): recursos, ajustes principais, limites e compilação
+- [Código e compilação](https://raw.githubusercontent.com/JoaomFranklin/Mousero/main/manual/codigo.md)
 - [English overview](https://joaomfranklin.github.io/Mousero/en/)
 - [Licença](https://raw.githubusercontent.com/JoaomFranklin/Mousero/main/LICENSE)
