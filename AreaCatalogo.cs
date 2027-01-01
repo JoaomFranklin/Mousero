@@ -533,7 +533,7 @@ class CatalogArea : AreaPane
         target.Head = i => targets[i] == "" || targets[i][0] == '*' && targets[i] != AnyGame;
         target.Show(targets.Select(t => t == "" ? T.AllTargets : t == Games ? T.AllGames : t == Programs ? T.AllPrograms : t == Access ? T.Access : t == AnyGame ? T.OnlyAnyGame : t), null);
         target.Show(Math.Max(0, Array.IndexOf(targets, desk.State.Para)));
-        table.Columns[1].Width = Math.Min(Theme.S(160), all.Select(GameOf).Distinct().Max(n => Draw.Width(n, Theme.Small)) + Theme.S(24));
+        table.Columns[1].Width = Math.Min(Theme.S(260), all.Select(Label).Distinct().Max(n => Draw.Width(n, Theme.Small)) + Theme.S(24));
     }
 
     void AskFilters()
@@ -587,7 +587,7 @@ class CatalogArea : AreaPane
         loading = true;
         while (table.RowCount > rows.Count) table.Rows.RemoveAt(table.RowCount - 1);
         if (table.RowCount < rows.Count) table.Rows.Add(rows.Count - table.RowCount);
-        for (int i = 0; i < rows.Count; i++) { var s = rows[i].Shown; Tell(0, i, T.ScriptName(s)); Tell(1, i, GameOf(s) + (s.Macro != null ? "" : ", " + T.States[(int)desk.StateOf(s)])); } // o estado, para leitor de tela
+        for (int i = 0; i < rows.Count; i++) { var s = rows[i].Shown; Tell(0, i, T.ScriptName(s)); Tell(1, i, Label(s) + (s.Macro != null ? "" : ", " + T.States[(int)desk.StateOf(s)])); } // o estado, para leitor de tela
         if (Chosen == null && rows.Count > 0) chosenKey = rows[0].Key;
         int at = rows.FindIndex(r => r.Key == chosenKey);
         if (at >= 0 && table.Chosen != at) table.Chosen = at;
@@ -606,7 +606,7 @@ class CatalogArea : AreaPane
     Table.Cell Cell(int row, int col)
     {
         if (row >= rows.Count) return null;
-        return col == 0 ? new Table.Cell() : new Table.Cell { Text = Fit(GameOf(rows[row].Shown), Theme.Small, table.Columns[1].Width - Theme.S(14)), Font = Theme.Small, Color = Theme.Dim }; // a primeira coluna é desenhada em PaintRow
+        return col == 0 ? new Table.Cell() : new Table.Cell { Text = Fit(Label(rows[row].Shown), Theme.Small, table.Columns[1].Width - Theme.S(14)), Font = Theme.Small, Color = Theme.Dim }; // a primeira coluna é desenhada em PaintRow
     }
 
     // encurta na palavra inteira
@@ -631,6 +631,7 @@ class CatalogArea : AreaPane
     }
 
     static string GameOf(Script s) { return s.Game == "" ? T.AnyGame : s.Game; }
+    static string Label(Script s) { return T.ScriptArm(s) == "" ? GameOf(s) : T.ScriptName(s); } // com arma: "Rapid fire · AUG A3"
 
     // chave, nome e, embaixo, o que faz; o estado só aparece quando diz algo que a chave desligada não diz
     void PaintRow(Graphics g, Row row, Rectangle r, bool hot)
@@ -644,7 +645,7 @@ class CatalogArea : AreaPane
         string name = T.ScriptFamily(s), arm = T.ScriptArm(s);
         Draw.Text(g, name = Fit(name, Theme.Body, end - x), Theme.Body, s.Compatible ? Theme.Text : Theme.Off, new Rectangle(x, y, end - x, line));
         int after = x + Draw.Width(name, Theme.Body) + Theme.S(8);
-        if (arm != "") Draw.Text(g, arm, Theme.Body, Theme.Dim, new Rectangle(after, y, end - after, line));
+        if (arm != "" && Draw.Width(arm, Theme.Body) <= end - after) Draw.Text(g, arm, Theme.Body, Theme.Dim, new Rectangle(after, y, end - after, line));
         var state = desk.StateOf(s);
         string text = lit != null && lit != s ? T.OnWith(T.ScriptArm(lit)) : state != ScriptState.Ready && state != ScriptState.Usual ? T.States[(int)state] : null;
         if (text != null)
@@ -692,7 +693,7 @@ class CatalogArea : AreaPane
         page.Add(new Txt(row.Arms.Count > 1 ? T.ScriptFamily(s) : T.ScriptName(s), Theme.Item), 12);
         if (row.Arms.Count > 1)
         {
-            var arm = new Choice(T.WeaponTitle, 240, row.Arms.Select(T.ScriptArm), i => BeginInvoke((Action)(() => Pick(row, row.Arms[i])))) { On = name => row.Arms.Any(o => desk.OnOf(o.Id) != null && T.ScriptArm(o) == name) };
+            var arm = new Choice(T.WeaponTitle, 290, row.Arms.Select(T.ScriptName), i => BeginInvoke((Action)(() => Pick(row, row.Arms[i])))) { On = name => row.Arms.Any(o => desk.OnOf(o.Id) != null && T.ScriptName(o) == name) };
             arm.Show(row.Arms.IndexOf(s));
             page.Add(new Bar(8, new Txt(T.WeaponTitle, null, Theme.Dim) { Wrap = false }, arm), 8);
         }

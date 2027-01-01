@@ -179,13 +179,13 @@ static class Journeys
         Is(Lines(c).Count(n => n.StartsWith("Rapid fire")) == 1 && Lines(c).Count(n => n.StartsWith("Quick switch com mira")) == 1, "uma linha por macro"); Shot("Catalogo-armas");
         Func<Choice> arm = () => Named<Choice>(c, T.WeaponTitle);
         Is(arm().Items.Count == w.Desk.Items().Count(s => s.Kind == "cadence"), "todas as armas no detalhe: " + arm().Items.Count);
-        arm().Focus(); arm().SelectedItem = "K-2"; Wait(150); Is(Lines(c).Contains("Rapid fire · K-2") && arm().Focused, "escolher a arma muda a linha e mantém o foco");
+        arm().Focus(); arm().SelectedItem = "Rapid fire · K-2"; Wait(150); Is(Lines(c).Contains("Rapid fire · K-2") && arm().Focused, "escolher a arma muda a linha e mantém o foco");
         var box = Named<TextBox>(c, T.FindScript); box.Text = "t77"; Wait(); Is(Lines(c).Count == 1 && Lines(c)[0] == "Rapid fire · T77", "busca por arma acha e já escolhe: " + string.Join(", ", Lines(c)));
-        arm().SelectedItem = "MP7"; Wait(150); Is(Lines(c)[0] == "Rapid fire · MP7", "outra arma, mesmo com a busca escrita"); box.Text = ""; Wait();
-        Flip(c, "k2"); Is(aim.Current.Fonte.StartsWith("k2@"), "a chave liga a arma escolhida"); arm().SelectedItem = "P90"; Wait(150);
+        arm().SelectedItem = "Rapid fire · MP7"; Wait(150); Is(Lines(c)[0] == "Rapid fire · MP7", "outra arma, mesmo com a busca escrita"); box.Text = ""; Wait();
+        Flip(c, "k2"); Is(aim.Current.Fonte.StartsWith("k2@"), "a chave liga a arma escolhida"); arm().SelectedItem = "Rapid fire · P90"; Wait(150);
         Is(aim.Current.Fonte.StartsWith("k2@") && w.Desk.OnCount == 1, "olhar outra arma não troca nada"); Shot("Catalogo-outra-arma");
         var ask = w.Desk.Ask; w.Desk.Ask = t => true; Button_(c, T.UseWeapon).PerformClick(); Wait(150); Is(aim.Current.Fonte.StartsWith("p90@"), "Usar esta arma troca"); w.Desk.Ask = ask;
-        arm().SelectedItem = "K-2"; Wait(150); var table = Named<Table>(c, T.AreaName(Area.Catalog)); table.Focus(); Press(Keys.Space); Wait(150); Is(w.Desk.OnCount == 0, "a chave da linha desliga a arma ligada, mesmo olhando outra");
+        arm().SelectedItem = "Rapid fire · K-2"; Wait(150); var table = Named<Table>(c, T.AreaName(Area.Catalog)); table.Focus(); Press(Keys.Space); Wait(150); Is(w.Desk.OnCount == 0, "a chave da linha desliga a arma ligada, mesmo olhando outra");
         Undo.Clear();
     }
 
