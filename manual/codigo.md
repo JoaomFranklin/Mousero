@@ -1,6 +1,6 @@
 # Código do Mousero
 
-[Início do repositório](../README.md) · [Manual](README.md) · [Catálogo próprio](catalogo.md)
+[Catálogo próprio](catalogo.md)
 
 C# com Windows Forms, sem dependências para baixar.
 

@@ -1,6 +1,6 @@
 # Publicar ou mudar o catálogo
 
-[Manual](README.md) · [Código](codigo.md)
+[Código](codigo.md)
 
 Para quem quer oferecer as próprias macros prontas e modelos pela internet, ou mudar os que vêm no programa.
 
